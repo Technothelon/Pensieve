@@ -1,0 +1,8 @@
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Book spine and pages -->
+  <path d="M2 6a2 2 0 0 1 2-2h6.5a1.5 1.5 0 0 1 1.5 1.5V19a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2V6z" />
+  <path d="M22 6a2 2 0 0 0-2-2h-6.5A1.5 1.5 0 0 0 12 5.5V19a1 1 0 0 1 1-1h7a2 2 0 0 1 2 2V6z" />
+  <!-- Highlight strip on right page -->
+  <rect x="14" y="8" width="6.5" height="3" rx="1" fill="currentColor" fill-opacity="0.3" stroke="currentColor" stroke-width="1.2" />
+  <line x1="14.5" y1="13.5" x2="19" y2="13.5" stroke-width="1.6" stroke-linecap="round" />
+</svg>

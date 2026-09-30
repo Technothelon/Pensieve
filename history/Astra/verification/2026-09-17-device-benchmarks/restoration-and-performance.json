@@ -1,0 +1,45 @@
+{
+  "final": {
+    "current": 37,
+    "href": "OEBPS/c1A5.xhtml",
+    "url": "https://appassets.androidplatform.net/book/engineering-a-nation/OEBPS/c1A5.xhtml",
+    "nav": null,
+    "live": 1,
+    "transform": "translateX(0px)",
+    "ready": true,
+    "scroll": 19221.17578125,
+    "label": "280/768",
+    "cache": {
+      "entries": 65,
+      "chars": 1309080,
+      "budget": 33554432
+    },
+    "frames": [
+      {
+        "href": "OEBPS/c1A5.xhtml",
+        "ready": true,
+        "failed": null
+      },
+      {
+        "href": "OEBPS/c1BH.xhtml",
+        "ready": true,
+        "failed": null
+      },
+      {
+        "href": "OEBPS/c183.xhtml",
+        "ready": true,
+        "failed": null
+      }
+    ]
+  },
+  "baselinePosition": {
+    "chapter": 37,
+    "x": 0,
+    "y": 19221.17578125
+  },
+  "positionRestored": true,
+  "storageRestored": true,
+  "longtasks": [],
+  "frameGaps": [],
+  "errors": []
+}

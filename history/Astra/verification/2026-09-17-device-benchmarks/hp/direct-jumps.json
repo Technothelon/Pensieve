@@ -1,0 +1,119 @@
+[
+  {
+    "target": 5,
+    "warm": false,
+    "ms": 168.90000000037253,
+    "state": {
+      "current": 5,
+      "href": "OPS/content6.xhtml",
+      "url": "https://appassets.androidplatform.net/book/harry-potter-and-the-sorcerer-s-stone/OPS/content6.xhtml",
+      "nav": null,
+      "live": 1,
+      "transform": "translateX(0px)",
+      "ready": true,
+      "scroll": 0,
+      "label": "33/304",
+      "cache": {
+        "entries": 23,
+        "chars": 451983,
+        "budget": 33554432
+      },
+      "frames": [
+        {
+          "href": "OPS/content6.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OPS/content11.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OPS/content10.xhtml",
+          "ready": true,
+          "failed": null
+        }
+      ]
+    },
+    "pass": true
+  },
+  {
+    "target": 23,
+    "warm": false,
+    "ms": 120.69999999925494,
+    "state": {
+      "current": 23,
+      "href": "OPS/content24.xhtml",
+      "url": "https://appassets.androidplatform.net/book/harry-potter-and-the-sorcerer-s-stone/OPS/content24.xhtml",
+      "nav": null,
+      "live": 1,
+      "transform": "translateX(0px)",
+      "ready": true,
+      "scroll": 0,
+      "label": "303/304",
+      "cache": {
+        "entries": 23,
+        "chars": 451983,
+        "budget": 33554432
+      },
+      "frames": [
+        {
+          "href": "OPS/content6.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OPS/content24.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OPS/content5.xhtml",
+          "ready": true,
+          "failed": null
+        }
+      ]
+    },
+    "pass": true
+  },
+  {
+    "target": 10,
+    "warm": false,
+    "ms": 166.19999999925494,
+    "state": {
+      "current": 10,
+      "href": "OPS/content11.xhtml",
+      "url": "https://appassets.androidplatform.net/book/harry-potter-and-the-sorcerer-s-stone/OPS/content11.xhtml",
+      "nav": null,
+      "live": 1,
+      "transform": "translateX(0px)",
+      "ready": true,
+      "scroll": 20748.822265625,
+      "label": "134/304",
+      "cache": {
+        "entries": 23,
+        "chars": 451983,
+        "budget": 33554432
+      },
+      "frames": [
+        {
+          "href": "OPS/content11.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OPS/content24.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OPS/content23.xhtml",
+          "ready": true,
+          "failed": null
+        }
+      ]
+    },
+    "pass": true
+  }
+]

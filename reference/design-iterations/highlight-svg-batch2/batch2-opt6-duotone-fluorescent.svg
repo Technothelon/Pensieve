@@ -1,0 +1,9 @@
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Translucent ink sweep -->
+  <path d="M3 17.5h13a2.5 2.5 0 0 1 2.5 2.5v0a2.5 2.5 0 0 1-2.5 2.5H3a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z" fill="currentColor" fill-opacity="0.25" stroke="currentColor" stroke-width="1.5" />
+  <!-- Marker laying down ink -->
+  <path d="M19 3.5l2 2-7.5 7.5-2.5.5.5-2.5L19 3.5z" />
+  <line x1="16.5" y1="6" x2="18.5" y2="8" stroke-width="1.5" />
+  <!-- Chisel contact tip -->
+  <path d="M11 11l-2 4 4-2" stroke-width="1.8" />
+</svg>

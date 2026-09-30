@@ -1,0 +1,2467 @@
+[
+  {
+    "direction": 1,
+    "before": {
+      "current": 10,
+      "href": "OPS/content11.xhtml",
+      "url": "https://appassets.androidplatform.net/book/harry-potter-and-the-sorcerer-s-stone/OPS/content11.xhtml",
+      "nav": null,
+      "live": 1,
+      "transform": "translateX(0px)",
+      "ready": true,
+      "scroll": 3650.588134765625,
+      "label": "126/304",
+      "cache": {
+        "entries": 23,
+        "chars": 451983,
+        "budget": 33554432
+      },
+      "frames": [
+        {
+          "href": "OPS/content12.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OPS/content11.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OPS/content10.xhtml",
+          "ready": true,
+          "failed": null
+        }
+      ]
+    },
+    "after": {
+      "state": {
+        "current": 11,
+        "href": "OPS/content12.xhtml",
+        "url": "https://appassets.androidplatform.net/book/harry-potter-and-the-sorcerer-s-stone/OPS/content12.xhtml",
+        "nav": null,
+        "live": 1,
+        "transform": "translateX(0px)",
+        "ready": true,
+        "scroll": 0,
+        "label": "135/304",
+        "cache": {
+          "entries": 23,
+          "chars": 451983,
+          "budget": 33554432
+        },
+        "frames": [
+          {
+            "href": "OPS/content12.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OPS/content11.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OPS/content10.xhtml",
+            "ready": true,
+            "failed": null
+          }
+        ]
+      },
+      "completionMs": 567.4000000003725,
+      "samples": [
+        {
+          "t": 4.099999999627471,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 21.5,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 36.29999999888241,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 52.79999999888241,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 76.5,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 96.90000000037253,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 102.40000000037253,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 111.19999999925494,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 120.90000000037253,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 128.90000000037253,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 136.2999999988824,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 144.59999999962747,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 153.69999999925494,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 164.09999999962747,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 170,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 177.09999999962747,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 186.40000000037253,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 194.5,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 203.19999999925494,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 212,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 219.69999999925494,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 228.09999999962747,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 236.40000000037253,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 244.90000000037253,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 253.5,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 263.69999999925494,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 270.7999999988824,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 278.59999999962747,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 287.09999999962747,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 296.09999999962747,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 303.59999999962747,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 311.40000000037253,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 320.59999999962747,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 327.7999999988824,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 334.69999999925494,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 343.19999999925494,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 351.7999999988824,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 359.7999999988824,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 368.19999999925494,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 376.7999999988824,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 384.90000000037253,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 393.19999999925494,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 401.59999999962747,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 409.90000000037253,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 418.19999999925494,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 426.5,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 434.7999999988824,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 443.19999999925494,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 451.69999999925494,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 460.19999999925494,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 468.40000000037253,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 476.69999999925494,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 485,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 493.40000000037253,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 501.7999999988824,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 510.19999999925494,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 518.5,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 526.9000000003725,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 535.2999999988824,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 543.5999999996275,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 552.0999999996275,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 567.4000000003725,
+          "ch": 11,
+          "nav": null
+        }
+      ]
+    },
+    "pass": true
+  },
+  {
+    "direction": -1,
+    "before": {
+      "current": 11,
+      "href": "OPS/content12.xhtml",
+      "url": "https://appassets.androidplatform.net/book/harry-potter-and-the-sorcerer-s-stone/OPS/content12.xhtml",
+      "nav": null,
+      "live": 1,
+      "transform": "translateX(0px)",
+      "ready": true,
+      "scroll": 0,
+      "label": "135/304",
+      "cache": {
+        "entries": 23,
+        "chars": 451983,
+        "budget": 33554432
+      },
+      "frames": [
+        {
+          "href": "OPS/content12.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OPS/content11.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OPS/content13.xhtml",
+          "ready": true,
+          "failed": null
+        }
+      ]
+    },
+    "after": {
+      "state": {
+        "current": 10,
+        "href": "OPS/content11.xhtml",
+        "url": "https://appassets.androidplatform.net/book/harry-potter-and-the-sorcerer-s-stone/OPS/content11.xhtml",
+        "nav": null,
+        "live": 1,
+        "transform": "translateX(0px)",
+        "ready": true,
+        "scroll": 20748.822265625,
+        "label": "134/304",
+        "cache": {
+          "entries": 23,
+          "chars": 451983,
+          "budget": 33554432
+        },
+        "frames": [
+          {
+            "href": "OPS/content12.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OPS/content11.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OPS/content13.xhtml",
+            "ready": true,
+            "failed": null
+          }
+        ]
+      },
+      "completionMs": 569.9000000003725,
+      "samples": [
+        {
+          "t": 3.299999998882413,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 11.5,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 20.40000000037253,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 27.699999999254942,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 36.5,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 44.90000000037253,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 53.5,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 64.19999999925494,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 69.5,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 79.59999999962747,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 88.09999999962747,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 96.5,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 111.40000000037253,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 120.09999999962747,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 128.2999999988824,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 137.19999999925494,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 145.19999999925494,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 153.59999999962747,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 162.7999999988824,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 170.2999999988824,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 179.19999999925494,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 187.7999999988824,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 195.59999999962747,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 204.09999999962747,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 213,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 220.69999999925494,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 229.09999999962747,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 238.09999999962747,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 246,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 254.40000000037253,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 263.2999999988824,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 270.69999999925494,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 279.40000000037253,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 287.40000000037253,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 295.69999999925494,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 304.69999999925494,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 313,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 321.19999999925494,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 328.2999999988824,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 335.40000000037253,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 344,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 352.2999999988824,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 360.7999999988824,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 369.19999999925494,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 377.40000000037253,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 385.7999999988824,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 394.5,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 402.5,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 410.7999999988824,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 419.09999999962747,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 427.5,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 435.90000000037253,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 444.40000000037253,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 452.69999999925494,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 461,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 469.5,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 477.69999999925494,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 486.19999999925494,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 494.69999999925494,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 502.7999999988824,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 511.09999999962747,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 519.5,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 527.7999999988824,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 536.1999999992549,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 544.7999999988824,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 553,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 569.9000000003725,
+          "ch": 10,
+          "nav": null
+        }
+      ]
+    },
+    "pass": true
+  },
+  {
+    "direction": 1,
+    "before": {
+      "current": 10,
+      "href": "OPS/content11.xhtml",
+      "url": "https://appassets.androidplatform.net/book/harry-potter-and-the-sorcerer-s-stone/OPS/content11.xhtml",
+      "nav": null,
+      "live": 1,
+      "transform": "translateX(0px)",
+      "ready": true,
+      "scroll": 20748.822265625,
+      "label": "134/304",
+      "cache": {
+        "entries": 23,
+        "chars": 451983,
+        "budget": 33554432
+      },
+      "frames": [
+        {
+          "href": "OPS/content12.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OPS/content11.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OPS/content10.xhtml",
+          "ready": true,
+          "failed": null
+        }
+      ]
+    },
+    "after": {
+      "state": {
+        "current": 11,
+        "href": "OPS/content12.xhtml",
+        "url": "https://appassets.androidplatform.net/book/harry-potter-and-the-sorcerer-s-stone/OPS/content12.xhtml",
+        "nav": null,
+        "live": 1,
+        "transform": "translateX(0px)",
+        "ready": true,
+        "scroll": 0,
+        "label": "135/304",
+        "cache": {
+          "entries": 23,
+          "chars": 451983,
+          "budget": 33554432
+        },
+        "frames": [
+          {
+            "href": "OPS/content12.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OPS/content11.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OPS/content10.xhtml",
+            "ready": true,
+            "failed": null
+          }
+        ]
+      },
+      "completionMs": 575.0999999996275,
+      "samples": [
+        {
+          "t": 4.5,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 11.899999998509884,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 20,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 29.199999999254942,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 37.399999998509884,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 45.899999998509884,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 54.29999999888241,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 62,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 69.89999999850988,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 79.19999999925494,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 89,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 96.39999999850988,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 104.39999999850988,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 113,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 120.89999999850988,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 129.7999999988824,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 137.69999999925494,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 146.2999999988824,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 156.2999999988824,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 163.5,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 171,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 179.09999999962747,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 188.2999999988824,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 196.09999999962747,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 204.7999999988824,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 212.69999999925494,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 221.09999999962747,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 229.39999999850988,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 238.19999999925494,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 246.59999999962747,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 255.2999999988824,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 266.19999999925494,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 271.69999999925494,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 279.7999999988824,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 288.59999999962747,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 297.3999999985099,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 304.69999999925494,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 313,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 321.5,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 329.5,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 337.5,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 344.7999999988824,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 353.09999999962747,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 361.19999999925494,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 369.59999999962747,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 377.8999999985099,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 386.5,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 394.69999999925494,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 403.19999999925494,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 411.7999999988824,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 419.8999999985099,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 428.19999999925494,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 436.5,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 444.7999999988824,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 453.09999999962747,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 461.59999999962747,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 470.09999999962747,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 478.2999999988824,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 486.59999999962747,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 494.8999999985099,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 503.3999999985099,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 511.7999999988824,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 520.0999999996275,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 528.2999999988824,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 536.7999999988824,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 545.1999999992549,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 553.5999999996275,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 561.6999999992549,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 575.0999999996275,
+          "ch": 11,
+          "nav": null
+        }
+      ]
+    },
+    "pass": true
+  },
+  {
+    "direction": -1,
+    "before": {
+      "current": 11,
+      "href": "OPS/content12.xhtml",
+      "url": "https://appassets.androidplatform.net/book/harry-potter-and-the-sorcerer-s-stone/OPS/content12.xhtml",
+      "nav": null,
+      "live": 1,
+      "transform": "translateX(0px)",
+      "ready": true,
+      "scroll": 0,
+      "label": "135/304",
+      "cache": {
+        "entries": 23,
+        "chars": 451983,
+        "budget": 33554432
+      },
+      "frames": [
+        {
+          "href": "OPS/content12.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OPS/content11.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OPS/content13.xhtml",
+          "ready": true,
+          "failed": null
+        }
+      ]
+    },
+    "after": {
+      "state": {
+        "current": 10,
+        "href": "OPS/content11.xhtml",
+        "url": "https://appassets.androidplatform.net/book/harry-potter-and-the-sorcerer-s-stone/OPS/content11.xhtml",
+        "nav": null,
+        "live": 1,
+        "transform": "translateX(0px)",
+        "ready": true,
+        "scroll": 20748.822265625,
+        "label": "134/304",
+        "cache": {
+          "entries": 23,
+          "chars": 451983,
+          "budget": 33554432
+        },
+        "frames": [
+          {
+            "href": "OPS/content12.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OPS/content11.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OPS/content13.xhtml",
+            "ready": true,
+            "failed": null
+          }
+        ]
+      },
+      "completionMs": 573.4000000003725,
+      "samples": [
+        {
+          "t": 1.900000000372529,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 8.800000000745058,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 17,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 25.800000000745058,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 33.30000000074506,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 42.90000000037253,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 51,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 59.30000000074506,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 69.70000000111759,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 74.70000000111759,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 84.70000000111759,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 92.30000000074506,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 101.30000000074506,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 109.20000000111759,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 117.09999999962747,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 125.40000000037253,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 134.80000000074506,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 143.30000000074506,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 150.90000000037253,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 160.09999999962747,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 169.2000000011176,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 175.90000000037253,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 184.30000000074506,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 193.2000000011176,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 201.40000000037253,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 209.5,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 217.7000000011176,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 226.09999999962747,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 234.7000000011176,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 242.90000000037253,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 251.7000000011176,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 260.2000000011176,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 268.90000000037253,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 275.7000000011176,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 284.80000000074506,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 293.2000000011176,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 301,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 309.59999999962747,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 318,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 326.80000000074506,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 333.5,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 341.09999999962747,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 349.7000000011176,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 357.7000000011176,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 366.2000000011176,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 374.40000000037253,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 382.7000000011176,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 391,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 399.5,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 407.80000000074506,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 416.2000000011176,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 424.59999999962747,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 432.90000000037253,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 441.5,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 449.90000000037253,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 458,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 466.40000000037253,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 474.7000000011176,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 483,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 491.40000000037253,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 499.7000000011176,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 508.09999999962747,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 516.5,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 524.9000000003725,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 533.4000000003725,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 541.5999999996275,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 549.9000000003725,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 558.3000000007451,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 573.4000000003725,
+          "ch": 10,
+          "nav": null
+        }
+      ]
+    },
+    "pass": true
+  },
+  {
+    "direction": 1,
+    "before": {
+      "current": 10,
+      "href": "OPS/content11.xhtml",
+      "url": "https://appassets.androidplatform.net/book/harry-potter-and-the-sorcerer-s-stone/OPS/content11.xhtml",
+      "nav": null,
+      "live": 1,
+      "transform": "translateX(0px)",
+      "ready": true,
+      "scroll": 20748.822265625,
+      "label": "134/304",
+      "cache": {
+        "entries": 23,
+        "chars": 451983,
+        "budget": 33554432
+      },
+      "frames": [
+        {
+          "href": "OPS/content12.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OPS/content11.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OPS/content10.xhtml",
+          "ready": true,
+          "failed": null
+        }
+      ]
+    },
+    "after": {
+      "state": {
+        "current": 11,
+        "href": "OPS/content12.xhtml",
+        "url": "https://appassets.androidplatform.net/book/harry-potter-and-the-sorcerer-s-stone/OPS/content12.xhtml",
+        "nav": null,
+        "live": 1,
+        "transform": "translateX(0px)",
+        "ready": true,
+        "scroll": 0,
+        "label": "135/304",
+        "cache": {
+          "entries": 23,
+          "chars": 451983,
+          "budget": 33554432
+        },
+        "frames": [
+          {
+            "href": "OPS/content12.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OPS/content11.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OPS/content10.xhtml",
+            "ready": true,
+            "failed": null
+          }
+        ]
+      },
+      "completionMs": 562.9000000003725,
+      "samples": [
+        {
+          "t": 1.200000001117587,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 9.100000001490116,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 16.600000001490116,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 24.800000000745058,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 32.5,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 40.90000000037253,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 50.30000000074506,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 59.80000000074506,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 66,
+          "ch": 10,
+          "nav": null
+        },
+        {
+          "t": 75.80000000074506,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 83.70000000111759,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 92,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 100.5,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 109,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 117.10000000149012,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 125.70000000111759,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 133.60000000149012,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 143.40000000037253,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 152.2000000011176,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 159.80000000074506,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 167.5,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 175.60000000149012,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 184.5,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 192.40000000037253,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 200.90000000037253,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 209.30000000074506,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 217.2000000011176,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 226.10000000149012,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 234.90000000037253,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 242.60000000149012,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 252.10000000149012,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 260.6000000014901,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 267.40000000037253,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 275.90000000037253,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 284,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 292.7000000011176,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 301.5,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 309.40000000037253,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 318.30000000074506,
+          "ch": 10,
+          "nav": "dragging"
+        },
+        {
+          "t": 325.1000000014901,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 332.6000000014901,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 340.90000000037253,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 349.1000000014901,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 357.6000000014901,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 366,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 374.40000000037253,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 382.7000000011176,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 390.80000000074506,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 399.30000000074506,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 407.6000000014901,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 415.90000000037253,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 424.40000000037253,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 432.7000000011176,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 441.1000000014901,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 449.40000000037253,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 457.7000000011176,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 466.5,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 474.30000000074506,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 482.80000000074506,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 491.2000000011176,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 499.7000000011176,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 507.90000000037253,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 516.2000000011176,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 524.6000000014901,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 533,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 541.4000000003725,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 549.7000000011176,
+          "ch": 10,
+          "nav": "settling"
+        },
+        {
+          "t": 562.9000000003725,
+          "ch": 11,
+          "nav": null
+        }
+      ]
+    },
+    "pass": true
+  },
+  {
+    "direction": -1,
+    "before": {
+      "current": 11,
+      "href": "OPS/content12.xhtml",
+      "url": "https://appassets.androidplatform.net/book/harry-potter-and-the-sorcerer-s-stone/OPS/content12.xhtml",
+      "nav": null,
+      "live": 1,
+      "transform": "translateX(0px)",
+      "ready": true,
+      "scroll": 0,
+      "label": "135/304",
+      "cache": {
+        "entries": 23,
+        "chars": 451983,
+        "budget": 33554432
+      },
+      "frames": [
+        {
+          "href": "OPS/content12.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OPS/content11.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OPS/content13.xhtml",
+          "ready": true,
+          "failed": null
+        }
+      ]
+    },
+    "after": {
+      "state": {
+        "current": 10,
+        "href": "OPS/content11.xhtml",
+        "url": "https://appassets.androidplatform.net/book/harry-potter-and-the-sorcerer-s-stone/OPS/content11.xhtml",
+        "nav": null,
+        "live": 1,
+        "transform": "translateX(0px)",
+        "ready": true,
+        "scroll": 20748.822265625,
+        "label": "134/304",
+        "cache": {
+          "entries": 23,
+          "chars": 451983,
+          "budget": 33554432
+        },
+        "frames": [
+          {
+            "href": "OPS/content12.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OPS/content11.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OPS/content13.xhtml",
+            "ready": true,
+            "failed": null
+          }
+        ]
+      },
+      "completionMs": 569.2000000011176,
+      "samples": [
+        {
+          "t": 3.300000000745058,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 11,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 22.800000000745058,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 27.90000000037253,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 36.80000000074506,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 46,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 54,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 60.80000000074506,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 70.80000000074506,
+          "ch": 11,
+          "nav": null
+        },
+        {
+          "t": 80.40000000037253,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 88.30000000074506,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 96.40000000037253,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 105.80000000074506,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 113.30000000074506,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 121.30000000074506,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 129.40000000037253,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 137.80000000074506,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 146.90000000037253,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 155.60000000149012,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 162.40000000037253,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 171.2000000011176,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 179.7000000011176,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 188.2000000011176,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 197.5,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 204.60000000149012,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 213.10000000149012,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 221.5,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 229.2000000011176,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 237.90000000037253,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 248.7000000011176,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 258,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 263.5,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 271.6000000014901,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 280,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 288.40000000037253,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 296.7000000011176,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 306.90000000037253,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 314.7000000011176,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 321.90000000037253,
+          "ch": 11,
+          "nav": "dragging"
+        },
+        {
+          "t": 329.1000000014901,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 336.90000000037253,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 344.5,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 353.40000000037253,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 361.7000000011176,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 369.90000000037253,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 378,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 386.40000000037253,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 394.90000000037253,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 403.2000000011176,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 411.40000000037253,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 419.90000000037253,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 428.6000000014901,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 436.5,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 444.90000000037253,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 453.2000000011176,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 462.1000000014901,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 470,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 478.2000000011176,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 486.80000000074506,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 494.90000000037253,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 503.5,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 512,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 520,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 528.3000000007451,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 536.8000000007451,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 545.2000000011176,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 553.5,
+          "ch": 11,
+          "nav": "settling"
+        },
+        {
+          "t": 569.2000000011176,
+          "ch": 10,
+          "nav": null
+        }
+      ]
+    },
+    "pass": true
+  }
+]

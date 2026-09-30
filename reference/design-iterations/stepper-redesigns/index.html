@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Pensieve: Stepper (+ / -) Button Redesigns</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #080d14;
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 36px 30px;
+      line-height: 1.5;
+    }
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 8px;
+      letter-spacing: -0.02em;
+    }
+    .lead {
+      color: #94a3b8;
+      font-size: 14.5px;
+      margin-bottom: 28px;
+      max-width: 960px;
+    }
+    .problem-callout {
+      background: rgba(239, 68, 68, 0.08);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      border-left: 4px solid #ef4444;
+      padding: 12px 18px;
+      border-radius: 8px;
+      margin-bottom: 28px;
+      font-size: 13.5px;
+      color: #fca5a5;
+    }
+    .problem-callout strong { color: #ffffff; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(480px, 1fr));
+      gap: 28px;
+    }
+    .card {
+      background: #101620;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .card-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+    .card-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(46, 229, 157, 0.12);
+      border: 1px solid rgba(46, 229, 157, 0.3);
+      color: #2EE59D;
+    }
+    .card-desc {
+      font-size: 13px;
+      color: #94a3b8;
+      line-height: 1.45;
+    }
+
+    /* Appearance Sheet Context Mockup */
+    .sheet-mockup {
+      background: #1C3254; /* Oxford Slate */
+      border-radius: 14px;
+      padding: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .row-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    /* Common Vector Icons */
+    .icon-svg {
+      width: 14px;
+      height: 14px;
+      display: block;
+    }
+
+    /* =========================================
+       STYLE 1: Circular Floating Coins
+       ========================================= */
+    .stepper-s1 {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .stepper-s1 button {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(10, 20, 35, 0.7);
+      border: 1px solid rgba(46, 229, 157, 0.35);
+      color: #2EE59D;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+      transition: all 0.15s ease;
+    }
+    .stepper-s1 button:hover, .stepper-s1 button:active {
+      background: rgba(46, 229, 157, 0.2);
+      border-color: #2EE59D;
+      transform: scale(0.94);
+    }
+    .stepper-s1 output {
+      min-width: 56px;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 600;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =========================================
+       STYLE 2: Smooth Capsule Pill
+       ========================================= */
+    .stepper-s2 {
+      display: flex;
+      align-items: center;
+      height: 38px;
+      background: rgba(10, 20, 35, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 20px;
+      padding: 2px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+    }
+    .stepper-s2 button {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: transparent;
+      border: 0;
+      color: #2EE59D;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .stepper-s2 button:hover, .stepper-s2 button:active {
+      background: rgba(46, 229, 157, 0.18);
+    }
+    .stepper-s2 output {
+      min-width: 58px;
+      text-align: center;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =========================================
+       STYLE 3: Frosted Mint Squircles
+       ========================================= */
+    .stepper-s3 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .stepper-s3 button {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(46, 229, 157, 0.12);
+      border: 1px solid rgba(46, 229, 157, 0.35);
+      color: #2EE59D;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .stepper-s3 button:hover, .stepper-s3 button:active {
+      background: rgba(46, 229, 157, 0.25);
+      transform: scale(0.94);
+    }
+    .stepper-s3 output {
+      min-width: 54px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(10, 20, 35, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =========================================
+       STYLE 4: Minimal Precision Bar
+       ========================================= */
+    .stepper-s4 {
+      display: flex;
+      align-items: center;
+      background: rgba(10, 20, 35, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      height: 36px;
+      overflow: hidden;
+    }
+    .stepper-s4 button {
+      width: 36px;
+      height: 36px;
+      border: 0;
+      background: transparent;
+      color: #2EE59D;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .stepper-s4 button:hover, .stepper-s4 button:active {
+      background: rgba(46, 229, 157, 0.16);
+    }
+    .stepper-s4 output {
+      min-width: 60px;
+      text-align: center;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #ffffff;
+      border-left: 1px solid rgba(255, 255, 255, 0.08);
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <h1>Pensieve: Stepper (+ / −) Button Redesigns</h1>
+  <p class="lead">Exploring replacement options for the stepper buttons in the Appearance Sheet over Oxford Slate (#1C3254), replacing raw text characters with precision vector geometry, high-contrast Crisp Mint (#2EE59D) styling, and tactile mobile touch feedback.</p>
+
+  <div class="problem-callout">
+    <strong>Why the previous +/- looked horrible:</strong> It used a rigid 1990s table grid with browser-default monospace text characters (<code>−</code> and <code>+</code>) that were vertically misaligned, boxy, and clashed with the refined Oxford Slate aesthetic. Below, each option replaces raw characters with custom vector SVG geometry.
+  </div>
+
+  <div class="grid">
+    <!-- STYLE 1 -->
+    <div class="card" id="stepper-style-1-circular-coins">
+      <div class="card-head">
+        <div class="card-title">Style 1: Circular Floating Coins (iOS / Modern Mobile Stepper)</div>
+        <div class="card-badge">Recommended · Most Tactile</div>
+      </div>
+      <div class="card-desc">Two discrete circular buttons (36×36px) with smooth 50% border-radius and frosted glass background. Uses precision vector SVG icons instead of raw text characters. Perfectly centered, balanced, and feels like native mobile hardware.</div>
+
+      <div class="sheet-mockup">
+        <!-- Text size -->
+        <div class="row">
+          <span class="row-label">Text size</span>
+          <div class="stepper-s1">
+            <button type="button" aria-label="Decrease">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <output>100%</output>
+            <button type="button" aria-label="Increase">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Line spacing -->
+        <div class="row">
+          <span class="row-label">Line spacing</span>
+          <div class="stepper-s1">
+            <button type="button" aria-label="Decrease">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <output>1.50</output>
+            <button type="button" aria-label="Increase">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Margins -->
+        <div class="row">
+          <span class="row-label">Margins</span>
+          <div class="stepper-s1">
+            <button type="button" aria-label="Decrease">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <output>5.0%</output>
+            <button type="button" aria-label="Increase">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STYLE 2 -->
+    <div class="card" id="stepper-style-2-smooth-capsule">
+      <div class="card-head">
+        <div class="card-title">Style 2: Smooth Capsule Pill (Material 3 / Seamless Pill)</div>
+        <div class="card-badge">Unified Pill Design</div>
+      </div>
+      <div class="card-desc">A single seamless pill capsule (38px height, 19px radius). Minus and Plus are recessed circular touch targets at opposite ends with Crisp Mint vector icons, framing the pure white numeric readout without harsh dividing lines.</div>
+
+      <div class="sheet-mockup">
+        <!-- Text size -->
+        <div class="row">
+          <span class="row-label">Text size</span>
+          <div class="stepper-s2">
+            <button type="button" aria-label="Decrease">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <output>100%</output>
+            <button type="button" aria-label="Increase">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Line spacing -->
+        <div class="row">
+          <span class="row-label">Line spacing</span>
+          <div class="stepper-s2">
+            <button type="button" aria-label="Decrease">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <output>1.50</output>
+            <button type="button" aria-label="Increase">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Margins -->
+        <div class="row">
+          <span class="row-label">Margins</span>
+          <div class="stepper-s2">
+            <button type="button" aria-label="Decrease">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <output>5.0%</output>
+            <button type="button" aria-label="Increase">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STYLE 3 -->
+    <div class="card" id="stepper-style-3-frosted-mint-squircles">
+      <div class="card-head">
+        <div class="card-title">Style 3: Frosted Mint Squircles (Punchy Accent Buttons)</div>
+        <div class="card-badge">High-Contrast Accent</div>
+      </div>
+      <div class="card-desc">Modern 36×36px squircle buttons with rounded 10px corners, subtle mint glow tint background (rgba(46,229,157,0.12)), and fine mint border. Gives clear visual feedback on touch with high contrast.</div>
+
+      <div class="sheet-mockup">
+        <!-- Text size -->
+        <div class="row">
+          <span class="row-label">Text size</span>
+          <div class="stepper-s3">
+            <button type="button" aria-label="Decrease">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <output>100%</output>
+            <button type="button" aria-label="Increase">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Line spacing -->
+        <div class="row">
+          <span class="row-label">Line spacing</span>
+          <div class="stepper-s3">
+            <button type="button" aria-label="Decrease">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <output>1.50</output>
+            <button type="button" aria-label="Increase">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Margins -->
+        <div class="row">
+          <span class="row-label">Margins</span>
+          <div class="stepper-s3">
+            <button type="button" aria-label="Decrease">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <output>5.0%</output>
+            <button type="button" aria-label="Increase">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STYLE 4 -->
+    <div class="card" id="stepper-style-4-minimal-precision">
+      <div class="card-head">
+        <div class="card-title">Style 4: Minimal Precision Bar (Apple Books / Kobo Style)</div>
+        <div class="card-badge">Ultra-Clean Minimalist</div>
+      </div>
+      <div class="card-desc">Understated, low-profile stepper bar. Borderless Crisp Mint vector minus and plus icons on the flanks with a clean central white readout, keeping the interface airy and distraction-free.</div>
+
+      <div class="sheet-mockup">
+        <!-- Text size -->
+        <div class="row">
+          <span class="row-label">Text size</span>
+          <div class="stepper-s4">
+            <button type="button" aria-label="Decrease">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <output>100%</output>
+            <button type="button" aria-label="Increase">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Line spacing -->
+        <div class="row">
+          <span class="row-label">Line spacing</span>
+          <div class="stepper-s4">
+            <button type="button" aria-label="Decrease">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <output>1.50</output>
+            <button type="button" aria-label="Increase">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Margins -->
+        <div class="row">
+          <span class="row-label">Margins</span>
+          <div class="stepper-s4">
+            <button type="button" aria-label="Decrease">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <output>5.0%</output>
+            <button type="button" aria-label="Increase">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

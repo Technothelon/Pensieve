@@ -1,0 +1,18 @@
+{
+  "actual": {
+    "book": "engineering-a-nation",
+    "chapter": 37,
+    "x": 0,
+    "y": 19221.17578125,
+    "ready": true,
+    "nav": null,
+    "label": "280/768"
+  },
+  "expected": {
+    "book": "harry-potter-and-the-sorcerer-s-stone",
+    "current": 10,
+    "x": 0,
+    "y": 3650.588134765625
+  },
+  "pass": false
+}

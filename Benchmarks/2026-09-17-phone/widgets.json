@@ -1,0 +1,82 @@
+{
+  "chapter": 12,
+  "found": true,
+  "rect": {
+    "x": 12.702204704284668,
+    "y": 287.49078369140625,
+    "width": 398.1249694824219,
+    "height": 366.08453369140625,
+    "top": 287.49078369140625,
+    "right": 410.82717418670654,
+    "bottom": 653.5753173828125,
+    "left": 12.702204704284668
+  },
+  "viewport": [
+    423,
+    941
+  ],
+  "first": [
+    {
+      "chapter": "OPS/content13.xhtml",
+      "live": true,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "width": 870,
+      "height": 800,
+      "muted": true
+    },
+    {
+      "chapter": "OPS/content12.xhtml",
+      "live": false,
+      "paused": true,
+      "time": 0,
+      "ready": 0,
+      "width": 0,
+      "height": 0,
+      "muted": false
+    },
+    {
+      "chapter": "OPS/content12.xhtml",
+      "live": false,
+      "paused": true,
+      "time": 0,
+      "ready": 0,
+      "width": 0,
+      "height": 0,
+      "muted": false
+    }
+  ],
+  "second": [
+    {
+      "chapter": "OPS/content13.xhtml",
+      "live": true,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "width": 870,
+      "height": 800,
+      "muted": true
+    },
+    {
+      "chapter": "OPS/content12.xhtml",
+      "live": false,
+      "paused": true,
+      "time": 0,
+      "ready": 0,
+      "width": 0,
+      "height": 0,
+      "muted": false
+    },
+    {
+      "chapter": "OPS/content12.xhtml",
+      "live": false,
+      "paused": true,
+      "time": 0,
+      "ready": 0,
+      "width": 0,
+      "height": 0,
+      "muted": false
+    }
+  ]
+}

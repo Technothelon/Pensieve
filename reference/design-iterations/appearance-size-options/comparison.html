@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Appearance Menu Vertical Size Options (+10%, +15%, +20%)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0B111A;
+      color: #E2E8F0;
+      padding: 40px 24px;
+    }
+    h1 { text-align: center; font-size: 30px; font-weight: 700; color: #FFFFFF; margin-bottom: 8px; }
+    p.lead { text-align: center; color: #94A3B8; font-size: 15px; margin-bottom: 40px; }
+    
+    .section-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: #2EE59D;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin: 36px auto 20px;
+      max-width: 1400px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+      max-width: 1400px;
+      margin: 0 auto 40px;
+      align-items: start;
+    }
+    .col {
+      background: #151D2A;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .col.highlight {
+      border-color: rgba(46, 229, 157, 0.4);
+      box-shadow: 0 8px 32px rgba(46, 229, 157, 0.1);
+    }
+    .col-header {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 6px;
+      display: inline-block;
+      width: fit-content;
+    }
+    .badge-current { background: rgba(255, 255, 255, 0.1); color: #94A3B8; }
+    .badge-10 { background: rgba(56, 189, 248, 0.15); color: #38BDF8; }
+    .badge-15 { background: rgba(46, 229, 157, 0.15); color: #2EE59D; }
+    .badge-20 { background: rgba(244, 114, 182, 0.15); color: #F472B6; }
+
+    .col-title { font-size: 16px; font-weight: 700; color: #FFFFFF; }
+    .specs {
+      font-size: 12px;
+      color: #94A3B8;
+      background: #0B111A;
+      padding: 8px 12px;
+      border-radius: 8px;
+      line-height: 1.5;
+    }
+    .specs strong { color: #FFFFFF; }
+    .img-card {
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: #000;
+    }
+    .img-card img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #64748B;
+      text-transform: uppercase;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <h1>📐 Appearance Menu: Vertical Size Options</h1>
+  <p class="lead">Compare Base (36px), Option 1 (+10% / 40px), Option 2 (+15% / 42px), and Option 3 (+20% / 44px) scaled uniformly.</p>
+
+  <h2 class="section-title">Modern Theme (Oxford Slate & Crisp Mint) — Text Tab</h2>
+  <div class="grid">
+    
+      <div class="col ">
+        <div class="col-header">
+          <span class="badge badge-current">Current 100%</span>
+          <h3 class="col-title">Current Base</h3>
+        </div>
+        <div class="specs">
+          Controls: <strong>36px</strong><br>
+          Rows: <strong>44px</strong><br>
+          Tabs: <strong>44px</strong>
+        </div>
+        <span class="label">Text Tab</span>
+        <div class="img-card">
+          <img src="modern-current-base-36px-text-tab.png" alt="Current Base (36px Controls / 44px Rows)">
+        </div>
+        <span class="label">Page Tab</span>
+        <div class="img-card">
+          <img src="modern-current-base-36px-page-tab.png" alt="Current Base (36px Controls / 44px Rows)">
+        </div>
+      </div>
+    
+      <div class="col ">
+        <div class="col-header">
+          <span class="badge badge-10">+10% Height</span>
+          <h3 class="col-title">Option 1: +10% Vertical Increase</h3>
+        </div>
+        <div class="specs">
+          Controls: <strong>40px</strong><br>
+          Rows: <strong>48px</strong><br>
+          Tabs: <strong>48px</strong>
+        </div>
+        <span class="label">Text Tab</span>
+        <div class="img-card">
+          <img src="modern-option1-plus10-text-tab.png" alt="Option 1: +10% Vertical Increase (40px Controls / 48px Rows)">
+        </div>
+        <span class="label">Page Tab</span>
+        <div class="img-card">
+          <img src="modern-option1-plus10-page-tab.png" alt="Option 1: +10% Vertical Increase (40px Controls / 48px Rows)">
+        </div>
+      </div>
+    
+      <div class="col highlight">
+        <div class="col-header">
+          <span class="badge badge-15">+15% Height</span>
+          <h3 class="col-title">Option 2: +15% Vertical Increase</h3>
+        </div>
+        <div class="specs">
+          Controls: <strong>42px</strong><br>
+          Rows: <strong>50px</strong><br>
+          Tabs: <strong>50px</strong>
+        </div>
+        <span class="label">Text Tab</span>
+        <div class="img-card">
+          <img src="modern-option2-plus15-text-tab.png" alt="Option 2: +15% Vertical Increase (42px Controls / 50px Rows)">
+        </div>
+        <span class="label">Page Tab</span>
+        <div class="img-card">
+          <img src="modern-option2-plus15-page-tab.png" alt="Option 2: +15% Vertical Increase (42px Controls / 50px Rows)">
+        </div>
+      </div>
+    
+      <div class="col ">
+        <div class="col-header">
+          <span class="badge badge-20">+20% Height</span>
+          <h3 class="col-title">Option 3: +20% Vertical Increase</h3>
+        </div>
+        <div class="specs">
+          Controls: <strong>44px</strong><br>
+          Rows: <strong>53px</strong><br>
+          Tabs: <strong>52px</strong>
+        </div>
+        <span class="label">Text Tab</span>
+        <div class="img-card">
+          <img src="modern-option3-plus20-text-tab.png" alt="Option 3: +20% Vertical Increase (44px Controls / 53px Rows)">
+        </div>
+        <span class="label">Page Tab</span>
+        <div class="img-card">
+          <img src="modern-option3-plus20-page-tab.png" alt="Option 3: +20% Vertical Increase (44px Controls / 53px Rows)">
+        </div>
+      </div>
+    
+  </div>
+
+  <h2 class="section-title">Original Theme (Classic White & Forest Green) — Text Tab</h2>
+  <div class="grid">
+    
+      <div class="col ">
+        <div class="col-header">
+          <span class="badge badge-current">Current 100%</span>
+          <h3 class="col-title">Current Base</h3>
+        </div>
+        <div class="specs">
+          Controls: <strong>36px</strong><br>
+          Rows: <strong>44px</strong><br>
+          Tabs: <strong>44px</strong>
+        </div>
+        <span class="label">Text Tab</span>
+        <div class="img-card">
+          <img src="original-current-base-36px-text-tab.png" alt="Current Base (36px Controls / 44px Rows)">
+        </div>
+        <span class="label">Page Tab</span>
+        <div class="img-card">
+          <img src="original-current-base-36px-page-tab.png" alt="Current Base (36px Controls / 44px Rows)">
+        </div>
+      </div>
+    
+      <div class="col ">
+        <div class="col-header">
+          <span class="badge badge-10">+10% Height</span>
+          <h3 class="col-title">Option 1: +10% Vertical Increase</h3>
+        </div>
+        <div class="specs">
+          Controls: <strong>40px</strong><br>
+          Rows: <strong>48px</strong><br>
+          Tabs: <strong>48px</strong>
+        </div>
+        <span class="label">Text Tab</span>
+        <div class="img-card">
+          <img src="original-option1-plus10-text-tab.png" alt="Option 1: +10% Vertical Increase (40px Controls / 48px Rows)">
+        </div>
+        <span class="label">Page Tab</span>
+        <div class="img-card">
+          <img src="original-option1-plus10-page-tab.png" alt="Option 1: +10% Vertical Increase (40px Controls / 48px Rows)">
+        </div>
+      </div>
+    
+      <div class="col highlight">
+        <div class="col-header">
+          <span class="badge badge-15">+15% Height</span>
+          <h3 class="col-title">Option 2: +15% Vertical Increase</h3>
+        </div>
+        <div class="specs">
+          Controls: <strong>42px</strong><br>
+          Rows: <strong>50px</strong><br>
+          Tabs: <strong>50px</strong>
+        </div>
+        <span class="label">Text Tab</span>
+        <div class="img-card">
+          <img src="original-option2-plus15-text-tab.png" alt="Option 2: +15% Vertical Increase (42px Controls / 50px Rows)">
+        </div>
+        <span class="label">Page Tab</span>
+        <div class="img-card">
+          <img src="original-option2-plus15-page-tab.png" alt="Option 2: +15% Vertical Increase (42px Controls / 50px Rows)">
+        </div>
+      </div>
+    
+      <div class="col ">
+        <div class="col-header">
+          <span class="badge badge-20">+20% Height</span>
+          <h3 class="col-title">Option 3: +20% Vertical Increase</h3>
+        </div>
+        <div class="specs">
+          Controls: <strong>44px</strong><br>
+          Rows: <strong>53px</strong><br>
+          Tabs: <strong>52px</strong>
+        </div>
+        <span class="label">Text Tab</span>
+        <div class="img-card">
+          <img src="original-option3-plus20-text-tab.png" alt="Option 3: +20% Vertical Increase (44px Controls / 53px Rows)">
+        </div>
+        <span class="label">Page Tab</span>
+        <div class="img-card">
+          <img src="original-option3-plus20-page-tab.png" alt="Option 3: +20% Vertical Increase (44px Controls / 53px Rows)">
+        </div>
+      </div>
+    
+  </div>
+</body>
+</html>

@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Pensieve Accent Options: Light Crisp Green + White over Oxford Slate</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0b1118;
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 32px 28px;
+      line-height: 1.5;
+    }
+    h1 {
+      font-size: 26px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 6px;
+      letter-spacing: -0.02em;
+    }
+    .lead {
+      color: #94a3b8;
+      font-size: 14px;
+      margin-bottom: 32px;
+      max-width: 900px;
+    }
+    .note-box {
+      background: rgba(28, 50, 84, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-left: 4px solid #38EF9E;
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 28px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 36px;
+    }
+    .card {
+      background: #131b26;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .card-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+    .card-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .swatch-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .card-desc {
+      font-size: 13.5px;
+      color: #94a3b8;
+    }
+    .mockup-container {
+      background: #1C3254; /* Permanent Oxford Slate */
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+      border: 1px solid rgba(255,255,255,0.1);
+      margin-top: 4px;
+    }
+    .mockup-topbar {
+      height: 48px;
+      display: flex;
+      align-items: center;
+      padding: 0 14px;
+      gap: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .mockup-title {
+      flex: 1;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .mockup-btn {
+      width: 32px;
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      border-radius: 8px;
+    }
+    .mockup-btn svg { width: 20px; height: 20px; }
+
+    .mockup-botbar {
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .mockup-meta {
+      display: flex;
+      justify-content: space-between;
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .mockup-progress-wrap {
+      position: relative;
+      height: 28px;
+      display: flex;
+      align-items: center;
+    }
+    .mockup-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 3px;
+      border-radius: 2px;
+    }
+    .mockup-fill {
+      position: absolute;
+      left: 0;
+      height: 3px;
+      border-radius: 2px;
+    }
+    .mockup-thumb {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #1C3254; /* Hollow center matching Oxford Slate */
+      margin-left: -7px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+    }
+    .mockup-actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      margin-top: 4px;
+      gap: 4px;
+    }
+    .action-tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 0;
+      border-radius: 8px;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .action-tab svg {
+      width: 20px;
+      height: 20px;
+    }
+    
+    /* Live Phone Screenshots Row */
+    .screenshots-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 8px;
+    }
+    .screenshot-col {
+      background: #0e1520;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      flex-direction: column;
+    }
+    .screenshot-label {
+      padding: 8px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+      background: rgba(255,255,255,0.03);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      text-align: center;
+    }
+    .screenshot-col img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <h1>Pensieve Accent Color Exploration</h1>
+  <p class="lead">Options combining <strong>Pure White (#FFFFFF)</strong> with <strong>Light Crisp Green</strong> accents over permanent <strong>Oxford Slate (#1C3254)</strong> chrome.</p>
+  
+  <div class="note-box">
+    <strong>✓ Progress Bar Thumb Restored:</strong> The progress thumb circle is now hollow (2px crisp border with an Oxford Slate interior), matching the border-only circle design from before.
+  </div>
+
+  <div class="grid">
+    
+      <div class="card" id="accent-opt-1-crisp-mint">
+        <div class="card-head">
+          <div class="card-title">1. Crisp Mint (#2EE59D) + Pure White</div>
+          <div class="card-badge">
+            <span class="swatch-dot" style="background: #2EE59D;"></span>
+            <span>#2EE59D</span>
+          </div>
+        </div>
+        <div class="card-desc">Luminous spearmint green. Sharp, high contrast, modern, and instantly readable over dark Oxford Slate (#1C3254).</div>
+
+        <!-- Oxford Slate Chrome Mockup -->
+        <div class="mockup-container">
+          <!-- Topbar -->
+          <div class="mockup-topbar">
+            <div class="mockup-btn">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2z"/></svg>
+            </div>
+            <div class="mockup-title">Chapter VII · The Pensieve</div>
+            <div class="mockup-btn">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+            </div>
+          </div>
+
+          <!-- Bottom bar -->
+          <div class="mockup-botbar">
+            <div class="mockup-meta">
+              <span>Chapter 7 of 37</span>
+              <span>42% · page 164 of 390</span>
+            </div>
+
+            <!-- Progress Scrubber with Hollow Thumb -->
+            <div class="mockup-progress-wrap">
+              <div class="mockup-track" style="background: rgba(46, 229, 157, 0.22);"></div>
+              <div class="mockup-fill" style="width: 42%; background: #2EE59D;"></div>
+              <div class="mockup-thumb" style="left: 42%; border: 2.2px solid #2EE59D;"></div>
+            </div>
+
+            <!-- Action Buttons: Aa active with Crisp Green Accent, others in Pure White -->
+            <div class="mockup-actions">
+              <div class="action-tab" style="color: #2EE59D; background: rgba(46, 229, 157, 0.14); font-weight: 600;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M7.906 4.94l-5.5 14h2.25l1.119-3h4.66a8.644 8.644 0 0 1-.111-1.355c0-.218.01-.433.031-.645h-3.83l2.381-6.33 1.746 4.646a8.644 8.644 0 0 1 1.145-2.492L9.906 4.94h-2z"/>
+                  <path d="M20.466 14.625c.02-.157.034-.315.034-.482s-.015-.325-.034-.482l1.037-.811a.25.25 0 0 0 .059-.315l-.983-1.701a.24.24 0 0 0-.3-.108l-1.224.492c-.256-.197-.531-.359-.831-.482L18.037 9.433a.246.246 0 0 0-.241-.207h-1.967a.246.246 0 0 0-.241.207l-.187 1.303c-.3.123-.575.29-.831.482l-1.224-.492a.244.244 0 0 0-.3.108l-.983 1.701a.25.25 0 0 0 .059.315l1.037.811c-.02.157-.034.32-.034.482 0 .162.015.325.034.482l-1.037.811a.25.25 0 0 0-.059.315l.983 1.701c.059.108.192.148.3.108l1.224-.492c.256.197.531.359.831.482l.187 1.303c.015.118.118.207.241.207h1.967c.123 0 .226-.089.241-.207l.187-1.303c.3-.123.575-.29.831-.482l1.224.492a.244.244 0 0 0 .3-.108l.983-1.701a.25.25 0 0 0-.059-.315l-1.037-.811zm-3.653 1.239a1.721 1.721 0 1 1 0-3.442 1.721 1.721 0 0 1 0 3.442z"/>
+                </svg>
+                <span>Aa (Active)</span>
+              </div>
+              <div class="action-tab" style="color: #ffffff; opacity: 0.85;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M4 5h16v2H4V5zm0 6h16v2H4v-2zm0 6h11v2H4v-2z"/>
+                </svg>
+                <span>Contents</span>
+              </div>
+              <div class="action-tab" style="color: #ffffff; opacity: 0.85;">
+                <!-- Option 4 Search Icon -->
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="6.8" />
+                  <line x1="16.2" y1="16.2" x2="21" y2="21" />
+                </svg>
+                <span>Search</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Real Phone Screenshots for Day, Paper, Night -->
+        <div>
+          <div style="font-size: 11px; color: #8e98a8; margin-bottom: 8px; font-weight: 600;">LIVE READER APP PREVIEWS (DAY · PAPER · NIGHT):</div>
+          <div class="screenshots-row">
+            <div class="screenshot-col">
+              <div class="screenshot-label">Day Theme</div>
+              <img src="previews/live/accent-opt-1-crisp-mint/day.png" alt="Day Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Paper Theme</div>
+              <img src="previews/live/accent-opt-1-crisp-mint/paper.png" alt="Paper Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Night Theme</div>
+              <img src="previews/live/accent-opt-1-crisp-mint/night.png" alt="Night Theme" />
+            </div>
+          </div>
+        </div>
+      </div>
+    
+      <div class="card" id="accent-opt-2-spring-emerald">
+        <div class="card-head">
+          <div class="card-title">2. Spring Emerald (#4ADE80) + Pure White</div>
+          <div class="card-badge">
+            <span class="swatch-dot" style="background: #4ADE80;"></span>
+            <span>#4ADE80</span>
+          </div>
+        </div>
+        <div class="card-desc">Botanical spring leaf emerald. Balanced, organic, and energetic without being neon; feels natural in a reading app.</div>
+
+        <!-- Oxford Slate Chrome Mockup -->
+        <div class="mockup-container">
+          <!-- Topbar -->
+          <div class="mockup-topbar">
+            <div class="mockup-btn">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2z"/></svg>
+            </div>
+            <div class="mockup-title">Chapter VII · The Pensieve</div>
+            <div class="mockup-btn">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+            </div>
+          </div>
+
+          <!-- Bottom bar -->
+          <div class="mockup-botbar">
+            <div class="mockup-meta">
+              <span>Chapter 7 of 37</span>
+              <span>42% · page 164 of 390</span>
+            </div>
+
+            <!-- Progress Scrubber with Hollow Thumb -->
+            <div class="mockup-progress-wrap">
+              <div class="mockup-track" style="background: rgba(74, 222, 128, 0.22);"></div>
+              <div class="mockup-fill" style="width: 42%; background: #4ADE80;"></div>
+              <div class="mockup-thumb" style="left: 42%; border: 2.2px solid #4ADE80;"></div>
+            </div>
+
+            <!-- Action Buttons: Aa active with Crisp Green Accent, others in Pure White -->
+            <div class="mockup-actions">
+              <div class="action-tab" style="color: #4ADE80; background: rgba(74, 222, 128, 0.14); font-weight: 600;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M7.906 4.94l-5.5 14h2.25l1.119-3h4.66a8.644 8.644 0 0 1-.111-1.355c0-.218.01-.433.031-.645h-3.83l2.381-6.33 1.746 4.646a8.644 8.644 0 0 1 1.145-2.492L9.906 4.94h-2z"/>
+                  <path d="M20.466 14.625c.02-.157.034-.315.034-.482s-.015-.325-.034-.482l1.037-.811a.25.25 0 0 0 .059-.315l-.983-1.701a.24.24 0 0 0-.3-.108l-1.224.492c-.256-.197-.531-.359-.831-.482L18.037 9.433a.246.246 0 0 0-.241-.207h-1.967a.246.246 0 0 0-.241.207l-.187 1.303c-.3.123-.575.29-.831.482l-1.224-.492a.244.244 0 0 0-.3.108l-.983 1.701a.25.25 0 0 0 .059.315l1.037.811c-.02.157-.034.32-.034.482 0 .162.015.325.034.482l-1.037.811a.25.25 0 0 0-.059.315l.983 1.701c.059.108.192.148.3.108l1.224-.492c.256.197.531.359.831.482l.187 1.303c.015.118.118.207.241.207h1.967c.123 0 .226-.089.241-.207l.187-1.303c.3-.123.575-.29.831-.482l1.224.492a.244.244 0 0 0 .3-.108l.983-1.701a.25.25 0 0 0-.059-.315l-1.037-.811zm-3.653 1.239a1.721 1.721 0 1 1 0-3.442 1.721 1.721 0 0 1 0 3.442z"/>
+                </svg>
+                <span>Aa (Active)</span>
+              </div>
+              <div class="action-tab" style="color: #ffffff; opacity: 0.85;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M4 5h16v2H4V5zm0 6h16v2H4v-2zm0 6h11v2H4v-2z"/>
+                </svg>
+                <span>Contents</span>
+              </div>
+              <div class="action-tab" style="color: #ffffff; opacity: 0.85;">
+                <!-- Option 4 Search Icon -->
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="6.8" />
+                  <line x1="16.2" y1="16.2" x2="21" y2="21" />
+                </svg>
+                <span>Search</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Real Phone Screenshots for Day, Paper, Night -->
+        <div>
+          <div style="font-size: 11px; color: #8e98a8; margin-bottom: 8px; font-weight: 600;">LIVE READER APP PREVIEWS (DAY · PAPER · NIGHT):</div>
+          <div class="screenshots-row">
+            <div class="screenshot-col">
+              <div class="screenshot-label">Day Theme</div>
+              <img src="previews/live/accent-opt-2-spring-emerald/day.png" alt="Day Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Paper Theme</div>
+              <img src="previews/live/accent-opt-2-spring-emerald/paper.png" alt="Paper Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Night Theme</div>
+              <img src="previews/live/accent-opt-2-spring-emerald/night.png" alt="Night Theme" />
+            </div>
+          </div>
+        </div>
+      </div>
+    
+      <div class="card" id="accent-opt-3-seafoam-aqua">
+        <div class="card-head">
+          <div class="card-title">3. Crisp Seafoam Aqua (#38E2B6) + Pure White</div>
+          <div class="card-badge">
+            <span class="swatch-dot" style="background: #38E2B6;"></span>
+            <span>#38E2B6</span>
+          </div>
+        </div>
+        <div class="card-desc">Cool aqua-mint crystalline green. Bridges Oxford Slate's deep blue undertones with fresh green vibrancy.</div>
+
+        <!-- Oxford Slate Chrome Mockup -->
+        <div class="mockup-container">
+          <!-- Topbar -->
+          <div class="mockup-topbar">
+            <div class="mockup-btn">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2z"/></svg>
+            </div>
+            <div class="mockup-title">Chapter VII · The Pensieve</div>
+            <div class="mockup-btn">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+            </div>
+          </div>
+
+          <!-- Bottom bar -->
+          <div class="mockup-botbar">
+            <div class="mockup-meta">
+              <span>Chapter 7 of 37</span>
+              <span>42% · page 164 of 390</span>
+            </div>
+
+            <!-- Progress Scrubber with Hollow Thumb -->
+            <div class="mockup-progress-wrap">
+              <div class="mockup-track" style="background: rgba(56, 226, 182, 0.20);"></div>
+              <div class="mockup-fill" style="width: 42%; background: #38E2B6;"></div>
+              <div class="mockup-thumb" style="left: 42%; border: 2.2px solid #38E2B6;"></div>
+            </div>
+
+            <!-- Action Buttons: Aa active with Crisp Green Accent, others in Pure White -->
+            <div class="mockup-actions">
+              <div class="action-tab" style="color: #38E2B6; background: rgba(56, 226, 182, 0.14); font-weight: 600;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M7.906 4.94l-5.5 14h2.25l1.119-3h4.66a8.644 8.644 0 0 1-.111-1.355c0-.218.01-.433.031-.645h-3.83l2.381-6.33 1.746 4.646a8.644 8.644 0 0 1 1.145-2.492L9.906 4.94h-2z"/>
+                  <path d="M20.466 14.625c.02-.157.034-.315.034-.482s-.015-.325-.034-.482l1.037-.811a.25.25 0 0 0 .059-.315l-.983-1.701a.24.24 0 0 0-.3-.108l-1.224.492c-.256-.197-.531-.359-.831-.482L18.037 9.433a.246.246 0 0 0-.241-.207h-1.967a.246.246 0 0 0-.241.207l-.187 1.303c-.3.123-.575.29-.831.482l-1.224-.492a.244.244 0 0 0-.3.108l-.983 1.701a.25.25 0 0 0 .059.315l1.037.811c-.02.157-.034.32-.034.482 0 .162.015.325.034.482l-1.037.811a.25.25 0 0 0-.059.315l.983 1.701c.059.108.192.148.3.108l1.224-.492c.256.197.531.359.831.482l.187 1.303c.015.118.118.207.241.207h1.967c.123 0 .226-.089.241-.207l.187-1.303c.3-.123.575-.29.831-.482l1.224.492a.244.244 0 0 0 .3-.108l.983-1.701a.25.25 0 0 0-.059-.315l-1.037-.811zm-3.653 1.239a1.721 1.721 0 1 1 0-3.442 1.721 1.721 0 0 1 0 3.442z"/>
+                </svg>
+                <span>Aa (Active)</span>
+              </div>
+              <div class="action-tab" style="color: #ffffff; opacity: 0.85;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M4 5h16v2H4V5zm0 6h16v2H4v-2zm0 6h11v2H4v-2z"/>
+                </svg>
+                <span>Contents</span>
+              </div>
+              <div class="action-tab" style="color: #ffffff; opacity: 0.85;">
+                <!-- Option 4 Search Icon -->
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="6.8" />
+                  <line x1="16.2" y1="16.2" x2="21" y2="21" />
+                </svg>
+                <span>Search</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Real Phone Screenshots for Day, Paper, Night -->
+        <div>
+          <div style="font-size: 11px; color: #8e98a8; margin-bottom: 8px; font-weight: 600;">LIVE READER APP PREVIEWS (DAY · PAPER · NIGHT):</div>
+          <div class="screenshots-row">
+            <div class="screenshot-col">
+              <div class="screenshot-label">Day Theme</div>
+              <img src="previews/live/accent-opt-3-seafoam-aqua/day.png" alt="Day Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Paper Theme</div>
+              <img src="previews/live/accent-opt-3-seafoam-aqua/paper.png" alt="Paper Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Night Theme</div>
+              <img src="previews/live/accent-opt-3-seafoam-aqua/night.png" alt="Night Theme" />
+            </div>
+          </div>
+        </div>
+      </div>
+    
+      <div class="card" id="accent-opt-4-vibrant-lime">
+        <div class="card-head">
+          <div class="card-title">4. Luminous Lime-Mint (#65F58D) + Pure White</div>
+          <div class="card-badge">
+            <span class="swatch-dot" style="background: #65F58D;"></span>
+            <span>#65F58D</span>
+          </div>
+        </div>
+        <div class="card-desc">High-luminance bright lime mint. Maximum pop and vibrancy for immediate thumb tracking and glanceability.</div>
+
+        <!-- Oxford Slate Chrome Mockup -->
+        <div class="mockup-container">
+          <!-- Topbar -->
+          <div class="mockup-topbar">
+            <div class="mockup-btn">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2z"/></svg>
+            </div>
+            <div class="mockup-title">Chapter VII · The Pensieve</div>
+            <div class="mockup-btn">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+            </div>
+          </div>
+
+          <!-- Bottom bar -->
+          <div class="mockup-botbar">
+            <div class="mockup-meta">
+              <span>Chapter 7 of 37</span>
+              <span>42% · page 164 of 390</span>
+            </div>
+
+            <!-- Progress Scrubber with Hollow Thumb -->
+            <div class="mockup-progress-wrap">
+              <div class="mockup-track" style="background: rgba(101, 245, 141, 0.22);"></div>
+              <div class="mockup-fill" style="width: 42%; background: #65F58D;"></div>
+              <div class="mockup-thumb" style="left: 42%; border: 2.2px solid #65F58D;"></div>
+            </div>
+
+            <!-- Action Buttons: Aa active with Crisp Green Accent, others in Pure White -->
+            <div class="mockup-actions">
+              <div class="action-tab" style="color: #65F58D; background: rgba(101, 245, 141, 0.15); font-weight: 600;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M7.906 4.94l-5.5 14h2.25l1.119-3h4.66a8.644 8.644 0 0 1-.111-1.355c0-.218.01-.433.031-.645h-3.83l2.381-6.33 1.746 4.646a8.644 8.644 0 0 1 1.145-2.492L9.906 4.94h-2z"/>
+                  <path d="M20.466 14.625c.02-.157.034-.315.034-.482s-.015-.325-.034-.482l1.037-.811a.25.25 0 0 0 .059-.315l-.983-1.701a.24.24 0 0 0-.3-.108l-1.224.492c-.256-.197-.531-.359-.831-.482L18.037 9.433a.246.246 0 0 0-.241-.207h-1.967a.246.246 0 0 0-.241.207l-.187 1.303c-.3.123-.575.29-.831.482l-1.224-.492a.244.244 0 0 0-.3.108l-.983 1.701a.25.25 0 0 0 .059.315l1.037.811c-.02.157-.034.32-.034.482 0 .162.015.325.034.482l-1.037.811a.25.25 0 0 0-.059.315l.983 1.701c.059.108.192.148.3.108l1.224-.492c.256.197.531.359.831.482l.187 1.303c.015.118.118.207.241.207h1.967c.123 0 .226-.089.241-.207l.187-1.303c.3-.123.575-.29.831-.482l1.224.492a.244.244 0 0 0 .3-.108l.983-1.701a.25.25 0 0 0-.059-.315l-1.037-.811zm-3.653 1.239a1.721 1.721 0 1 1 0-3.442 1.721 1.721 0 0 1 0 3.442z"/>
+                </svg>
+                <span>Aa (Active)</span>
+              </div>
+              <div class="action-tab" style="color: #ffffff; opacity: 0.85;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M4 5h16v2H4V5zm0 6h16v2H4v-2zm0 6h11v2H4v-2z"/>
+                </svg>
+                <span>Contents</span>
+              </div>
+              <div class="action-tab" style="color: #ffffff; opacity: 0.85;">
+                <!-- Option 4 Search Icon -->
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="6.8" />
+                  <line x1="16.2" y1="16.2" x2="21" y2="21" />
+                </svg>
+                <span>Search</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Real Phone Screenshots for Day, Paper, Night -->
+        <div>
+          <div style="font-size: 11px; color: #8e98a8; margin-bottom: 8px; font-weight: 600;">LIVE READER APP PREVIEWS (DAY · PAPER · NIGHT):</div>
+          <div class="screenshots-row">
+            <div class="screenshot-col">
+              <div class="screenshot-label">Day Theme</div>
+              <img src="previews/live/accent-opt-4-vibrant-lime/day.png" alt="Day Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Paper Theme</div>
+              <img src="previews/live/accent-opt-4-vibrant-lime/paper.png" alt="Paper Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Night Theme</div>
+              <img src="previews/live/accent-opt-4-vibrant-lime/night.png" alt="Night Theme" />
+            </div>
+          </div>
+        </div>
+      </div>
+    
+      <div class="card" id="accent-opt-5-celadon-jade">
+        <div class="card-head">
+          <div class="card-title">5. Archival Celadon (#7BE495) + Pure White</div>
+          <div class="card-badge">
+            <span class="swatch-dot" style="background: #7BE495;"></span>
+            <span>#7BE495</span>
+          </div>
+        </div>
+        <div class="card-desc">Soft architectural celadon jade. Understated, literary, and soothing; ideal for gentle contrast during long reading sessions.</div>
+
+        <!-- Oxford Slate Chrome Mockup -->
+        <div class="mockup-container">
+          <!-- Topbar -->
+          <div class="mockup-topbar">
+            <div class="mockup-btn">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2z"/></svg>
+            </div>
+            <div class="mockup-title">Chapter VII · The Pensieve</div>
+            <div class="mockup-btn">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+            </div>
+          </div>
+
+          <!-- Bottom bar -->
+          <div class="mockup-botbar">
+            <div class="mockup-meta">
+              <span>Chapter 7 of 37</span>
+              <span>42% · page 164 of 390</span>
+            </div>
+
+            <!-- Progress Scrubber with Hollow Thumb -->
+            <div class="mockup-progress-wrap">
+              <div class="mockup-track" style="background: rgba(123, 228, 149, 0.20);"></div>
+              <div class="mockup-fill" style="width: 42%; background: #7BE495;"></div>
+              <div class="mockup-thumb" style="left: 42%; border: 2.2px solid #7BE495;"></div>
+            </div>
+
+            <!-- Action Buttons: Aa active with Crisp Green Accent, others in Pure White -->
+            <div class="mockup-actions">
+              <div class="action-tab" style="color: #7BE495; background: rgba(123, 228, 149, 0.12); font-weight: 600;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M7.906 4.94l-5.5 14h2.25l1.119-3h4.66a8.644 8.644 0 0 1-.111-1.355c0-.218.01-.433.031-.645h-3.83l2.381-6.33 1.746 4.646a8.644 8.644 0 0 1 1.145-2.492L9.906 4.94h-2z"/>
+                  <path d="M20.466 14.625c.02-.157.034-.315.034-.482s-.015-.325-.034-.482l1.037-.811a.25.25 0 0 0 .059-.315l-.983-1.701a.24.24 0 0 0-.3-.108l-1.224.492c-.256-.197-.531-.359-.831-.482L18.037 9.433a.246.246 0 0 0-.241-.207h-1.967a.246.246 0 0 0-.241.207l-.187 1.303c-.3.123-.575.29-.831.482l-1.224-.492a.244.244 0 0 0-.3.108l-.983 1.701a.25.25 0 0 0 .059.315l1.037.811c-.02.157-.034.32-.034.482 0 .162.015.325.034.482l-1.037.811a.25.25 0 0 0-.059.315l.983 1.701c.059.108.192.148.3.108l1.224-.492c.256.197.531.359.831.482l.187 1.303c.015.118.118.207.241.207h1.967c.123 0 .226-.089.241-.207l.187-1.303c.3-.123.575-.29.831-.482l1.224.492a.244.244 0 0 0 .3-.108l.983-1.701a.25.25 0 0 0-.059-.315l-1.037-.811zm-3.653 1.239a1.721 1.721 0 1 1 0-3.442 1.721 1.721 0 0 1 0 3.442z"/>
+                </svg>
+                <span>Aa (Active)</span>
+              </div>
+              <div class="action-tab" style="color: #ffffff; opacity: 0.85;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M4 5h16v2H4V5zm0 6h16v2H4v-2zm0 6h11v2H4v-2z"/>
+                </svg>
+                <span>Contents</span>
+              </div>
+              <div class="action-tab" style="color: #ffffff; opacity: 0.85;">
+                <!-- Option 4 Search Icon -->
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="6.8" />
+                  <line x1="16.2" y1="16.2" x2="21" y2="21" />
+                </svg>
+                <span>Search</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Real Phone Screenshots for Day, Paper, Night -->
+        <div>
+          <div style="font-size: 11px; color: #8e98a8; margin-bottom: 8px; font-weight: 600;">LIVE READER APP PREVIEWS (DAY · PAPER · NIGHT):</div>
+          <div class="screenshots-row">
+            <div class="screenshot-col">
+              <div class="screenshot-label">Day Theme</div>
+              <img src="previews/live/accent-opt-5-celadon-jade/day.png" alt="Day Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Paper Theme</div>
+              <img src="previews/live/accent-opt-5-celadon-jade/paper.png" alt="Paper Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Night Theme</div>
+              <img src="previews/live/accent-opt-5-celadon-jade/night.png" alt="Night Theme" />
+            </div>
+          </div>
+        </div>
+      </div>
+    
+      <div class="card" id="accent-opt-6-two-tone-frost">
+        <div class="card-head">
+          <div class="card-title">6. Two-Tone: White Progress Bar + Mint Ring (#2EE59D)</div>
+          <div class="card-badge">
+            <span class="swatch-dot" style="background: #2EE59D;"></span>
+            <span>#2EE59D</span>
+          </div>
+        </div>
+        <div class="card-desc">Pure White progress line paired with a crisp Mint thumb ring and Mint active button highlights.</div>
+
+        <!-- Oxford Slate Chrome Mockup -->
+        <div class="mockup-container">
+          <!-- Topbar -->
+          <div class="mockup-topbar">
+            <div class="mockup-btn">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2z"/></svg>
+            </div>
+            <div class="mockup-title">Chapter VII · The Pensieve</div>
+            <div class="mockup-btn">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+            </div>
+          </div>
+
+          <!-- Bottom bar -->
+          <div class="mockup-botbar">
+            <div class="mockup-meta">
+              <span>Chapter 7 of 37</span>
+              <span>42% · page 164 of 390</span>
+            </div>
+
+            <!-- Progress Scrubber with Hollow Thumb -->
+            <div class="mockup-progress-wrap">
+              <div class="mockup-track" style="background: rgba(255, 255, 255, 0.25);"></div>
+              <div class="mockup-fill" style="width: 42%; background: #FFFFFF;"></div>
+              <div class="mockup-thumb" style="left: 42%; border: 2.2px solid #2EE59D;"></div>
+            </div>
+
+            <!-- Action Buttons: Aa active with Crisp Green Accent, others in Pure White -->
+            <div class="mockup-actions">
+              <div class="action-tab" style="color: #2EE59D; background: rgba(46, 229, 157, 0.14); font-weight: 600;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M7.906 4.94l-5.5 14h2.25l1.119-3h4.66a8.644 8.644 0 0 1-.111-1.355c0-.218.01-.433.031-.645h-3.83l2.381-6.33 1.746 4.646a8.644 8.644 0 0 1 1.145-2.492L9.906 4.94h-2z"/>
+                  <path d="M20.466 14.625c.02-.157.034-.315.034-.482s-.015-.325-.034-.482l1.037-.811a.25.25 0 0 0 .059-.315l-.983-1.701a.24.24 0 0 0-.3-.108l-1.224.492c-.256-.197-.531-.359-.831-.482L18.037 9.433a.246.246 0 0 0-.241-.207h-1.967a.246.246 0 0 0-.241.207l-.187 1.303c-.3.123-.575.29-.831.482l-1.224-.492a.244.244 0 0 0-.3.108l-.983 1.701a.25.25 0 0 0 .059.315l1.037.811c-.02.157-.034.32-.034.482 0 .162.015.325.034.482l-1.037.811a.25.25 0 0 0-.059.315l.983 1.701c.059.108.192.148.3.108l1.224-.492c.256.197.531.359.831.482l.187 1.303c.015.118.118.207.241.207h1.967c.123 0 .226-.089.241-.207l.187-1.303c.3-.123.575-.29.831-.482l1.224.492a.244.244 0 0 0 .3-.108l.983-1.701a.25.25 0 0 0-.059-.315l-1.037-.811zm-3.653 1.239a1.721 1.721 0 1 1 0-3.442 1.721 1.721 0 0 1 0 3.442z"/>
+                </svg>
+                <span>Aa (Active)</span>
+              </div>
+              <div class="action-tab" style="color: #ffffff; opacity: 0.85;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M4 5h16v2H4V5zm0 6h16v2H4v-2zm0 6h11v2H4v-2z"/>
+                </svg>
+                <span>Contents</span>
+              </div>
+              <div class="action-tab" style="color: #ffffff; opacity: 0.85;">
+                <!-- Option 4 Search Icon -->
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="6.8" />
+                  <line x1="16.2" y1="16.2" x2="21" y2="21" />
+                </svg>
+                <span>Search</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Real Phone Screenshots for Day, Paper, Night -->
+        <div>
+          <div style="font-size: 11px; color: #8e98a8; margin-bottom: 8px; font-weight: 600;">LIVE READER APP PREVIEWS (DAY · PAPER · NIGHT):</div>
+          <div class="screenshots-row">
+            <div class="screenshot-col">
+              <div class="screenshot-label">Day Theme</div>
+              <img src="previews/live/accent-opt-6-two-tone-frost/day.png" alt="Day Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Paper Theme</div>
+              <img src="previews/live/accent-opt-6-two-tone-frost/paper.png" alt="Paper Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Night Theme</div>
+              <img src="previews/live/accent-opt-6-two-tone-frost/night.png" alt="Night Theme" />
+            </div>
+          </div>
+        </div>
+      </div>
+    
+  </div>
+</body>
+</html>

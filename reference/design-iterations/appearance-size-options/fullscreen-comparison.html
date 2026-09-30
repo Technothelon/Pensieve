@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Appearance Menu: Full Screen Visual Comparison</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #080C14;
+      color: #E2E8F0;
+      padding: 40px 24px;
+    }
+    .header-area {
+      text-align: center;
+      max-width: 900px;
+      margin: 0 auto 40px;
+    }
+    h1 { font-size: 32px; font-weight: 700; color: #FFFFFF; margin-bottom: 8px; letter-spacing: -0.02em; }
+    p.lead { color: #94A3B8; font-size: 15px; line-height: 1.5; }
+
+    .section-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: #2EE59D;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin: 40px auto 20px;
+      max-width: 1680px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .section-sub {
+      font-size: 13px;
+      color: #64748B;
+      text-transform: none;
+      font-weight: 500;
+    }
+
+    .phone-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 24px;
+      max-width: 1680px;
+      margin: 0 auto 50px;
+      align-items: start;
+    }
+
+    .phone-card {
+      background: #111722;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .phone-card.recommended {
+      border: 2px solid #2EE59D;
+      box-shadow: 0 0 32px rgba(46, 229, 157, 0.15);
+      position: relative;
+    }
+    .rec-pill {
+      position: absolute;
+      top: -12px;
+      right: 18px;
+      background: #2EE59D;
+      color: #0B111A;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.05em;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+
+    .card-head {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .card-badge {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 6px;
+      width: fit-content;
+    }
+    .b-base { background: rgba(255,255,255,0.1); color: #94A3B8; }
+    .b-10 { background: rgba(56, 189, 248, 0.15); color: #38BDF8; }
+    .b-15 { background: rgba(46, 229, 157, 0.15); color: #2EE59D; }
+    .b-20 { background: rgba(244, 114, 182, 0.15); color: #F472B6; }
+
+    .card-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+    .card-specs {
+      font-size: 12px;
+      color: #94A3B8;
+      background: #080C14;
+      padding: 8px 12px;
+      border-radius: 8px;
+      line-height: 1.45;
+      border: 1px solid rgba(255,255,255,0.04);
+    }
+    .card-specs strong { color: #FFFFFF; }
+
+    /* Phone Device Mockup Frame */
+    .device-mockup {
+      width: 100%;
+      aspect-ratio: 390 / 844;
+      border-radius: 28px;
+      border: 6px solid #1E293B;
+      overflow: hidden;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.6);
+      background: #000;
+      position: relative;
+    }
+    .device-mockup img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="header-area">
+    <h1>📱 Full-Screen Comparison: Appearance Menu Sizing</h1>
+    <p class="lead">
+      Evaluate how much of the book page remains visible in the background and how the bottom sheet proportions look on the entire phone display for Base (36px), Option 1 (+10%), Option 2 (+15%), and Option 3 (+20%).
+    </p>
+  </div>
+
+  <div class="section-title">
+    <span>1. Modern Theme (Oxford Slate & Crisp Mint) — Text Tab</span>
+    <span class="section-sub">(Font, Alignment, Text Size, Spacing, Margins)</span>
+  </div>
+  <div class="phone-grid">
+    
+      <div class="phone-card ">
+        
+        <div class="card-head">
+          <span class="card-badge b-base">Current Base (36px)</span>
+          <h3 class="card-title">100% (No Increase)</h3>
+        </div>
+        <div class="card-specs">
+          Controls: <strong>36px</strong> &bull; Rows: <strong>44px</strong><br>
+          Sheet Coverage: <strong>43% screen height</strong>
+        </div>
+        <div class="device-mockup">
+          <img src="modern-current-base-36px-fullscreen-text.png" alt="Current Base (36px)">
+        </div>
+      </div>
+    
+      <div class="phone-card ">
+        
+        <div class="card-head">
+          <span class="card-badge b-10">Option 1 (+10%)</span>
+          <h3 class="card-title">40px Uniform Controls</h3>
+        </div>
+        <div class="card-specs">
+          Controls: <strong>40px</strong> &bull; Rows: <strong>48px</strong><br>
+          Sheet Coverage: <strong>47% screen height</strong>
+        </div>
+        <div class="device-mockup">
+          <img src="modern-option1-plus10-fullscreen-text.png" alt="Option 1 (+10%)">
+        </div>
+      </div>
+    
+      <div class="phone-card recommended">
+        <div class="rec-pill">⭐ Recommended</div>
+        <div class="card-head">
+          <span class="card-badge b-15">Option 2 (+15%)</span>
+          <h3 class="card-title">42px Uniform Controls (Recommended)</h3>
+        </div>
+        <div class="card-specs">
+          Controls: <strong>42px</strong> &bull; Rows: <strong>50px</strong><br>
+          Sheet Coverage: <strong>49% screen height</strong>
+        </div>
+        <div class="device-mockup">
+          <img src="modern-option2-plus15-fullscreen-text.png" alt="Option 2 (+15%) ⭐">
+        </div>
+      </div>
+    
+      <div class="phone-card ">
+        
+        <div class="card-head">
+          <span class="card-badge b-20">Option 3 (+20%)</span>
+          <h3 class="card-title">44px Uniform Controls</h3>
+        </div>
+        <div class="card-specs">
+          Controls: <strong>44px</strong> &bull; Rows: <strong>53px</strong><br>
+          Sheet Coverage: <strong>52% screen height</strong>
+        </div>
+        <div class="device-mockup">
+          <img src="modern-option3-plus20-fullscreen-text.png" alt="Option 3 (+20%)">
+        </div>
+      </div>
+    
+  </div>
+
+  <div class="section-title">
+    <span>2. Modern Theme (Oxford Slate & Crisp Mint) — Page Tab</span>
+    <span class="section-sub">(Themes: Day/Paper/Night, Flow Mode, Margins, Brightness Slider)</span>
+  </div>
+  <div class="phone-grid">
+    
+      <div class="phone-card ">
+        
+        <div class="card-head">
+          <span class="card-badge b-base">Current Base (36px)</span>
+          <h3 class="card-title">100% (No Increase)</h3>
+        </div>
+        <div class="card-specs">
+          Controls: <strong>36px</strong> &bull; Sheet Coverage: <strong>43% screen height</strong>
+        </div>
+        <div class="device-mockup">
+          <img src="modern-current-base-36px-fullscreen-page.png" alt="Current Base (36px)">
+        </div>
+      </div>
+    
+      <div class="phone-card ">
+        
+        <div class="card-head">
+          <span class="card-badge b-10">Option 1 (+10%)</span>
+          <h3 class="card-title">40px Uniform Controls</h3>
+        </div>
+        <div class="card-specs">
+          Controls: <strong>40px</strong> &bull; Sheet Coverage: <strong>47% screen height</strong>
+        </div>
+        <div class="device-mockup">
+          <img src="modern-option1-plus10-fullscreen-page.png" alt="Option 1 (+10%)">
+        </div>
+      </div>
+    
+      <div class="phone-card recommended">
+        <div class="rec-pill">⭐ Recommended</div>
+        <div class="card-head">
+          <span class="card-badge b-15">Option 2 (+15%)</span>
+          <h3 class="card-title">42px Uniform Controls (Recommended)</h3>
+        </div>
+        <div class="card-specs">
+          Controls: <strong>42px</strong> &bull; Sheet Coverage: <strong>49% screen height</strong>
+        </div>
+        <div class="device-mockup">
+          <img src="modern-option2-plus15-fullscreen-page.png" alt="Option 2 (+15%) ⭐">
+        </div>
+      </div>
+    
+      <div class="phone-card ">
+        
+        <div class="card-head">
+          <span class="card-badge b-20">Option 3 (+20%)</span>
+          <h3 class="card-title">44px Uniform Controls</h3>
+        </div>
+        <div class="card-specs">
+          Controls: <strong>44px</strong> &bull; Sheet Coverage: <strong>52% screen height</strong>
+        </div>
+        <div class="device-mockup">
+          <img src="modern-option3-plus20-fullscreen-page.png" alt="Option 3 (+20%)">
+        </div>
+      </div>
+    
+  </div>
+
+  <div class="section-title">
+    <span>3. Original Theme (Classic White & Forest Green) — Text Tab</span>
+    <span class="section-sub">(Pure White Card with Dark Green Accents)</span>
+  </div>
+  <div class="phone-grid">
+    
+      <div class="phone-card ">
+        
+        <div class="card-head">
+          <span class="card-badge b-base">Current Base (36px)</span>
+          <h3 class="card-title">100% (No Increase)</h3>
+        </div>
+        <div class="card-specs">
+          Controls: <strong>36px</strong> &bull; Rows: <strong>44px</strong><br>
+          Sheet Coverage: <strong>43% screen height</strong>
+        </div>
+        <div class="device-mockup">
+          <img src="original-current-base-36px-fullscreen-text.png" alt="Current Base (36px)">
+        </div>
+      </div>
+    
+      <div class="phone-card ">
+        
+        <div class="card-head">
+          <span class="card-badge b-10">Option 1 (+10%)</span>
+          <h3 class="card-title">40px Uniform Controls</h3>
+        </div>
+        <div class="card-specs">
+          Controls: <strong>40px</strong> &bull; Rows: <strong>48px</strong><br>
+          Sheet Coverage: <strong>47% screen height</strong>
+        </div>
+        <div class="device-mockup">
+          <img src="original-option1-plus10-fullscreen-text.png" alt="Option 1 (+10%)">
+        </div>
+      </div>
+    
+      <div class="phone-card recommended">
+        <div class="rec-pill">⭐ Recommended</div>
+        <div class="card-head">
+          <span class="card-badge b-15">Option 2 (+15%)</span>
+          <h3 class="card-title">42px Uniform Controls (Recommended)</h3>
+        </div>
+        <div class="card-specs">
+          Controls: <strong>42px</strong> &bull; Rows: <strong>50px</strong><br>
+          Sheet Coverage: <strong>49% screen height</strong>
+        </div>
+        <div class="device-mockup">
+          <img src="original-option2-plus15-fullscreen-text.png" alt="Option 2 (+15%) ⭐">
+        </div>
+      </div>
+    
+      <div class="phone-card ">
+        
+        <div class="card-head">
+          <span class="card-badge b-20">Option 3 (+20%)</span>
+          <h3 class="card-title">44px Uniform Controls</h3>
+        </div>
+        <div class="card-specs">
+          Controls: <strong>44px</strong> &bull; Rows: <strong>53px</strong><br>
+          Sheet Coverage: <strong>52% screen height</strong>
+        </div>
+        <div class="device-mockup">
+          <img src="original-option3-plus20-fullscreen-text.png" alt="Option 3 (+20%)">
+        </div>
+      </div>
+    
+  </div>
+
+</body>
+</html>

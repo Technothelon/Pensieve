@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="importing">Importing book…</string>
+    <string name="imported">Book added</string>
+    <string name="import_failed">Import failed — is this an epub?</string>
+</resources>

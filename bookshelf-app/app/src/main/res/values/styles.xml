@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pensieve</string>
+    <style name="Theme.Bookshelf" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">#17130e</item>
+        <item name="android:statusBarColor">#1C3254</item>
+        <item name="android:navigationBarColor">#1C3254</item>
+        <item name="colorPrimary">#1C3254</item>
+    </style>
+</resources>

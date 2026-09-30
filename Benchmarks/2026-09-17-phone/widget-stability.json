@@ -1,0 +1,316 @@
+{
+  "elapsedMs": 2035.0999999996275,
+  "replacements": 0,
+  "resizes": 0,
+  "added": 0,
+  "removed": 0,
+  "resizeErrors": 123,
+  "scripts": [
+    "https://appassets.androidplatform.net/book/harry-potter-and-the-sorcerer-s-stone/OPS/assets/widgets/B1C10M3.troll.v4.wdgt/AppleClasses/iBooks.js",
+    "https://appassets.androidplatform.net/book/harry-potter-and-the-sorcerer-s-stone/OPS/assets/widgets/B1C10M3.troll.v4.wdgt/AppleClasses/AppleWidget.js",
+    "https://appassets.androidplatform.net/book/harry-potter-and-the-sorcerer-s-stone/OPS/assets/widgets/B1C10M3.troll.v4.wdgt/scripts/main.js",
+    "[inline]"
+  ],
+  "samples": [
+    {
+      "ms": 101,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "muted": true,
+      "holder": [
+        398,
+        366
+      ],
+      "iframe": [
+        870,
+        800
+      ]
+    },
+    {
+      "ms": 202.69999999925494,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "muted": true,
+      "holder": [
+        398,
+        366
+      ],
+      "iframe": [
+        870,
+        800
+      ]
+    },
+    {
+      "ms": 309.30000000074506,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "muted": true,
+      "holder": [
+        398,
+        366
+      ],
+      "iframe": [
+        870,
+        800
+      ]
+    },
+    {
+      "ms": 411.09999999962747,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "muted": true,
+      "holder": [
+        398,
+        366
+      ],
+      "iframe": [
+        870,
+        800
+      ]
+    },
+    {
+      "ms": 512,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "muted": true,
+      "holder": [
+        398,
+        366
+      ],
+      "iframe": [
+        870,
+        800
+      ]
+    },
+    {
+      "ms": 612.8000000007451,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "muted": true,
+      "holder": [
+        398,
+        366
+      ],
+      "iframe": [
+        870,
+        800
+      ]
+    },
+    {
+      "ms": 714.6999999992549,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "muted": true,
+      "holder": [
+        398,
+        366
+      ],
+      "iframe": [
+        870,
+        800
+      ]
+    },
+    {
+      "ms": 815.1999999992549,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "muted": true,
+      "holder": [
+        398,
+        366
+      ],
+      "iframe": [
+        870,
+        800
+      ]
+    },
+    {
+      "ms": 916,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "muted": true,
+      "holder": [
+        398,
+        366
+      ],
+      "iframe": [
+        870,
+        800
+      ]
+    },
+    {
+      "ms": 1016.9000000003725,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "muted": true,
+      "holder": [
+        398,
+        366
+      ],
+      "iframe": [
+        870,
+        800
+      ]
+    },
+    {
+      "ms": 1122,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "muted": true,
+      "holder": [
+        398,
+        366
+      ],
+      "iframe": [
+        870,
+        800
+      ]
+    },
+    {
+      "ms": 1222.699999999255,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "muted": true,
+      "holder": [
+        398,
+        366
+      ],
+      "iframe": [
+        870,
+        800
+      ]
+    },
+    {
+      "ms": 1323.0999999996275,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "muted": true,
+      "holder": [
+        398,
+        366
+      ],
+      "iframe": [
+        870,
+        800
+      ]
+    },
+    {
+      "ms": 1423.699999999255,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "muted": true,
+      "holder": [
+        398,
+        366
+      ],
+      "iframe": [
+        870,
+        800
+      ]
+    },
+    {
+      "ms": 1524.5,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "muted": true,
+      "holder": [
+        398,
+        366
+      ],
+      "iframe": [
+        870,
+        800
+      ]
+    },
+    {
+      "ms": 1626.5999999996275,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "muted": true,
+      "holder": [
+        398,
+        366
+      ],
+      "iframe": [
+        870,
+        800
+      ]
+    },
+    {
+      "ms": 1727.4000000003725,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "muted": true,
+      "holder": [
+        398,
+        366
+      ],
+      "iframe": [
+        870,
+        800
+      ]
+    },
+    {
+      "ms": 1828.300000000745,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "muted": true,
+      "holder": [
+        398,
+        366
+      ],
+      "iframe": [
+        870,
+        800
+      ]
+    },
+    {
+      "ms": 1934.199999999255,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "muted": true,
+      "holder": [
+        398,
+        366
+      ],
+      "iframe": [
+        870,
+        800
+      ]
+    },
+    {
+      "ms": 2034.699999999255,
+      "paused": true,
+      "time": 0,
+      "ready": 4,
+      "muted": true,
+      "holder": [
+        398,
+        366
+      ],
+      "iframe": [
+        870,
+        800
+      ]
+    }
+  ]
+}

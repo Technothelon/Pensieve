@@ -1,0 +1,18 @@
+{
+  "actual": {
+    "book": "engineering-a-nation",
+    "chapter": 37,
+    "x": 0,
+    "y": 19221.17578125,
+    "ready": true,
+    "nav": null,
+    "label": "280/768"
+  },
+  "expected": {
+    "book": "engineering-a-nation",
+    "current": 37,
+    "x": 0,
+    "y": 19221.17578125
+  },
+  "pass": true
+}

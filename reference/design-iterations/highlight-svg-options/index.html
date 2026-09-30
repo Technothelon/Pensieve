@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Highlights SVG Icon Options</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0B111A;
+      color: #E2E8F0;
+      padding: 36px 28px;
+    }
+    h1 {
+      text-align: center;
+      font-size: 28px;
+      font-weight: 700;
+      color: #FFFFFF;
+      margin-bottom: 8px;
+      letter-spacing: -0.02em;
+    }
+    p.lead {
+      text-align: center;
+      color: #94A3B8;
+      font-size: 15px;
+      margin-bottom: 36px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 24px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .card {
+      background: #151D2A;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    .card-header {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .card-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+    .card-sub {
+      font-size: 12px;
+      font-weight: 600;
+      color: #2EE59D;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .card-desc {
+      font-size: 13px;
+      color: #94A3B8;
+      line-height: 1.45;
+      min-height: 54px;
+    }
+
+    /* Icon Spotlights */
+    .spotlight-row {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-around;
+      background: #0B111A;
+      border-radius: 12px;
+      padding: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+    }
+    .spotlight-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .spotlight-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #64748B;
+      text-transform: uppercase;
+    }
+    .icon-box-48 {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      color: #2EE59D;
+      background: rgba(46, 229, 157, 0.1);
+      border: 1px solid rgba(46, 229, 157, 0.25);
+    }
+    .icon-box-48 svg {
+      width: 32px;
+      height: 32px;
+    }
+
+    .icon-box-original {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      color: #356451;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+    .icon-box-original svg {
+      width: 32px;
+      height: 32px;
+    }
+
+    /* In-context Menu Preview */
+    .menu-previews-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748B;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: -8px;
+    }
+    .menu-context-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    
+    /* Modern Menu Mockup */
+    .mock-menu-modern {
+      background: #1C3254;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 6px 0;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+    }
+    .mock-menu-modern .item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      font-size: 13px;
+      color: #FFFFFF;
+      font-weight: 500;
+    }
+    .mock-menu-modern .item.highlighted {
+      background: rgba(46, 229, 157, 0.14);
+    }
+    .mock-menu-modern svg {
+      width: 18px;
+      height: 18px;
+      color: #2EE59D;
+      flex-shrink: 0;
+    }
+
+    /* Original Menu Mockup */
+    .mock-menu-original {
+      background: #FFFFFF;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      border-radius: 12px;
+      padding: 6px 0;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    }
+    .mock-menu-original .item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      font-size: 13px;
+      color: #202522;
+      font-weight: 500;
+    }
+    .mock-menu-original .item.highlighted {
+      background: rgba(53, 100, 81, 0.08);
+    }
+    .mock-menu-original svg {
+      width: 18px;
+      height: 18px;
+      color: #356451;
+      flex-shrink: 0;
+    }
+    .theme-tag {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-bottom: 4px;
+      display: inline-block;
+    }
+    .tag-modern { background: rgba(46, 229, 157, 0.15); color: #2EE59D; }
+    .tag-original { background: #E2E8F0; color: #356451; }
+  </style>
+</head>
+<body>
+  <h1>✨ Highlights SVG Icon Options</h1>
+  <p class="lead">Explore 6 different icon aesthetics designed for the 3-dotted overflow menu and reader chrome.</p>
+
+  <div class="grid">
+    
+      <div class="card" id="opt1-classic-chisel-swatch">
+        <div class="card-header">
+          <span class="card-sub">Dynamic 45° chisel pen with a grounded baseline swatch bar</span>
+          <h2 class="card-title">Option 1: Classic Chisel with Underline (Current)</h2>
+        </div>
+        <p class="card-desc">The current Lucide-style highlighter. Features a sharp beveled chisel tip, barrel joint, and a distinct horizontal baseline highlight line.</p>
+        
+        <div class="spotlight-row">
+          <div class="spotlight-col">
+            <span class="spotlight-label">Modern (Mint)</span>
+            <div class="icon-box-48">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="m9 11-6 6v3h3l6-6"/>
+  <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>
+  <path d="M5 21h14"/>
+</svg>
+            </div>
+          </div>
+          <div class="spotlight-col">
+            <span class="spotlight-label">Original (Green)</span>
+            <div class="icon-box-original">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="m9 11-6 6v3h3l6-6"/>
+  <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>
+  <path d="M5 21h14"/>
+</svg>
+            </div>
+          </div>
+        </div>
+
+        <span class="menu-previews-title">Live 3-Dotted Overflow Menu Preview (18px)</span>
+        <div class="menu-context-container">
+          <div>
+            <span class="theme-tag tag-modern">Modern Theme</span>
+            <div class="mock-menu-modern">
+              <div class="item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4-7 4V4.5a1 1 0 0 1 1-1z" />
+                </svg>
+                <span>Add bookmark</span>
+              </div>
+              <div class="item highlighted">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="m9 11-6 6v3h3l6-6"/>
+  <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>
+  <path d="M5 21h14"/>
+</svg>
+                <span>Highlights</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <span class="theme-tag tag-original">Original Theme</span>
+            <div class="mock-menu-original">
+              <div class="item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4-7 4V4.5a1 1 0 0 1 1-1z" />
+                </svg>
+                <span>Add bookmark</span>
+              </div>
+              <div class="item highlighted">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="m9 11-6 6v3h3l6-6"/>
+  <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>
+  <path d="M5 21h14"/>
+</svg>
+                <span>Highlights</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    
+      <div class="card" id="opt2-clean-marker-tabler">
+        <div class="card-header">
+          <span class="card-sub">Articulated marker body with a lower color wedge mark</span>
+          <h2 class="card-title">Option 2: Beveled Highlighter with Color Swatch (Tabler Style)</h2>
+        </div>
+        <p class="card-desc">Features a precision angled barrel with neck collar and a dedicated geometric swatch block at the bottom right. Clean, balanced, and instantly readable.</p>
+        
+        <div class="spotlight-row">
+          <div class="spotlight-col">
+            <span class="spotlight-label">Modern (Mint)</span>
+            <div class="icon-box-48">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M3 19h4l10.5-10.5a2.828 2.828 0 1 0-4-4L3 15v4z"/>
+  <path d="m12.5 5.5 4 4"/>
+  <path d="m4.5 13.5 4 4"/>
+  <path d="M21 15v4h-8l4-4z"/>
+</svg>
+            </div>
+          </div>
+          <div class="spotlight-col">
+            <span class="spotlight-label">Original (Green)</span>
+            <div class="icon-box-original">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M3 19h4l10.5-10.5a2.828 2.828 0 1 0-4-4L3 15v4z"/>
+  <path d="m12.5 5.5 4 4"/>
+  <path d="m4.5 13.5 4 4"/>
+  <path d="M21 15v4h-8l4-4z"/>
+</svg>
+            </div>
+          </div>
+        </div>
+
+        <span class="menu-previews-title">Live 3-Dotted Overflow Menu Preview (18px)</span>
+        <div class="menu-context-container">
+          <div>
+            <span class="theme-tag tag-modern">Modern Theme</span>
+            <div class="mock-menu-modern">
+              <div class="item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4-7 4V4.5a1 1 0 0 1 1-1z" />
+                </svg>
+                <span>Add bookmark</span>
+              </div>
+              <div class="item highlighted">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M3 19h4l10.5-10.5a2.828 2.828 0 1 0-4-4L3 15v4z"/>
+  <path d="m12.5 5.5 4 4"/>
+  <path d="m4.5 13.5 4 4"/>
+  <path d="M21 15v4h-8l4-4z"/>
+</svg>
+                <span>Highlights</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <span class="theme-tag tag-original">Original Theme</span>
+            <div class="mock-menu-original">
+              <div class="item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4-7 4V4.5a1 1 0 0 1 1-1z" />
+                </svg>
+                <span>Add bookmark</span>
+              </div>
+              <div class="item highlighted">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M3 19h4l10.5-10.5a2.828 2.828 0 1 0-4-4L3 15v4z"/>
+  <path d="m12.5 5.5 4 4"/>
+  <path d="m4.5 13.5 4 4"/>
+  <path d="M21 15v4h-8l4-4z"/>
+</svg>
+                <span>Highlights</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    
+      <div class="card" id="opt3-text-highlight-reader">
+        <div class="card-header">
+          <span class="card-sub">The universal e-reader icon for text highlights</span>
+          <h2 class="card-title">Option 3: Typographic "A" with Luminous Marker Bar (Apple / Kindle)</h2>
+        </div>
+        <p class="card-desc">Widely used in Apple Books, Kindle, and Google Play Books. Combines the serif/sans letter "A" with a bold, rounded highlighter stroke underneath.</p>
+        
+        <div class="spotlight-row">
+          <div class="spotlight-col">
+            <span class="spotlight-label">Modern (Mint)</span>
+            <div class="icon-box-48">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M5 16L12 3.5l7 12.5"/>
+  <path d="M7.5 11.5h9"/>
+  <path d="M3 20.5h18" stroke-width="3" stroke-linecap="round"/>
+</svg>
+            </div>
+          </div>
+          <div class="spotlight-col">
+            <span class="spotlight-label">Original (Green)</span>
+            <div class="icon-box-original">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M5 16L12 3.5l7 12.5"/>
+  <path d="M7.5 11.5h9"/>
+  <path d="M3 20.5h18" stroke-width="3" stroke-linecap="round"/>
+</svg>
+            </div>
+          </div>
+        </div>
+
+        <span class="menu-previews-title">Live 3-Dotted Overflow Menu Preview (18px)</span>
+        <div class="menu-context-container">
+          <div>
+            <span class="theme-tag tag-modern">Modern Theme</span>
+            <div class="mock-menu-modern">
+              <div class="item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4-7 4V4.5a1 1 0 0 1 1-1z" />
+                </svg>
+                <span>Add bookmark</span>
+              </div>
+              <div class="item highlighted">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M5 16L12 3.5l7 12.5"/>
+  <path d="M7.5 11.5h9"/>
+  <path d="M3 20.5h18" stroke-width="3" stroke-linecap="round"/>
+</svg>
+                <span>Highlights</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <span class="theme-tag tag-original">Original Theme</span>
+            <div class="mock-menu-original">
+              <div class="item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4-7 4V4.5a1 1 0 0 1 1-1z" />
+                </svg>
+                <span>Add bookmark</span>
+              </div>
+              <div class="item highlighted">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M5 16L12 3.5l7 12.5"/>
+  <path d="M7.5 11.5h9"/>
+  <path d="M3 20.5h18" stroke-width="3" stroke-linecap="round"/>
+</svg>
+                <span>Highlights</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    
+      <div class="card" id="opt4-pure-chisel-nib">
+        <div class="card-header">
+          <span class="card-sub">Focuses purely on the angled highlighter instrument</span>
+          <h2 class="card-title">Option 4: Pure Minimalist Chisel Nib (No Underline)</h2>
+        </div>
+        <p class="card-desc">Removes the baseline underline bar for maximum lightness and visual balance alongside the bookmark icon. Crisp diagonal silhouette with barrel collar.</p>
+        
+        <div class="spotlight-row">
+          <div class="spotlight-col">
+            <span class="spotlight-label">Modern (Mint)</span>
+            <div class="icon-box-48">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="m14 3.5 6.5 6.5-9 9-4.5 1 1-4.5 9-9z"/>
+  <path d="m11.5 6 6.5 6.5"/>
+  <path d="m6 18-3.5 3.5"/>
+  <path d="M2.5 21.5h3"/>
+</svg>
+            </div>
+          </div>
+          <div class="spotlight-col">
+            <span class="spotlight-label">Original (Green)</span>
+            <div class="icon-box-original">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="m14 3.5 6.5 6.5-9 9-4.5 1 1-4.5 9-9z"/>
+  <path d="m11.5 6 6.5 6.5"/>
+  <path d="m6 18-3.5 3.5"/>
+  <path d="M2.5 21.5h3"/>
+</svg>
+            </div>
+          </div>
+        </div>
+
+        <span class="menu-previews-title">Live 3-Dotted Overflow Menu Preview (18px)</span>
+        <div class="menu-context-container">
+          <div>
+            <span class="theme-tag tag-modern">Modern Theme</span>
+            <div class="mock-menu-modern">
+              <div class="item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4-7 4V4.5a1 1 0 0 1 1-1z" />
+                </svg>
+                <span>Add bookmark</span>
+              </div>
+              <div class="item highlighted">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="m14 3.5 6.5 6.5-9 9-4.5 1 1-4.5 9-9z"/>
+  <path d="m11.5 6 6.5 6.5"/>
+  <path d="m6 18-3.5 3.5"/>
+  <path d="M2.5 21.5h3"/>
+</svg>
+                <span>Highlights</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <span class="theme-tag tag-original">Original Theme</span>
+            <div class="mock-menu-original">
+              <div class="item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4-7 4V4.5a1 1 0 0 1 1-1z" />
+                </svg>
+                <span>Add bookmark</span>
+              </div>
+              <div class="item highlighted">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="m14 3.5 6.5 6.5-9 9-4.5 1 1-4.5 9-9z"/>
+  <path d="m11.5 6 6.5 6.5"/>
+  <path d="m6 18-3.5 3.5"/>
+  <path d="M2.5 21.5h3"/>
+</svg>
+                <span>Highlights</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    
+      <div class="card" id="opt5-highlighted-passage">
+        <div class="card-header">
+          <span class="card-sub">Book paragraph excerpt with a highlighted sentence strip</span>
+          <h2 class="card-title">Option 5: Highlighted Passage / Excerpt (Notion / Readwise)</h2>
+        </div>
+        <p class="card-desc">Symbolizes an actual passage of text selected in a book. Features delicate document lines with a glowing translucent highlight band across the excerpt.</p>
+        
+        <div class="spotlight-row">
+          <div class="spotlight-col">
+            <span class="spotlight-label">Modern (Mint)</span>
+            <div class="icon-box-48">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4 5.5h16" stroke-linecap="round"/>
+  <rect x="3" y="9.5" width="18" height="5" rx="2" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.8"/>
+  <path d="M5.5 12h13" stroke-width="2" stroke-linecap="round"/>
+  <path d="M4 18.5h12" stroke-linecap="round"/>
+</svg>
+            </div>
+          </div>
+          <div class="spotlight-col">
+            <span class="spotlight-label">Original (Green)</span>
+            <div class="icon-box-original">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4 5.5h16" stroke-linecap="round"/>
+  <rect x="3" y="9.5" width="18" height="5" rx="2" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.8"/>
+  <path d="M5.5 12h13" stroke-width="2" stroke-linecap="round"/>
+  <path d="M4 18.5h12" stroke-linecap="round"/>
+</svg>
+            </div>
+          </div>
+        </div>
+
+        <span class="menu-previews-title">Live 3-Dotted Overflow Menu Preview (18px)</span>
+        <div class="menu-context-container">
+          <div>
+            <span class="theme-tag tag-modern">Modern Theme</span>
+            <div class="mock-menu-modern">
+              <div class="item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4-7 4V4.5a1 1 0 0 1 1-1z" />
+                </svg>
+                <span>Add bookmark</span>
+              </div>
+              <div class="item highlighted">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4 5.5h16" stroke-linecap="round"/>
+  <rect x="3" y="9.5" width="18" height="5" rx="2" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.8"/>
+  <path d="M5.5 12h13" stroke-width="2" stroke-linecap="round"/>
+  <path d="M4 18.5h12" stroke-linecap="round"/>
+</svg>
+                <span>Highlights</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <span class="theme-tag tag-original">Original Theme</span>
+            <div class="mock-menu-original">
+              <div class="item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4-7 4V4.5a1 1 0 0 1 1-1z" />
+                </svg>
+                <span>Add bookmark</span>
+              </div>
+              <div class="item highlighted">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4 5.5h16" stroke-linecap="round"/>
+  <rect x="3" y="9.5" width="18" height="5" rx="2" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.8"/>
+  <path d="M5.5 12h13" stroke-width="2" stroke-linecap="round"/>
+  <path d="M4 18.5h12" stroke-linecap="round"/>
+</svg>
+                <span>Highlights</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    
+      <div class="card" id="opt6-stabilo-broad-marker">
+        <div class="card-header">
+          <span class="card-sub">Iconic chunky desktop highlighter silhouette</span>
+          <h2 class="card-title">Option 6: Stabilo Boss Broad Marker</h2>
+        </div>
+        <p class="card-desc">Instantly recognizable thick highlighter shape with wide flat barrel, shoulder bevels, and angled chisel head. Bold, punchy, and distinctive.</p>
+        
+        <div class="spotlight-row">
+          <div class="spotlight-col">
+            <span class="spotlight-label">Modern (Mint)</span>
+            <div class="icon-box-48">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M7 2h10a2 2 0 0 1 2 2v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a2 2 0 0 1 2-2z"/>
+  <path d="M8.5 14l-1.5 5 5 3 5-3-1.5-5"/>
+  <line x1="6" y1="7" x2="18" y2="7"/>
+</svg>
+            </div>
+          </div>
+          <div class="spotlight-col">
+            <span class="spotlight-label">Original (Green)</span>
+            <div class="icon-box-original">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M7 2h10a2 2 0 0 1 2 2v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a2 2 0 0 1 2-2z"/>
+  <path d="M8.5 14l-1.5 5 5 3 5-3-1.5-5"/>
+  <line x1="6" y1="7" x2="18" y2="7"/>
+</svg>
+            </div>
+          </div>
+        </div>
+
+        <span class="menu-previews-title">Live 3-Dotted Overflow Menu Preview (18px)</span>
+        <div class="menu-context-container">
+          <div>
+            <span class="theme-tag tag-modern">Modern Theme</span>
+            <div class="mock-menu-modern">
+              <div class="item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4-7 4V4.5a1 1 0 0 1 1-1z" />
+                </svg>
+                <span>Add bookmark</span>
+              </div>
+              <div class="item highlighted">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M7 2h10a2 2 0 0 1 2 2v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a2 2 0 0 1 2-2z"/>
+  <path d="M8.5 14l-1.5 5 5 3 5-3-1.5-5"/>
+  <line x1="6" y1="7" x2="18" y2="7"/>
+</svg>
+                <span>Highlights</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <span class="theme-tag tag-original">Original Theme</span>
+            <div class="mock-menu-original">
+              <div class="item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4-7 4V4.5a1 1 0 0 1 1-1z" />
+                </svg>
+                <span>Add bookmark</span>
+              </div>
+              <div class="item highlighted">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M7 2h10a2 2 0 0 1 2 2v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a2 2 0 0 1 2-2z"/>
+  <path d="M8.5 14l-1.5 5 5 3 5-3-1.5-5"/>
+  <line x1="6" y1="7" x2="18" y2="7"/>
+</svg>
+                <span>Highlights</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    
+  </div>
+</body>
+</html>

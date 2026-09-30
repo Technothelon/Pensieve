@@ -1,0 +1,37 @@
+# Large binaries and packages
+*.apk
+*.epub
+
+# Build caches & tools
+.build-cache/
+bookshelf-app/app/build/
+bookshelf-app/.gradle/
+checkpoint-pre-navigation-repair/
+
+# Generated books & test fixtures
+books/
+**/books/
+HP-Library/books/
+HP-Library/converted/
+original-theme/books/
+original-theme/converted/
+verification/books/
+verification/tmp/
+verification/__pycache__/
+__pycache__/
+
+# Backups & scratch
+Pensieve v0.89/
+scratch/
+logs/
+.tempmediaStorage/
+
+bookshelf-app/build/
+node_modules/
+verification/sol-validation/
+
+# Workstation and editor state
+bookshelf-app/local.properties
+.idea/
+*.iml
+*.pyc

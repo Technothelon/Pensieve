@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Crisp Mint (#2EE59D) + White on Oxford Slate (#1C3254)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #090e15;
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 32px 28px;
+      line-height: 1.5;
+    }
+    h1 {
+      font-size: 26px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 6px;
+      letter-spacing: -0.02em;
+    }
+    .lead {
+      color: #94a3b8;
+      font-size: 14px;
+      margin-bottom: 24px;
+      max-width: 900px;
+    }
+    .callout {
+      background: rgba(46, 229, 157, 0.08);
+      border: 1px solid rgba(46, 229, 157, 0.3);
+      border-left: 4px solid #2EE59D;
+      padding: 12px 18px;
+      border-radius: 8px;
+      margin-bottom: 30px;
+      font-size: 13.5px;
+      color: #e2e8f0;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 36px;
+    }
+    .card {
+      background: #111822;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .card-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+    .card-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(46, 229, 157, 0.12);
+      border: 1px solid rgba(46, 229, 157, 0.3);
+      color: #2EE59D;
+    }
+    .swatch-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #2EE59D;
+      display: inline-block;
+    }
+    .card-desc {
+      font-size: 13.5px;
+      color: #94a3b8;
+      line-height: 1.5;
+    }
+    .mockup-container {
+      background: #1C3254; /* Permanent Oxford Slate */
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .mockup-topbar {
+      height: 48px;
+      display: flex;
+      align-items: center;
+      padding: 0 14px;
+      gap: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .mockup-title {
+      flex: 1;
+      font-size: 14px;
+      font-weight: 600;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .mockup-btn {
+      width: 32px;
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+    }
+    .mockup-btn svg { width: 20px; height: 20px; }
+
+    .mockup-botbar {
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .mockup-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .mockup-progress-wrap {
+      position: relative;
+      height: 28px;
+      display: flex;
+      align-items: center;
+    }
+    .mockup-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 3px;
+      border-radius: 2px;
+    }
+    .mockup-fill {
+      position: absolute;
+      left: 0;
+      height: 3px;
+      border-radius: 2px;
+    }
+    .mockup-thumb {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #1C3254; /* Hollow center matching Oxford Slate */
+      margin-left: -7px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+    }
+    .mockup-actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      margin-top: 4px;
+      gap: 4px;
+    }
+    .action-tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 0;
+      border-radius: 8px;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .action-tab svg {
+      width: 20px;
+      height: 20px;
+    }
+    
+    .screenshots-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 8px;
+    }
+    .screenshot-col {
+      background: #090e15;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      flex-direction: column;
+    }
+    .screenshot-label {
+      padding: 8px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+      background: rgba(255,255,255,0.03);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      text-align: center;
+    }
+    .screenshot-col img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <h1>Pensieve: Crisp Mint (#2EE59D) Accent Exploration</h1>
+  <p class="lead">Showcasing combinations of <strong>Crisp Mint (#2EE59D)</strong> and <strong>Pure White (#FFFFFF)</strong> over <strong>Oxford Slate (#1C3254)</strong> with the <strong>Book Name Accented at Top</strong>, progress bar, buttons, and Option 4 Search icon verified hollow.</p>
+  
+  <div class="callout">
+    <strong>✓ Search Option 4 Fixed:</strong> Resolved the CSS inheritance rule where <code>svg { fill: currentColor }</code> was overriding <code>fill="none"</code>. The circle lens is now strictly hollow with a 2.2px sleek contour, exactly matching Option 4!
+  </div>
+
+  <div class="grid">
+    
+      <div class="card" id="opt-1-full-mint-accent">
+        <div class="card-head">
+          <div class="card-title">Option 1: Mint Book Name + Mint Progress + Mint Active Button</div>
+          <div class="card-badge">
+            <span class="swatch-dot"></span>
+            <span>Crisp Mint #2EE59D</span>
+          </div>
+        </div>
+        <div class="card-desc">The book title at top is accented in Crisp Mint (#2EE59D). Progress line and hollow thumb ring shine in Crisp Mint. In the bottom bar, the active tool (Aa) glows in Crisp Mint, while secondary buttons and top icons remain clean Pure White.</div>
+
+        <!-- Oxford Slate Component Mockup -->
+        <div class="mockup-container">
+          <!-- Topbar with Accented Book Title -->
+          <div class="mockup-topbar">
+            <div class="mockup-btn" style="color: #FFFFFF;">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2z"/></svg>
+            </div>
+            <div class="mockup-title" style="color: #2EE59D;">Chapter VII · The Pensieve</div>
+            <div class="mockup-btn" style="color: #FFFFFF;">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+            </div>
+          </div>
+
+          <!-- Bottom bar -->
+          <div class="mockup-botbar">
+            <div class="mockup-meta" style="color: rgba(255, 255, 255, 0.85);">
+              <span>Chapter 7 of 37</span>
+              <span>42% · page 164 of 390</span>
+            </div>
+
+            <!-- Progress Scrubber with Hollow Thumb -->
+            <div class="mockup-progress-wrap">
+              <div class="mockup-track" style="background: rgba(46, 229, 157, 0.22);"></div>
+              <div class="mockup-fill" style="width: 42%; background: #2EE59D;"></div>
+              <div class="mockup-thumb" style="left: 42%; border: 2.2px solid #2EE59D;"></div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="mockup-actions">
+              <div class="action-tab" style="color: #2EE59D; background: rgba(46, 229, 157, 0.14); font-weight: 600;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M7.906 4.94l-5.5 14h2.25l1.119-3h4.66a8.644 8.644 0 0 1-.111-1.355c0-.218.01-.433.031-.645h-3.83l2.381-6.33 1.746 4.646a8.644 8.644 0 0 1 1.145-2.492L9.906 4.94h-2z"/>
+                  <path d="M20.466 14.625c.02-.157.034-.315.034-.482s-.015-.325-.034-.482l1.037-.811a.25.25 0 0 0 .059-.315l-.983-1.701a.24.24 0 0 0-.3-.108l-1.224.492c-.256-.197-.531-.359-.831-.482L18.037 9.433a.246.246 0 0 0-.241-.207h-1.967a.246.246 0 0 0-.241.207l-.187 1.303c-.3.123-.575.29-.831.482l-1.224-.492a.244.244 0 0 0-.3.108l-.983 1.701a.25.25 0 0 0 .059.315l1.037.811c-.02.157-.034.32-.034.482 0 .162.015.325.034.482l-1.037.811a.25.25 0 0 0-.059.315l.983 1.701c.059.108.192.148.3.108l1.224-.492c.256.197.531.359.831.482l.187 1.303c.015.118.118.207.241.207h1.967c.123 0 .226-.089.241-.207l.187-1.303c.3-.123.575-.29.831-.482l1.224.492a.244.244 0 0 0 .3-.108l.983-1.701a.25.25 0 0 0-.059-.315l-1.037-.811zm-3.653 1.239a1.721 1.721 0 1 1 0-3.442 1.721 1.721 0 0 1 0 3.442z"/>
+                </svg>
+                <span>Aa (Appearance)</span>
+              </div>
+              <div class="action-tab" style="color: #FFFFFF;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M4 5h16v2H4V5zm0 6h16v2H4v-2zm0 6h11v2H4v-2z"/>
+                </svg>
+                <span>Contents</span>
+              </div>
+              <div class="action-tab" style="color: #FFFFFF;">
+                <!-- Verified Option 4 Search SVG -->
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="6.8" fill="none" />
+                  <line x1="16.2" y1="16.2" x2="21" y2="21" />
+                </svg>
+                <span>Search</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Real Phone Screenshots for Day, Paper, Night -->
+        <div>
+          <div style="font-size: 11px; color: #8e98a8; margin-bottom: 8px; font-weight: 600;">LIVE READER APP PREVIEWS (DAY · PAPER · NIGHT):</div>
+          <div class="screenshots-row">
+            <div class="screenshot-col">
+              <div class="screenshot-label">Day Theme</div>
+              <img src="previews/live/opt-1-full-mint-accent/day.png" alt="Day Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Paper Theme</div>
+              <img src="previews/live/opt-1-full-mint-accent/paper.png" alt="Paper Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Night Theme</div>
+              <img src="previews/live/opt-1-full-mint-accent/night.png" alt="Night Theme" />
+            </div>
+          </div>
+        </div>
+      </div>
+    
+      <div class="card" id="opt-2-all-buttons-mint">
+        <div class="card-head">
+          <div class="card-title">Option 2: Mint Book Name + Mint Progress + All Buttons Mint</div>
+          <div class="card-badge">
+            <span class="swatch-dot"></span>
+            <span>Crisp Mint #2EE59D</span>
+          </div>
+        </div>
+        <div class="card-desc">Book title in Crisp Mint. All bottom action buttons (Aa, Contents, Search) are styled in Crisp Mint, with the active button elevated by a luminous mint capsule background.</div>
+
+        <!-- Oxford Slate Component Mockup -->
+        <div class="mockup-container">
+          <!-- Topbar with Accented Book Title -->
+          <div class="mockup-topbar">
+            <div class="mockup-btn" style="color: #FFFFFF;">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2z"/></svg>
+            </div>
+            <div class="mockup-title" style="color: #2EE59D;">Chapter VII · The Pensieve</div>
+            <div class="mockup-btn" style="color: #FFFFFF;">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+            </div>
+          </div>
+
+          <!-- Bottom bar -->
+          <div class="mockup-botbar">
+            <div class="mockup-meta" style="color: rgba(255, 255, 255, 0.85);">
+              <span>Chapter 7 of 37</span>
+              <span>42% · page 164 of 390</span>
+            </div>
+
+            <!-- Progress Scrubber with Hollow Thumb -->
+            <div class="mockup-progress-wrap">
+              <div class="mockup-track" style="background: rgba(46, 229, 157, 0.22);"></div>
+              <div class="mockup-fill" style="width: 42%; background: #2EE59D;"></div>
+              <div class="mockup-thumb" style="left: 42%; border: 2.2px solid #2EE59D;"></div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="mockup-actions">
+              <div class="action-tab" style="color: #2EE59D; background: rgba(46, 229, 157, 0.20); font-weight: 600;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M7.906 4.94l-5.5 14h2.25l1.119-3h4.66a8.644 8.644 0 0 1-.111-1.355c0-.218.01-.433.031-.645h-3.83l2.381-6.33 1.746 4.646a8.644 8.644 0 0 1 1.145-2.492L9.906 4.94h-2z"/>
+                  <path d="M20.466 14.625c.02-.157.034-.315.034-.482s-.015-.325-.034-.482l1.037-.811a.25.25 0 0 0 .059-.315l-.983-1.701a.24.24 0 0 0-.3-.108l-1.224.492c-.256-.197-.531-.359-.831-.482L18.037 9.433a.246.246 0 0 0-.241-.207h-1.967a.246.246 0 0 0-.241.207l-.187 1.303c-.3.123-.575.29-.831.482l-1.224-.492a.244.244 0 0 0-.3.108l-.983 1.701a.25.25 0 0 0 .059.315l1.037.811c-.02.157-.034.32-.034.482 0 .162.015.325.034.482l-1.037.811a.25.25 0 0 0-.059.315l.983 1.701c.059.108.192.148.3.108l1.224-.492c.256.197.531.359.831.482l.187 1.303c.015.118.118.207.241.207h1.967c.123 0 .226-.089.241-.207l.187-1.303c.3-.123.575-.29.831-.482l1.224.492a.244.244 0 0 0 .3-.108l.983-1.701a.25.25 0 0 0-.059-.315l-1.037-.811zm-3.653 1.239a1.721 1.721 0 1 1 0-3.442 1.721 1.721 0 0 1 0 3.442z"/>
+                </svg>
+                <span>Aa (Appearance)</span>
+              </div>
+              <div class="action-tab" style="color: #2EE59D;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M4 5h16v2H4V5zm0 6h16v2H4v-2zm0 6h11v2H4v-2z"/>
+                </svg>
+                <span>Contents</span>
+              </div>
+              <div class="action-tab" style="color: #2EE59D;">
+                <!-- Verified Option 4 Search SVG -->
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="6.8" fill="none" />
+                  <line x1="16.2" y1="16.2" x2="21" y2="21" />
+                </svg>
+                <span>Search</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Real Phone Screenshots for Day, Paper, Night -->
+        <div>
+          <div style="font-size: 11px; color: #8e98a8; margin-bottom: 8px; font-weight: 600;">LIVE READER APP PREVIEWS (DAY · PAPER · NIGHT):</div>
+          <div class="screenshots-row">
+            <div class="screenshot-col">
+              <div class="screenshot-label">Day Theme</div>
+              <img src="previews/live/opt-2-all-buttons-mint/day.png" alt="Day Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Paper Theme</div>
+              <img src="previews/live/opt-2-all-buttons-mint/paper.png" alt="Paper Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Night Theme</div>
+              <img src="previews/live/opt-2-all-buttons-mint/night.png" alt="Night Theme" />
+            </div>
+          </div>
+        </div>
+      </div>
+    
+      <div class="card" id="opt-3-mint-title-white-buttons">
+        <div class="card-head">
+          <div class="card-title">Option 3: Mint Book Name + Mint Progress + Pure White Buttons</div>
+          <div class="card-badge">
+            <span class="swatch-dot"></span>
+            <span>Crisp Mint #2EE59D</span>
+          </div>
+        </div>
+        <div class="card-desc">Mint is reserved exclusively for the reading milestones: the Book Title at the top and the Progress Scrubber at the bottom. Action buttons remain architectural Pure White.</div>
+
+        <!-- Oxford Slate Component Mockup -->
+        <div class="mockup-container">
+          <!-- Topbar with Accented Book Title -->
+          <div class="mockup-topbar">
+            <div class="mockup-btn" style="color: #FFFFFF;">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2z"/></svg>
+            </div>
+            <div class="mockup-title" style="color: #2EE59D;">Chapter VII · The Pensieve</div>
+            <div class="mockup-btn" style="color: #FFFFFF;">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+            </div>
+          </div>
+
+          <!-- Bottom bar -->
+          <div class="mockup-botbar">
+            <div class="mockup-meta" style="color: rgba(255, 255, 255, 0.85);">
+              <span>Chapter 7 of 37</span>
+              <span>42% · page 164 of 390</span>
+            </div>
+
+            <!-- Progress Scrubber with Hollow Thumb -->
+            <div class="mockup-progress-wrap">
+              <div class="mockup-track" style="background: rgba(255, 255, 255, 0.22);"></div>
+              <div class="mockup-fill" style="width: 42%; background: #2EE59D;"></div>
+              <div class="mockup-thumb" style="left: 42%; border: 2.2px solid #2EE59D;"></div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="mockup-actions">
+              <div class="action-tab" style="color: #FFFFFF; background: rgba(255, 255, 255, 0.14); font-weight: 600;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M7.906 4.94l-5.5 14h2.25l1.119-3h4.66a8.644 8.644 0 0 1-.111-1.355c0-.218.01-.433.031-.645h-3.83l2.381-6.33 1.746 4.646a8.644 8.644 0 0 1 1.145-2.492L9.906 4.94h-2z"/>
+                  <path d="M20.466 14.625c.02-.157.034-.315.034-.482s-.015-.325-.034-.482l1.037-.811a.25.25 0 0 0 .059-.315l-.983-1.701a.24.24 0 0 0-.3-.108l-1.224.492c-.256-.197-.531-.359-.831-.482L18.037 9.433a.246.246 0 0 0-.241-.207h-1.967a.246.246 0 0 0-.241.207l-.187 1.303c-.3.123-.575.29-.831.482l-1.224-.492a.244.244 0 0 0-.3.108l-.983 1.701a.25.25 0 0 0 .059.315l1.037.811c-.02.157-.034.32-.034.482 0 .162.015.325.034.482l-1.037.811a.25.25 0 0 0-.059.315l.983 1.701c.059.108.192.148.3.108l1.224-.492c.256.197.531.359.831.482l.187 1.303c.015.118.118.207.241.207h1.967c.123 0 .226-.089.241-.207l.187-1.303c.3-.123.575-.29.831-.482l1.224.492a.244.244 0 0 0 .3-.108l.983-1.701a.25.25 0 0 0-.059-.315l-1.037-.811zm-3.653 1.239a1.721 1.721 0 1 1 0-3.442 1.721 1.721 0 0 1 0 3.442z"/>
+                </svg>
+                <span>Aa (Appearance)</span>
+              </div>
+              <div class="action-tab" style="color: rgba(255, 255, 255, 0.75);">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M4 5h16v2H4V5zm0 6h16v2H4v-2zm0 6h11v2H4v-2z"/>
+                </svg>
+                <span>Contents</span>
+              </div>
+              <div class="action-tab" style="color: rgba(255, 255, 255, 0.75);">
+                <!-- Verified Option 4 Search SVG -->
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="6.8" fill="none" />
+                  <line x1="16.2" y1="16.2" x2="21" y2="21" />
+                </svg>
+                <span>Search</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Real Phone Screenshots for Day, Paper, Night -->
+        <div>
+          <div style="font-size: 11px; color: #8e98a8; margin-bottom: 8px; font-weight: 600;">LIVE READER APP PREVIEWS (DAY · PAPER · NIGHT):</div>
+          <div class="screenshots-row">
+            <div class="screenshot-col">
+              <div class="screenshot-label">Day Theme</div>
+              <img src="previews/live/opt-3-mint-title-white-buttons/day.png" alt="Day Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Paper Theme</div>
+              <img src="previews/live/opt-3-mint-title-white-buttons/paper.png" alt="Paper Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Night Theme</div>
+              <img src="previews/live/opt-3-mint-title-white-buttons/night.png" alt="Night Theme" />
+            </div>
+          </div>
+        </div>
+      </div>
+    
+      <div class="card" id="opt-4-full-mint-radiance">
+        <div class="card-head">
+          <div class="card-title">Option 4: Full Mint Radiance (Mint Title + Mint Top Icons + Mint Controls)</div>
+          <div class="card-badge">
+            <span class="swatch-dot"></span>
+            <span>Crisp Mint #2EE59D</span>
+          </div>
+        </div>
+        <div class="card-desc">Both the Book Title AND the top bar icons (Back arrow, Menu dots) are rendered in Crisp Mint, creating a unified mint crown above Oxford Slate.</div>
+
+        <!-- Oxford Slate Component Mockup -->
+        <div class="mockup-container">
+          <!-- Topbar with Accented Book Title -->
+          <div class="mockup-topbar">
+            <div class="mockup-btn" style="color: #2EE59D;">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2z"/></svg>
+            </div>
+            <div class="mockup-title" style="color: #2EE59D;">Chapter VII · The Pensieve</div>
+            <div class="mockup-btn" style="color: #2EE59D;">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+            </div>
+          </div>
+
+          <!-- Bottom bar -->
+          <div class="mockup-botbar">
+            <div class="mockup-meta" style="color: rgba(255, 255, 255, 0.85);">
+              <span>Chapter 7 of 37</span>
+              <span>42% · page 164 of 390</span>
+            </div>
+
+            <!-- Progress Scrubber with Hollow Thumb -->
+            <div class="mockup-progress-wrap">
+              <div class="mockup-track" style="background: rgba(46, 229, 157, 0.25);"></div>
+              <div class="mockup-fill" style="width: 42%; background: #2EE59D;"></div>
+              <div class="mockup-thumb" style="left: 42%; border: 2.2px solid #2EE59D;"></div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="mockup-actions">
+              <div class="action-tab" style="color: #2EE59D; background: rgba(46, 229, 157, 0.16); font-weight: 600;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M7.906 4.94l-5.5 14h2.25l1.119-3h4.66a8.644 8.644 0 0 1-.111-1.355c0-.218.01-.433.031-.645h-3.83l2.381-6.33 1.746 4.646a8.644 8.644 0 0 1 1.145-2.492L9.906 4.94h-2z"/>
+                  <path d="M20.466 14.625c.02-.157.034-.315.034-.482s-.015-.325-.034-.482l1.037-.811a.25.25 0 0 0 .059-.315l-.983-1.701a.24.24 0 0 0-.3-.108l-1.224.492c-.256-.197-.531-.359-.831-.482L18.037 9.433a.246.246 0 0 0-.241-.207h-1.967a.246.246 0 0 0-.241.207l-.187 1.303c-.3.123-.575.29-.831.482l-1.224-.492a.244.244 0 0 0-.3.108l-.983 1.701a.25.25 0 0 0 .059.315l1.037.811c-.02.157-.034.32-.034.482 0 .162.015.325.034.482l-1.037.811a.25.25 0 0 0-.059.315l.983 1.701c.059.108.192.148.3.108l1.224-.492c.256.197.531.359.831.482l.187 1.303c.015.118.118.207.241.207h1.967c.123 0 .226-.089.241-.207l.187-1.303c.3-.123.575-.29.831-.482l1.224.492a.244.244 0 0 0 .3-.108l.983-1.701a.25.25 0 0 0-.059-.315l-1.037-.811zm-3.653 1.239a1.721 1.721 0 1 1 0-3.442 1.721 1.721 0 0 1 0 3.442z"/>
+                </svg>
+                <span>Aa (Appearance)</span>
+              </div>
+              <div class="action-tab" style="color: rgba(255, 255, 255, 0.82);">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M4 5h16v2H4V5zm0 6h16v2H4v-2zm0 6h11v2H4v-2z"/>
+                </svg>
+                <span>Contents</span>
+              </div>
+              <div class="action-tab" style="color: rgba(255, 255, 255, 0.82);">
+                <!-- Verified Option 4 Search SVG -->
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="6.8" fill="none" />
+                  <line x1="16.2" y1="16.2" x2="21" y2="21" />
+                </svg>
+                <span>Search</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Real Phone Screenshots for Day, Paper, Night -->
+        <div>
+          <div style="font-size: 11px; color: #8e98a8; margin-bottom: 8px; font-weight: 600;">LIVE READER APP PREVIEWS (DAY · PAPER · NIGHT):</div>
+          <div class="screenshots-row">
+            <div class="screenshot-col">
+              <div class="screenshot-label">Day Theme</div>
+              <img src="previews/live/opt-4-full-mint-radiance/day.png" alt="Day Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Paper Theme</div>
+              <img src="previews/live/opt-4-full-mint-radiance/paper.png" alt="Paper Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Night Theme</div>
+              <img src="previews/live/opt-4-full-mint-radiance/night.png" alt="Night Theme" />
+            </div>
+          </div>
+        </div>
+      </div>
+    
+      <div class="card" id="opt-5-two-tone-frost-mint">
+        <div class="card-head">
+          <div class="card-title">Option 5: Mint Book Name + White Progress Bar + Mint Thumb & Button</div>
+          <div class="card-badge">
+            <span class="swatch-dot"></span>
+            <span>Crisp Mint #2EE59D</span>
+          </div>
+        </div>
+        <div class="card-desc">Two-tone contrast: Book Title in Crisp Mint, progress fill line in Pure White, with the hollow thumb ring and active toolbar button popping in Crisp Mint.</div>
+
+        <!-- Oxford Slate Component Mockup -->
+        <div class="mockup-container">
+          <!-- Topbar with Accented Book Title -->
+          <div class="mockup-topbar">
+            <div class="mockup-btn" style="color: #FFFFFF;">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2z"/></svg>
+            </div>
+            <div class="mockup-title" style="color: #2EE59D;">Chapter VII · The Pensieve</div>
+            <div class="mockup-btn" style="color: #FFFFFF;">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+            </div>
+          </div>
+
+          <!-- Bottom bar -->
+          <div class="mockup-botbar">
+            <div class="mockup-meta" style="color: rgba(255, 255, 255, 0.85);">
+              <span>Chapter 7 of 37</span>
+              <span>42% · page 164 of 390</span>
+            </div>
+
+            <!-- Progress Scrubber with Hollow Thumb -->
+            <div class="mockup-progress-wrap">
+              <div class="mockup-track" style="background: rgba(255, 255, 255, 0.25);"></div>
+              <div class="mockup-fill" style="width: 42%; background: #FFFFFF;"></div>
+              <div class="mockup-thumb" style="left: 42%; border: 2.2px solid #2EE59D;"></div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="mockup-actions">
+              <div class="action-tab" style="color: #2EE59D; background: rgba(46, 229, 157, 0.14); font-weight: 600;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M7.906 4.94l-5.5 14h2.25l1.119-3h4.66a8.644 8.644 0 0 1-.111-1.355c0-.218.01-.433.031-.645h-3.83l2.381-6.33 1.746 4.646a8.644 8.644 0 0 1 1.145-2.492L9.906 4.94h-2z"/>
+                  <path d="M20.466 14.625c.02-.157.034-.315.034-.482s-.015-.325-.034-.482l1.037-.811a.25.25 0 0 0 .059-.315l-.983-1.701a.24.24 0 0 0-.3-.108l-1.224.492c-.256-.197-.531-.359-.831-.482L18.037 9.433a.246.246 0 0 0-.241-.207h-1.967a.246.246 0 0 0-.241.207l-.187 1.303c-.3.123-.575.29-.831.482l-1.224-.492a.244.244 0 0 0-.3.108l-.983 1.701a.25.25 0 0 0 .059.315l1.037.811c-.02.157-.034.32-.034.482 0 .162.015.325.034.482l-1.037.811a.25.25 0 0 0-.059.315l.983 1.701c.059.108.192.148.3.108l1.224-.492c.256.197.531.359.831.482l.187 1.303c.015.118.118.207.241.207h1.967c.123 0 .226-.089.241-.207l.187-1.303c.3-.123.575-.29.831-.482l1.224.492a.244.244 0 0 0 .3-.108l.983-1.701a.25.25 0 0 0-.059-.315l-1.037-.811zm-3.653 1.239a1.721 1.721 0 1 1 0-3.442 1.721 1.721 0 0 1 0 3.442z"/>
+                </svg>
+                <span>Aa (Appearance)</span>
+              </div>
+              <div class="action-tab" style="color: #FFFFFF;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M4 5h16v2H4V5zm0 6h16v2H4v-2zm0 6h11v2H4v-2z"/>
+                </svg>
+                <span>Contents</span>
+              </div>
+              <div class="action-tab" style="color: #FFFFFF;">
+                <!-- Verified Option 4 Search SVG -->
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="6.8" fill="none" />
+                  <line x1="16.2" y1="16.2" x2="21" y2="21" />
+                </svg>
+                <span>Search</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Real Phone Screenshots for Day, Paper, Night -->
+        <div>
+          <div style="font-size: 11px; color: #8e98a8; margin-bottom: 8px; font-weight: 600;">LIVE READER APP PREVIEWS (DAY · PAPER · NIGHT):</div>
+          <div class="screenshots-row">
+            <div class="screenshot-col">
+              <div class="screenshot-label">Day Theme</div>
+              <img src="previews/live/opt-5-two-tone-frost-mint/day.png" alt="Day Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Paper Theme</div>
+              <img src="previews/live/opt-5-two-tone-frost-mint/paper.png" alt="Paper Theme" />
+            </div>
+            <div class="screenshot-col">
+              <div class="screenshot-label">Night Theme</div>
+              <img src="previews/live/opt-5-two-tone-frost-mint/night.png" alt="Night Theme" />
+            </div>
+          </div>
+        </div>
+      </div>
+    
+  </div>
+</body>
+</html>

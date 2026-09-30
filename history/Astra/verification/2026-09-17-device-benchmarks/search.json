@@ -1,0 +1,72 @@
+[
+  {
+    "q": "astra_no_such_phrase_937261",
+    "ms": 1356.7000000011176,
+    "beforeCache": {
+      "entries": 0,
+      "chars": 0,
+      "budget": 33554432
+    },
+    "afterCache": {
+      "entries": 65,
+      "chars": 1309080,
+      "budget": 33554432
+    },
+    "label": "NO RESULTS",
+    "rows": 0
+  },
+  {
+    "q": "Mysore",
+    "ms": 767.3000000007451,
+    "beforeCache": {
+      "entries": 65,
+      "chars": 1309080,
+      "budget": 33554432
+    },
+    "afterCache": {
+      "entries": 65,
+      "chars": 1309080,
+      "budget": 33554432
+    },
+    "label": "1140 RESULTS",
+    "rows": 1140
+  },
+  {
+    "q": "Mysore",
+    "ms": 776.1999999992549,
+    "beforeCache": {
+      "entries": 65,
+      "chars": 1309080,
+      "budget": 33554432
+    },
+    "afterCache": {
+      "entries": 65,
+      "chars": 1309080,
+      "budget": 33554432
+    },
+    "label": "1140 RESULTS",
+    "rows": 1140
+  },
+  {
+    "q": "the",
+    "ms": 11838.800000000745,
+    "beforeCache": {
+      "entries": 65,
+      "chars": 1309080,
+      "budget": 33554432
+    },
+    "afterCache": {
+      "entries": 65,
+      "chars": 1309080,
+      "budget": 33554432
+    },
+    "label": "17479 RESULTS",
+    "rows": 17479
+  },
+  {
+    "cancellation": {
+      "ms": 68.60000000149012,
+      "cancelledAt": 67.5
+    }
+  }
+]

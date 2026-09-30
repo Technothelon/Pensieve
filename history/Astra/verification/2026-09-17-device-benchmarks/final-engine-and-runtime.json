@@ -1,0 +1,30 @@
+{
+  "supported": [
+    "element",
+    "event",
+    "first-input",
+    "interaction-contentful-paint",
+    "largest-contentful-paint",
+    "layout-shift",
+    "long-animation-frame",
+    "longtask",
+    "mark",
+    "measure",
+    "navigation",
+    "paint",
+    "resource",
+    "soft-navigation",
+    "visibility-state"
+  ],
+  "book": "engineering-a-nation",
+  "current": 37,
+  "x": 0,
+  "y": 19221.17578125,
+  "heap": {
+    "used": 10000000,
+    "total": 10000000,
+    "limit": 2060000000
+  },
+  "installedSha256": "b3c22163497ebf6f6ed093e9becab48607d8e6de443047313d6e3195bd8e5de5",
+  "localSha256": "b3c22163497ebf6f6ed093e9becab48607d8e6de443047313d6e3195bd8e5de5"
+}

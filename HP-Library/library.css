@@ -1,0 +1,42 @@
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: #17130e; color: #f0e6d2; font-family: Georgia, serif;
+  display: flex; flex-direction: column;
+}
+#libbar {
+  flex: 0 0 auto; padding: 18px 22px 10px;
+  padding-top: calc(18px + env(safe-area-inset-top));
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+#libbar h1 { margin: 0; font-size: 26px; font-weight: normal;
+  font-family: "Georgia", serif; letter-spacing: .04em; }
+#btn-import {
+  background: #3a2f20; color: #f0e6d2; border: 1px solid #6d5842;
+  border-radius: 20px; padding: 8px 16px; font-size: 14px; font-family: inherit;
+}
+#shelf {
+  flex: 1 1 auto; overflow-y: auto; padding: 12px 22px 40px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 22px 18px; align-content: start;
+}
+.book { text-decoration: none; color: inherit; display: block; }
+.book .cover {
+  width: 100%; aspect-ratio: 703/1024; border-radius: 4px;
+  background: linear-gradient(135deg, #2c241a, #4a3a26);
+  box-shadow: 0 6px 16px rgba(0,0,0,.5);
+  background-size: cover; background-position: center; overflow: hidden;
+}
+.book .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.book .title {
+  margin: 10px 2px 2px; font-size: 14px; line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.book .author { margin: 0 2px; font-size: 12px; color: #b8a888; }
+.book .pos {
+  margin: 4px 2px 0; font-size: 11px; color: #c9973f; display: none;
+}
+.book.has-pos .pos { display: block; }
+#empty { padding: 40px 30px; text-align: center; color: #b8a888; }
+#empty .hint { font-size: 13px; }

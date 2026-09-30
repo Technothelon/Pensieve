@@ -1,0 +1,178 @@
+{
+  "scope": "Installed Android WebView functions; isolated checkpoint storage and display fixtures. Capture timing uses real visible chapter. No lifecycle/relaunch or physical gesture test.",
+  "userAgent": "Mozilla/5.0 (Linux; Android 15; LXX522 Build/AP3A.240905.015.A2; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/151.0.7922.200 Mobile Safari/537.36",
+  "before": {
+    "book": "harry-potter-and-the-sorcerer-s-stone",
+    "chapter": 10,
+    "href": "OPS/content11.xhtml",
+    "scrollX": 0,
+    "scrollY": 3650.588134765625,
+    "label": "126/304",
+    "navigation": null,
+    "anchor": "{\"offset\":2828,\"viewportY\":13.575366973876953}",
+    "position": "3650.588134765625",
+    "page": null
+  },
+  "after": {
+    "book": "harry-potter-and-the-sorcerer-s-stone",
+    "chapter": 10,
+    "href": "OPS/content11.xhtml",
+    "scrollX": 0,
+    "scrollY": 3650.588134765625,
+    "label": "126/304",
+    "navigation": null,
+    "anchor": "{\"offset\":2828,\"viewportY\":13.575366973876953}",
+    "position": "3650.588134765625",
+    "page": null
+  },
+  "results": [
+    {
+      "name": "scroll-same",
+      "pass": true,
+      "details": {
+        "elapsedMs": 0.2000000011175871,
+        "stored": {
+          "scroll-fixture": "100",
+          "anchor-fixture": "{\"offset\":100}",
+          "anchorT-fixture": "10",
+          "posT-fixture": "10",
+          "last-chapter": "0"
+        }
+      }
+    },
+    {
+      "name": "scroll-move",
+      "pass": true,
+      "details": {
+        "elapsedMs": 0.2000000011175871,
+        "stored": {
+          "scroll-fixture": "900",
+          "posT-fixture": "20",
+          "last-chapter": "0"
+        }
+      }
+    },
+    {
+      "name": "scroll-before-restore",
+      "pass": true,
+      "details": {
+        "elapsedMs": 0,
+        "stored": {
+          "scroll-fixture": "100",
+          "anchor-fixture": "{\"offset\":100}",
+          "anchorT-fixture": "10",
+          "posT-fixture": "10"
+        }
+      }
+    },
+    {
+      "name": "paged-same",
+      "pass": true,
+      "details": {
+        "elapsedMs": 0.19999999925494194,
+        "stored": {
+          "page-fixture": "2",
+          "anchor-fixture": "{\"offset\":100}",
+          "anchorT-fixture": "10",
+          "posT-fixture": "10",
+          "last-chapter": "0"
+        }
+      }
+    },
+    {
+      "name": "paged-move",
+      "pass": true,
+      "details": {
+        "elapsedMs": 0.10000000149011612,
+        "stored": {
+          "page-fixture": "9",
+          "posT-fixture": "20",
+          "last-chapter": "0"
+        }
+      }
+    },
+    {
+      "name": "paged-before-restore",
+      "pass": true,
+      "details": {
+        "elapsedMs": 0,
+        "stored": {
+          "page-fixture": "2",
+          "anchor-fixture": "{\"offset\":100}",
+          "anchorT-fixture": "10",
+          "posT-fixture": "10"
+        }
+      }
+    },
+    {
+      "name": "partial-pages-complete-skewed-words",
+      "pass": true,
+      "details": {
+        "thumb": 0.25,
+        "trackedWords": 4500,
+        "label": "…"
+      }
+    },
+    {
+      "name": "allocation-0",
+      "pass": true,
+      "details": {
+        "chapter": 0,
+        "local": 0
+      }
+    },
+    {
+      "name": "allocation-0.1",
+      "pass": true,
+      "details": {
+        "chapter": 1,
+        "local": 0
+      }
+    },
+    {
+      "name": "allocation-0.25",
+      "pass": true,
+      "details": {
+        "chapter": 2,
+        "local": 0.5
+      }
+    },
+    {
+      "name": "allocation-0.5",
+      "pass": true,
+      "details": {
+        "chapter": 5,
+        "local": 0
+      }
+    },
+    {
+      "name": "allocation-0.9",
+      "pass": true,
+      "details": {
+        "chapter": 9,
+        "local": 0
+      }
+    },
+    {
+      "name": "allocation-1",
+      "pass": true,
+      "details": {
+        "chapter": 9,
+        "local": 1
+      }
+    }
+  ],
+  "captureMs": [
+    3.800000000745058,
+    4.700000001117587,
+    3.399999998509884,
+    4.099999999627471,
+    5.099999999627471
+  ],
+  "bookAndPositionUnchanged": true,
+  "storedPositionUnchanged": true,
+  "utc": "2026-09-17T00:25:18.709491+00:00",
+  "installedEngineSha256": "d32440211556973fc0ca771971ba2f472caa07ea9870098caa4b35f5e9b4b6fb",
+  "localEngineSha256": "d32440211556973fc0ca771971ba2f472caa07ea9870098caa4b35f5e9b4b6fb",
+  "installedMatchesLocal": true
+}

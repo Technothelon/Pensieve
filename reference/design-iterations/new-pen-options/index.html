@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>New Pen SVG Candidates & Option 2 Trash Can</title>
+  <style>
+    :root {
+      --bg: #0c101a;
+      --surface: #141c2c;
+      --surface-card: #1c273c;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #2EE59D;
+      --red: #EF4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 36px 20px 80px;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+    .header h1 {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+      color: #fff;
+    }
+    .header p {
+      color: var(--text-muted);
+      font-size: 15px;
+      max-width: 700px;
+      margin: 0 auto;
+    }
+    .selected-banner {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      border-radius: 12px;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 36px;
+      gap: 16px;
+    }
+    .banner-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .banner-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.15);
+      display: grid;
+      place-items: center;
+      color: var(--red);
+      flex-shrink: 0;
+    }
+    .banner-icon svg {
+      width: 24px;
+      height: 24px;
+    }
+    .banner-text strong {
+      display: block;
+      color: #fff;
+      font-size: 15px;
+    }
+    .banner-text span {
+      font-size: 13px;
+      color: #fca5a5;
+    }
+    .badge-applied {
+      background: var(--red);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .section-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin: 40px 0 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .badge-count {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(46, 229, 157, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(46, 229, 157, 0.35);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 18px;
+      margin-bottom: 32px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      position: relative;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 255, 255, 0.3);
+      box-shadow: 0 12px 28px rgba(0,0,0,0.35);
+    }
+    .opt-tag {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+    .icon-box {
+      width: 76px;
+      height: 76px;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.25);
+      display: grid;
+      place-items: center;
+      margin: 16px 0 14px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--accent);
+    }
+    .icon-box svg {
+      width: 40px;
+      height: 40px;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+    .card-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      min-height: 48px;
+      margin-bottom: 14px;
+    }
+    .scale-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      width: 100%;
+      padding: 8px 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+    .scale-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-right: 4px;
+    }
+    .scale-row svg.s20 { width: 20px; height: 20px; }
+    .scale-row svg.s24 { width: 24px; height: 24px; }
+    .scale-row svg.s28 { width: 28px; height: 28px; }
+
+    /* Live Mini Toolbar Simulator */
+    .mini-tb {
+      display: inline-flex;
+      align-items: center;
+      height: 42px;
+      padding: 3px 5px;
+      border-radius: 12px;
+      background: #1c273c;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      gap: 2px;
+    }
+    .mini-swatch {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      margin: 0 4px;
+    }
+    .mini-swatch.y { background: #ffe9a8; }
+    .mini-swatch.g { background: #c8f0c8; }
+    .mini-swatch.b { background: #c9e4ff; }
+    .mini-swatch.p { background: #ffd7e8; }
+    .mini-divider {
+      width: 1px;
+      height: 18px;
+      background: rgba(255, 255, 255, 0.2);
+      margin: 0 2px;
+    }
+    .mini-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      color: #fff;
+    }
+    .mini-btn svg {
+      width: 18px;
+      height: 18px;
+    }
+    .mini-btn.del {
+      color: var(--red);
+    }
+
+    /* Big Theme Comparison Section */
+    .theme-mockup-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-top: 20px;
+    }
+    .theme-row {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .theme-strip {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding: 16px 20px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.25);
+    }
+    .strip-label {
+      width: 80px;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* Full Scale Simulated Selection Toolbar */
+    .sel-bar-sim {
+      display: inline-flex;
+      align-items: center;
+      height: 48px;
+      padding: 4px 6px;
+      border-radius: 14px;
+      gap: 2px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.22);
+    }
+    .theme-day .sel-bar-sim {
+      background: #ffffff;
+      border: 1px solid #e3e6e2;
+      color: #202522;
+    }
+    .theme-sepia .sel-bar-sim {
+      background: #fbf5e9;
+      border: 1px solid #dfd2bc;
+      color: #382e22;
+    }
+    .theme-night .sel-bar-sim {
+      background: #222723;
+      border: 1px solid #3b443d;
+      color: #e7ebe6;
+    }
+
+    .sw-sim {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      margin: 0 7px;
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,0.18);
+    }
+    .sw-y { background: #ffe9a8; }
+    .sw-g { background: #c8f0c8; }
+    .sw-b { background: #c9e4ff; }
+    .sw-p { background: #ffd7e8; }
+
+    .tb-divider {
+      width: 1px;
+      height: 24px;
+      background: currentColor;
+      opacity: 0.15;
+      margin: 0 4px;
+    }
+
+    .btn-action-sim {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 0;
+      background: transparent;
+      color: inherit;
+    }
+    .btn-action-sim svg {
+      width: 20px;
+      height: 20px;
+      display: block;
+    }
+    .btn-action-sim.del {
+      color: #EF4444;
+    }
+    .btn-action-sim:hover {
+      background: rgba(0, 0, 0, 0.06);
+    }
+    .theme-night .btn-action-sim:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .btn-action-sim.del:hover {
+      background: rgba(239, 68, 68, 0.12);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <div class="header">
+      <h1>New Pen SVG Candidates</h1>
+      <p>7 brand new handcrafted pen designs for the Note button, paired with the selected <strong>Trash Can Option 2 (Dynamic Action Lid)</strong>.</p>
+    </div>
+
+    <!-- Banner showing selected Trash Can Option 2 -->
+    <div class="selected-banner">
+      <div class="banner-left">
+        <div class="banner-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 7l16-3"/>
+            <path d="M10 3.5l4-.75"/>
+            <path d="M6 7v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7"/>
+            <line x1="10" y1="11" x2="10" y2="17"/>
+            <line x1="14" y1="11" x2="14" y2="17"/>
+          </svg>
+        </div>
+        <div class="banner-text">
+          <strong>Selected for Delete: Option 2 (Dynamic Action Lid)</strong>
+          <span>Tilted 15° open lid with handle and dual flutes in accent red (#EF4444)</span>
+        </div>
+      </div>
+      <span class="badge-applied">Applied to App</span>
+    </div>
+
+    <!-- SECTION: 7 NEW PEN CANDIDATES -->
+    <div class="section-title">
+      <span>7 Fresh Pen Designs for "Note"</span>
+      <span class="badge-count">New Batch</span>
+    </div>
+
+    <div class="grid">
+
+      <!-- Pen 1 -->
+      <div class="card" id="card-pen-1">
+        <span class="opt-tag">New Option 1</span>
+        <div class="icon-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 2l4 4-13 13L4 20l1-5L18 2z"/>
+            <path d="M15 5l4 4"/>
+            <line x1="19" y1="9" x2="21" y2="7"/>
+            <line x1="7.5" y1="13.5" x2="10.5" y2="16.5"/>
+          </svg>
+        </div>
+        <div class="card-title">Retractable Ballpoint</div>
+        <div class="card-desc">Features an angled top clicker, side pocket clip, and double grip rings near the writing tip. Classic writing instrument.</div>
+        <div class="scale-row">
+          <span class="scale-label">Sizes:</span>
+          <svg class="s20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 2l4 4-13 13L4 20l1-5L18 2z"/><path d="M15 5l4 4"/><line x1="19" y1="9" x2="21" y2="7"/><line x1="7.5" y1="13.5" x2="10.5" y2="16.5"/></svg>
+          <svg class="s24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 2l4 4-13 13L4 20l1-5L18 2z"/><path d="M15 5l4 4"/><line x1="19" y1="9" x2="21" y2="7"/><line x1="7.5" y1="13.5" x2="10.5" y2="16.5"/></svg>
+          <svg class="s28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 2l4 4-13 13L4 20l1-5L18 2z"/><path d="M15 5l4 4"/><line x1="19" y1="9" x2="21" y2="7"/><line x1="7.5" y1="13.5" x2="10.5" y2="16.5"/></svg>
+        </div>
+        <div class="mini-tb">
+          <span class="mini-swatch y"></span><span class="mini-swatch g"></span>
+          <div class="mini-divider"></div>
+          <div class="mini-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 2l4 4-13 13L4 20l1-5L18 2z"/><path d="M15 5l4 4"/><line x1="19" y1="9" x2="21" y2="7"/><line x1="7.5" y1="13.5" x2="10.5" y2="16.5"/></svg>
+          </div>
+          <div class="mini-btn del">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16-3"/><path d="M10 3.5l4-.75"/><path d="M6 7v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pen 2 -->
+      <div class="card" id="card-pen-2">
+        <span class="opt-tag">New Option 2</span>
+        <div class="icon-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2l8 8-4.5 4.5-8-8L14 2z"/>
+            <path d="M9.5 6.5L4 18l2 2 11.5-5.5"/>
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <circle cx="12" cy="12" r="1.2" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="card-title">Calligraphy Chisel Nib</div>
+        <div class="card-desc">Angled calligraphy nib with a broader chisel edge, split ink tine, and central ink reservoir dot. Expressive and artistic.</div>
+        <div class="scale-row">
+          <span class="scale-label">Sizes:</span>
+          <svg class="s20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2l8 8-4.5 4.5-8-8L14 2z"/><path d="M9.5 6.5L4 18l2 2 11.5-5.5"/><line x1="18" y1="6" x2="6" y2="18"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>
+          <svg class="s24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2l8 8-4.5 4.5-8-8L14 2z"/><path d="M9.5 6.5L4 18l2 2 11.5-5.5"/><line x1="18" y1="6" x2="6" y2="18"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>
+          <svg class="s28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2l8 8-4.5 4.5-8-8L14 2z"/><path d="M9.5 6.5L4 18l2 2 11.5-5.5"/><line x1="18" y1="6" x2="6" y2="18"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>
+        </div>
+        <div class="mini-tb">
+          <span class="mini-swatch y"></span><span class="mini-swatch g"></span>
+          <div class="mini-divider"></div>
+          <div class="mini-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2l8 8-4.5 4.5-8-8L14 2z"/><path d="M9.5 6.5L4 18l2 2 11.5-5.5"/><line x1="18" y1="6" x2="6" y2="18"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>
+          </div>
+          <div class="mini-btn del">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16-3"/><path d="M10 3.5l4-.75"/><path d="M6 7v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pen 3 -->
+      <div class="card" id="card-pen-3">
+        <span class="opt-tag">New Option 3</span>
+        <div class="icon-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.5 3.5l6 6-9 9-5 1 1-5 9-9z"/>
+            <path d="M13 5l6 6"/>
+            <path d="M3 21l3-1-2-2-1 3z"/>
+            <line x1="8" y1="12" x2="12" y2="16"/>
+          </svg>
+        </div>
+        <div class="card-title">Chisel Study Marker</div>
+        <div class="card-desc">Chunky body study marker with broad angled chisel head. Directly synonymous with textbook highlighting and margin notes.</div>
+        <div class="scale-row">
+          <span class="scale-label">Sizes:</span>
+          <svg class="s20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 3.5l6 6-9 9-5 1 1-5 9-9z"/><path d="M13 5l6 6"/><path d="M3 21l3-1-2-2-1 3z"/><line x1="8" y1="12" x2="12" y2="16"/></svg>
+          <svg class="s24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 3.5l6 6-9 9-5 1 1-5 9-9z"/><path d="M13 5l6 6"/><path d="M3 21l3-1-2-2-1 3z"/><line x1="8" y1="12" x2="12" y2="16"/></svg>
+          <svg class="s28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 3.5l6 6-9 9-5 1 1-5 9-9z"/><path d="M13 5l6 6"/><path d="M3 21l3-1-2-2-1 3z"/><line x1="8" y1="12" x2="12" y2="16"/></svg>
+        </div>
+        <div class="mini-tb">
+          <span class="mini-swatch y"></span><span class="mini-swatch g"></span>
+          <div class="mini-divider"></div>
+          <div class="mini-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 3.5l6 6-9 9-5 1 1-5 9-9z"/><path d="M13 5l6 6"/><path d="M3 21l3-1-2-2-1 3z"/><line x1="8" y1="12" x2="12" y2="16"/></svg>
+          </div>
+          <div class="mini-btn del">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16-3"/><path d="M10 3.5l4-.75"/><path d="M6 7v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pen 4 -->
+      <div class="card" id="card-pen-4">
+        <span class="opt-tag">New Option 4</span>
+        <div class="icon-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 2.5a2.121 2.121 0 0 1 3 3L8 18.5 3 21l2.5-5L18 2.5z"/>
+            <line x1="15" y1="5.5" x2="18.5" y2="9"/>
+            <line x1="5.5" y1="16" x2="2" y2="22"/>
+          </svg>
+        </div>
+        <div class="card-title">Technical Fineliner</div>
+        <div class="card-desc">Needle-point drafting pen (Micron / Rapidograph style) with a stepped metal sleeve and crisp collar line. High precision feel.</div>
+        <div class="scale-row">
+          <span class="scale-label">Sizes:</span>
+          <svg class="s20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 2.5a2.121 2.121 0 0 1 3 3L8 18.5 3 21l2.5-5L18 2.5z"/><line x1="15" y1="5.5" x2="18.5" y2="9"/><line x1="5.5" y1="16" x2="2" y2="22"/></svg>
+          <svg class="s24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 2.5a2.121 2.121 0 0 1 3 3L8 18.5 3 21l2.5-5L18 2.5z"/><line x1="15" y1="5.5" x2="18.5" y2="9"/><line x1="5.5" y1="16" x2="2" y2="22"/></svg>
+          <svg class="s28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 2.5a2.121 2.121 0 0 1 3 3L8 18.5 3 21l2.5-5L18 2.5z"/><line x1="15" y1="5.5" x2="18.5" y2="9"/><line x1="5.5" y1="16" x2="2" y2="22"/></svg>
+        </div>
+        <div class="mini-tb">
+          <span class="mini-swatch y"></span><span class="mini-swatch g"></span>
+          <div class="mini-divider"></div>
+          <div class="mini-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 2.5a2.121 2.121 0 0 1 3 3L8 18.5 3 21l2.5-5L18 2.5z"/><line x1="15" y1="5.5" x2="18.5" y2="9"/><line x1="5.5" y1="16" x2="2" y2="22"/></svg>
+          </div>
+          <div class="mini-btn del">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16-3"/><path d="M10 3.5l4-.75"/><path d="M6 7v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pen 5 -->
+      <div class="card" id="card-pen-5">
+        <span class="opt-tag">New Option 5</span>
+        <div class="icon-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 2c-3 1-6 4-7 8l-2 5 3 1 4-6c1-2 2-6 2-8z"/>
+            <path d="M13 10l3 2"/>
+            <path d="M4 17h10v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4z"/>
+            <path d="M6 17v-2a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+          </svg>
+        </div>
+        <div class="card-title">Inkwell & Upright Quill</div>
+        <div class="card-desc">Vintage glass ink pot with a curved feather quill resting inside. Deeply atmospheric wizarding scholar aesthetic.</div>
+        <div class="scale-row">
+          <span class="scale-label">Sizes:</span>
+          <svg class="s20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 2c-3 1-6 4-7 8l-2 5 3 1 4-6c1-2 2-6 2-8z"/><path d="M13 10l3 2"/><path d="M4 17h10v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4z"/><path d="M6 17v-2a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+          <svg class="s24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 2c-3 1-6 4-7 8l-2 5 3 1 4-6c1-2 2-6 2-8z"/><path d="M13 10l3 2"/><path d="M4 17h10v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4z"/><path d="M6 17v-2a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+          <svg class="s28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 2c-3 1-6 4-7 8l-2 5 3 1 4-6c1-2 2-6 2-8z"/><path d="M13 10l3 2"/><path d="M4 17h10v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4z"/><path d="M6 17v-2a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        </div>
+        <div class="mini-tb">
+          <span class="mini-swatch y"></span><span class="mini-swatch g"></span>
+          <div class="mini-divider"></div>
+          <div class="mini-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 2c-3 1-6 4-7 8l-2 5 3 1 4-6c1-2 2-6 2-8z"/><path d="M13 10l3 2"/><path d="M4 17h10v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4z"/><path d="M6 17v-2a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+          </div>
+          <div class="mini-btn del">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16-3"/><path d="M10 3.5l4-.75"/><path d="M6 7v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pen 6 -->
+      <div class="card" id="card-pen-6">
+        <span class="opt-tag">New Option 6</span>
+        <div class="icon-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 20L15 9"/>
+            <path d="M13.5 7.5l3 3"/>
+            <path d="M19 2v3m0 0v3m0-3h3m-3 0h-3"/>
+            <circle cx="4.5" cy="19.5" r="1.5" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="card-title">Magic Wand & Spark</div>
+        <div class="card-desc">Slender wand stylus with pommel grip emitting a delicate 4-point magical spark at its tip. Directly thematic to Pensieve memory-capturing.</div>
+        <div class="scale-row">
+          <span class="scale-label">Sizes:</span>
+          <svg class="s20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20L15 9"/><path d="M13.5 7.5l3 3"/><path d="M19 2v3m0 0v3m0-3h3m-3 0h-3"/><circle cx="4.5" cy="19.5" r="1.5" fill="currentColor"/></svg>
+          <svg class="s24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20L15 9"/><path d="M13.5 7.5l3 3"/><path d="M19 2v3m0 0v3m0-3h3m-3 0h-3"/><circle cx="4.5" cy="19.5" r="1.5" fill="currentColor"/></svg>
+          <svg class="s28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20L15 9"/><path d="M13.5 7.5l3 3"/><path d="M19 2v3m0 0v3m0-3h3m-3 0h-3"/><circle cx="4.5" cy="19.5" r="1.5" fill="currentColor"/></svg>
+        </div>
+        <div class="mini-tb">
+          <span class="mini-swatch y"></span><span class="mini-swatch g"></span>
+          <div class="mini-divider"></div>
+          <div class="mini-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20L15 9"/><path d="M13.5 7.5l3 3"/><path d="M19 2v3m0 0v3m0-3h3m-3 0h-3"/><circle cx="4.5" cy="19.5" r="1.5" fill="currentColor"/></svg>
+          </div>
+          <div class="mini-btn del">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16-3"/><path d="M10 3.5l4-.75"/><path d="M6 7v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pen 7 -->
+      <div class="card" id="card-pen-7">
+        <span class="opt-tag">New Option 7</span>
+        <div class="icon-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 3l4 4-7 13-6 1 1-6 8-12z"/>
+            <line x1="16.5" y1="7.5" x2="8.5" y2="15.5"/>
+            <circle cx="12.5" cy="11.5" r="1" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="card-title">Minimalist Incline Nib</div>
+        <div class="card-desc">Luxury fountain pen nib tilted at 45° with curved shoulders, central tine split, and breathing hole. Pure stationery elegance.</div>
+        <div class="scale-row">
+          <span class="scale-label">Sizes:</span>
+          <svg class="s20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-7 13-6 1 1-6 8-12z"/><line x1="16.5" y1="7.5" x2="8.5" y2="15.5"/><circle cx="12.5" cy="11.5" r="1" fill="currentColor"/></svg>
+          <svg class="s24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-7 13-6 1 1-6 8-12z"/><line x1="16.5" y1="7.5" x2="8.5" y2="15.5"/><circle cx="12.5" cy="11.5" r="1" fill="currentColor"/></svg>
+          <svg class="s28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-7 13-6 1 1-6 8-12z"/><line x1="16.5" y1="7.5" x2="8.5" y2="15.5"/><circle cx="12.5" cy="11.5" r="1" fill="currentColor"/></svg>
+        </div>
+        <div class="mini-tb">
+          <span class="mini-swatch y"></span><span class="mini-swatch g"></span>
+          <div class="mini-divider"></div>
+          <div class="mini-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-7 13-6 1 1-6 8-12z"/><line x1="16.5" y1="7.5" x2="8.5" y2="15.5"/><circle cx="12.5" cy="11.5" r="1" fill="currentColor"/></svg>
+          </div>
+          <div class="mini-btn del">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16-3"/><path d="M10 3.5l4-.75"/><path d="M6 7v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- SECTION: LIVE THEME CONTEXT COMPARISON -->
+    <div class="section-title">
+      <span>Theme Previews (Day, Paper, Night) with Selected Red Trash Can Option 2</span>
+      <span class="badge-count">Actual Size</span>
+    </div>
+
+    <div class="theme-mockup-box">
+      <div class="theme-row">
+
+        <!-- Day Theme with New Pen 1 -->
+        <div class="theme-strip theme-day">
+          <div class="strip-label" style="color: #202522;">Day</div>
+          <div class="sel-bar-sim">
+            <span class="sw-sim sw-y"></span>
+            <span class="sw-sim sw-g"></span>
+            <span class="sw-sim sw-b"></span>
+            <span class="sw-sim sw-p"></span>
+            <div class="tb-divider"></div>
+            <!-- Pen 1 -->
+            <button class="btn-action-sim" title="Note">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 2l4 4-13 13L4 20l1-5L18 2z"/><path d="M15 5l4 4"/><line x1="19" y1="9" x2="21" y2="7"/><line x1="7.5" y1="13.5" x2="10.5" y2="16.5"/></svg>
+            </button>
+            <!-- Trash Option 2 -->
+            <button class="btn-action-sim del" title="Delete">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16-3"/><path d="M10 3.5l4-.75"/><path d="M6 7v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+            </button>
+          </div>
+          <span style="font-size: 13px; color: var(--text-muted);">Pairing: Retractable Ballpoint + Action Lid</span>
+        </div>
+
+        <!-- Sepia Theme with New Pen 7 -->
+        <div class="theme-strip theme-sepia">
+          <div class="strip-label" style="color: #382e22;">Paper</div>
+          <div class="sel-bar-sim">
+            <span class="sw-sim sw-y"></span>
+            <span class="sw-sim sw-g"></span>
+            <span class="sw-sim sw-b"></span>
+            <span class="sw-sim sw-p"></span>
+            <div class="tb-divider"></div>
+            <!-- Pen 7 -->
+            <button class="btn-action-sim" title="Note">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-7 13-6 1 1-6 8-12z"/><line x1="16.5" y1="7.5" x2="8.5" y2="15.5"/><circle cx="12.5" cy="11.5" r="1" fill="currentColor"/></svg>
+            </button>
+            <!-- Trash Option 2 -->
+            <button class="btn-action-sim del" title="Delete">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16-3"/><path d="M10 3.5l4-.75"/><path d="M6 7v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+            </button>
+          </div>
+          <span style="font-size: 13px; color: var(--text-muted);">Pairing: Minimalist Incline Nib + Action Lid</span>
+        </div>
+
+        <!-- Night Theme with New Pen 6 -->
+        <div class="theme-strip theme-night">
+          <div class="strip-label" style="color: #63d471;">Night</div>
+          <div class="sel-bar-sim">
+            <span class="sw-sim sw-y"></span>
+            <span class="sw-sim sw-g"></span>
+            <span class="sw-sim sw-b"></span>
+            <span class="sw-sim sw-p"></span>
+            <div class="tb-divider"></div>
+            <!-- Pen 6 -->
+            <button class="btn-action-sim" title="Note">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20L15 9"/><path d="M13.5 7.5l3 3"/><path d="M19 2v3m0 0v3m0-3h3m-3 0h-3"/><circle cx="4.5" cy="19.5" r="1.5" fill="currentColor"/></svg>
+            </button>
+            <!-- Trash Option 2 -->
+            <button class="btn-action-sim del" title="Delete">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16-3"/><path d="M10 3.5l4-.75"/><path d="M6 7v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+            </button>
+          </div>
+          <span style="font-size: 13px; color: var(--text-muted);">Pairing: Magic Wand & Spark + Action Lid</span>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+</body>
+</html>

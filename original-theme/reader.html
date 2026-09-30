@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    >
+    <title>Reader</title>
+    <meta name="theme-color" content="#FFFFFF">
+    <link rel="stylesheet" href="reader.css">
+  </head>
+  <body class="day">
+    <header id="topbar" aria-label="Reading toolbar">
+      <button
+        id="btn-back"
+        class="icon-button"
+        type="button"
+        aria-label="Back to library"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2z" />
+        </svg>
+      </button>
+      <div id="chapter-title" role="heading" aria-level="1">Reader</div>
+      <button
+        id="btn-menu"
+        class="icon-button"
+        type="button"
+        aria-label="More options"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"
+          />
+        </svg>
+      </button>
+    </header>
+
+    <main id="view" aria-label="Book page">
+      <iframe id="chapter" name="chapter" title="Book content"></iframe>
+    </main>
+
+    <footer id="botbar" aria-label="Reading navigation">
+      <div id="footer-meta">
+        <div id="section-label"></div>
+        <div id="page-indicator" aria-live="polite"></div>
+      </div>
+      <div
+        id="progress-line"
+        role="slider"
+        tabindex="0"
+        aria-label="Reading progress"
+        aria-valuemin="0"
+        aria-valuemax="100"
+      >
+        <div id="progress"></div>
+        <div id="progress-thumb"></div>
+      </div>
+      <nav id="reader-actions" aria-label="Book tools">
+        <button
+          id="btn-font"
+          type="button"
+          aria-label="Appearance"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M7.906 4.94l-5.5 14h2.25l1.119-3h4.66a8.644 8.644 0 0 1-.111-1.355c0-.218.01-.433.031-.645h-3.83l2.381-6.33 1.746 4.646a8.644 8.644 0 0 1 1.145-2.492L9.906 4.94h-2z"
+            />
+            <path
+              d="M20.466 14.625c.02-.157.034-.315.034-.482s-.015-.325-.034-.482l1.037-.811a.25.25 0 0 0 .059-.315l-.983-1.701a.24.24 0 0 0-.3-.108l-1.224.492c-.256-.197-.531-.359-.831-.482L18.037 9.433a.246.246 0 0 0-.241-.207h-1.967a.246.246 0 0 0-.241.207l-.187 1.303c-.3.123-.575.29-.831.482l-1.224-.492a.244.244 0 0 0-.3.108l-.983 1.701a.25.25 0 0 0 .059.315l1.037.811c-.02.157-.034.32-.034.482 0 .162.015.325.034.482l-1.037.811a.25.25 0 0 0-.059.315l.983 1.701c.059.108.192.148.3.108l1.224-.492c.256.197.531.359.831.482l.187 1.303c.015.118.118.207.241.207h1.967c.123 0 .226-.089.241-.207l.187-1.303c.3-.123.575-.29.831-.482l1.224.492a.244.244 0 0 0 .3-.108l.983-1.701a.25.25 0 0 0-.059-.315l-1.037-.811zm-3.653 1.239a1.721 1.721 0 1 1 0-3.442 1.721 1.721 0 0 1 0 3.442z"
+            />
+          </svg><span>Aa</span>
+        </button>
+        <button
+          id="btn-drawer-contents"
+          type="button"
+          aria-label="Table of contents"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 5h16v2H4V5zm0 6h16v2H4v-2zm0 6h11v2H4v-2z" />
+          </svg><span>Contents</span>
+        </button>
+        <button
+          id="btn-search"
+          type="button"
+          aria-label="Search in book"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.8" fill="none" />
+            <line x1="16.2" y1="16.2" x2="21" y2="21" />
+          </svg><span>Search</span>
+        </button>
+      </nav>
+    </footer>
+
+    <div id="pull-hint" hidden></div>
+    <div id="dimmer" aria-hidden="true"></div>
+    <div id="fatal" role="alert" hidden></div>
+
+    <div id="footnote-overlay" class="modal-overlay" hidden>
+      <section
+        id="footnote-card"
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Footnote"
+      >
+        <button
+          id="footnote-close"
+          class="icon-button close-button"
+          type="button"
+          aria-label="Close footnote"
+        >
+          ×
+        </button>
+        <div id="footnote-body"></div>
+      </section>
+    </div>
+
+    <div id="scrim" hidden></div>
+    <aside id="toc" aria-label="Book navigation" hidden>
+      <div class="panel-heading">
+        <h2>Book navigation</h2>
+        <button
+          id="toc-close"
+          class="icon-button close-button"
+          type="button"
+          aria-label="Close book navigation"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div id="drawer-tabs" role="tablist">
+        <button
+          data-drawertab="contents"
+          class="active"
+          type="button"
+          role="tab"
+          aria-selected="true"
+        >
+          Contents
+        </button>
+        <button
+          data-drawertab="notes"
+          type="button"
+          role="tab"
+          aria-selected="false"
+        >
+          Highlights
+        </button>
+        <button
+          data-drawertab="bookmarks"
+          type="button"
+          role="tab"
+          aria-selected="false"
+        >
+          Bookmarks
+        </button>
+        <div id="drawer-tab-indicator" class="drawer-tab-indicator"></div>
+      </div>
+      <div id="drawer-carousel" class="drawer-carousel">
+        <div id="drawer-track" class="drawer-track">
+          <ol id="toc-list" class="drawer-slide" data-slide="contents"></ol>
+          <ol id="notes-list" class="drawer-slide" data-slide="notes"></ol>
+          <ol id="bm-list" class="drawer-slide" data-slide="bookmarks"></ol>
+        </div>
+      </div>
+    </aside>
+
+    <div id="sel-bar" role="toolbar" aria-label="Text selection actions" hidden>
+      <button
+        class="selection-action selection-color"
+        type="button"
+        data-selact="hl-y"
+        aria-label="Yellow highlight"
+      >
+        <span class="swatch hl-y" aria-hidden="true"></span>
+      </button>
+      <button
+        class="selection-action selection-color"
+        type="button"
+        data-selact="hl-g"
+        aria-label="Green highlight"
+      >
+        <span class="swatch hl-g" aria-hidden="true"></span>
+      </button>
+      <button
+        class="selection-action selection-color"
+        type="button"
+        data-selact="hl-b"
+        aria-label="Blue highlight"
+      >
+        <span class="swatch hl-b" aria-hidden="true"></span>
+      </button>
+      <button
+        class="selection-action selection-color"
+        type="button"
+        data-selact="hl-p"
+        aria-label="Pink highlight"
+      >
+        <span class="swatch hl-p" aria-hidden="true"></span>
+      </button>
+      <div class="selection-divider" aria-hidden="true"></div>
+      <button
+        class="selection-action"
+        type="button"
+        data-selact="note"
+        aria-label="Note"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+        </svg>
+      </button>
+      <button
+        class="selection-action"
+        type="button"
+        data-selact="copy"
+        aria-label="Copy text"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+        </svg>
+      </button>
+      <button
+        class="selection-action"
+        type="button"
+        data-selact="claude"
+        aria-label="Ask Claude"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2L14.4 8.6L21 11L14.4 13.4L12 20L9.6 13.4L3 11L9.6 8.6L12 2Z"></path>
+          <path d="M5 3L6 6L9 7L6 8L5 11L4 8L1 7L4 6L5 3Z"></path>
+        </svg>
+      </button>
+      <button
+        class="selection-action selection-delete"
+        type="button"
+        data-selact="del"
+        aria-label="Delete"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 7l16-3" />
+          <path d="M10 3.5l4-.75" />
+          <path d="M6 7v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7" />
+          <line x1="10" y1="11" x2="10" y2="17" />
+          <line x1="14" y1="11" x2="14" y2="17" />
+        </svg>
+      </button>
+    </div>
+
+    <div id="note-overlay" class="modal-overlay" hidden>
+      <section
+        id="note-card"
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="note-title"
+      >
+        <h2 id="note-title">Note</h2><textarea
+          id="note-text"
+          rows="5"
+          placeholder="Write a note…"
+        ></textarea><div id="note-actions">
+          <button id="note-cancel" type="button">Cancel</button>
+          <button id="note-save" class="primary-button" type="button">
+            Save
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <div id="search-overlay" class="search-canvas" hidden role="dialog" aria-modal="true" aria-labelledby="search-input">
+      <div id="search-card" class="search-canvas-content">
+        <header id="search-topbar" class="search-bar-header">
+          <button
+            id="search-close"
+            class="icon-button search-back-btn"
+            type="button"
+            aria-label="Close search"
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="19" y1="12" x2="5" y2="12"/>
+              <polyline points="12 19 5 12 12 5"/>
+            </svg>
+          </button>
+
+          <div id="search-bar" class="search-input-pill">
+            <svg class="search-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="6.8" fill="none" />
+              <line x1="16.2" y1="16.2" x2="21" y2="21" />
+            </svg>
+            <input
+              id="search-input"
+              type="search"
+              placeholder="Search in book"
+              autocomplete="off"
+              enterkeyhint="search"
+            />
+            <button id="search-clear" class="search-clear-btn" type="button" aria-label="Clear search" hidden>
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18"/>
+                <line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </button>
+          </div>
+
+          <button id="search-run" class="search-action-btn" type="button">
+            Search
+          </button>
+        </header>
+
+        <div id="search-subbar" class="search-subbar">
+          <span id="search-count" class="search-count-label"></span>
+          <span id="search-book-title" class="search-book-title"></span>
+        </div>
+
+        <div id="search-results" class="search-results-stream" aria-live="polite">
+          <p class="empty-state">Enter a word or phrase to search this book.</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="settings-scrim" hidden></div>
+    <section
+      id="aa-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="appearance-title"
+      hidden
+    >
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="panel-heading">
+        <h2 id="appearance-title">Appearance</h2>
+        <button
+          id="aa-close"
+          class="icon-button close-button"
+          type="button"
+          aria-label="Close appearance"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="appearance-tabs" role="tablist">
+        <button
+          type="button"
+          class="active"
+          data-appearance-tab="text"
+          role="tab"
+          aria-selected="true"
+        >
+          Text
+        </button>
+        <button
+          type="button"
+          data-appearance-tab="page"
+          role="tab"
+          aria-selected="false"
+        >
+          Page
+        </button>
+      </div>
+      <div class="appearance-body">
+        <div class="appearance-page active" data-appearance-page="text">
+          <div class="setting-row" id="font-row">
+            <span class="field-label">Font</span>
+            <div class="custom-select-wrapper">
+              <button
+                id="font-trigger"
+                class="custom-select-trigger"
+                type="button"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                aria-label="Font family"
+              >
+                <span id="font-trigger-label">Original</span>
+                <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+              <div id="font-popover" class="custom-popover" role="listbox" hidden>
+                <button type="button" role="option" class="popover-option active" data-value="book" style="font-family: inherit;">
+                  <span>Original</span>
+                  <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </button>
+                <button type="button" role="option" class="popover-option" data-value="arbutus" style="font-family: 'ArbutusSlab-Regular', serif;">
+                  <span>Arbutus Slab</span>
+                  <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </button>
+                <button type="button" role="option" class="popover-option" data-value="domine" style="font-family: 'ReaderDomine', serif;">
+                  <span>Domine</span>
+                  <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </button>
+                <button type="button" role="option" class="popover-option" data-value="lato" style="font-family: 'ReaderLato', sans-serif;">
+                  <span>Lato</span>
+                  <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </button>
+                <button type="button" role="option" class="popover-option" data-value="opensans" style="font-family: 'ReaderOpenSans', sans-serif;">
+                  <span>Open Sans</span>
+                  <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </button>
+                <button type="button" role="option" class="popover-option" data-value="ptserif" style="font-family: 'ReaderPTSerif', serif;">
+                  <span>PT Serif</span>
+                  <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </button>
+                <button type="button" role="option" class="popover-option" data-value="serif" style="font-family: Georgia, 'Times New Roman', serif;">
+                  <span>System serif</span>
+                  <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </button>
+                <button type="button" role="option" class="popover-option" data-value="sans" style="font-family: Roboto, system-ui, sans-serif;">
+                  <span>System sans</span>
+                  <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </button>
+              </div>
+            </div>
+            <!-- Retain select element for automated tests & fallback -->
+            <select id="font-choice" class="visually-hidden-compat" tabindex="-1" aria-hidden="true">
+              <option value="book">Original</option>
+              <option value="arbutus">Arbutus Slab</option>
+              <option value="domine">Domine</option>
+              <option value="lato">Lato</option>
+              <option value="opensans">Open Sans</option>
+              <option value="ptserif">PT Serif</option>
+              <option value="serif">System serif</option>
+              <option value="sans">System sans</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <span class="field-label">Text size</span><div class="stepper">
+              <button
+                id="btn-font-minus"
+                type="button"
+                aria-label="Decrease text size"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </button><output id="font-pct">100%</output><button
+                id="btn-font-plus"
+                type="button"
+                aria-label="Increase text size"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span class="field-label">Line spacing</span><div class="stepper">
+              <button
+                id="btn-spacing-minus"
+                type="button"
+                aria-label="Decrease line spacing"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </button><output id="spacing-val">1.5</output><button
+                id="btn-spacing-plus"
+                type="button"
+                aria-label="Increase line spacing"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="setting-row" id="align-row">
+            <span class="field-label">Alignment</span>
+            <div class="seg-pill-group" id="align-group" role="group" aria-label="Text alignment">
+              <button type="button" class="seg-btn on" data-align="original" aria-pressed="true">Original</button>
+              <button type="button" class="seg-btn" data-align="start" aria-pressed="false">Left</button>
+              <button type="button" class="seg-btn" data-align="justify" aria-pressed="false">Justified</button>
+            </div>
+            <select id="text-align" class="visually-hidden-compat" tabindex="-1" aria-hidden="true">
+              <option value="original">Original</option>
+              <option value="start">Left</option>
+              <option value="justify">Justified</option>
+            </select>
+          </div>
+        </div>
+        <div class="appearance-page" data-appearance-page="page" hidden>
+          <fieldset class="setting-fieldset">
+            <legend class="field-label">Theme</legend>
+            <div class="theme-options">
+              <button class="theme-dot" type="button" data-theme="day">
+                <span class="dot-fill day"></span><span>Day</span>
+              </button>
+              <button class="theme-dot" type="button" data-theme="sepia">
+                <span class="dot-fill sepia"></span><span>Paper</span>
+              </button>
+              <button class="theme-dot" type="button" data-theme="night">
+                <span class="dot-fill night"></span><span>Night</span>
+              </button>
+            </div>
+          </fieldset>
+          <fieldset class="setting-fieldset">
+            <legend class="field-label">Flow</legend>
+            <div class="preset-group">
+              <button id="flow-auto" class="seg-btn" type="button">Auto</button>
+              <button id="flow-paged" class="seg-btn" type="button">
+                Paged
+              </button>
+              <button id="flow-scroll" class="seg-btn" type="button">
+                Scroll
+              </button>
+            </div>
+          </fieldset>
+          <div class="setting-row">
+            <span class="field-label">Margins</span><div class="stepper">
+              <button
+                id="btn-margin-minus"
+                type="button"
+                aria-label="Decrease margins"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </button><output id="margin-pct">5%</output><button
+                id="btn-margin-plus"
+                type="button"
+                aria-label="Increase margins"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="setting-row" id="brightness-row">
+            <label class="field-label brightness-label" for="brightness">
+              <span>Brightness</span>
+              <span aria-hidden="true">☀</span>
+            </label>
+            <div class="brightness-wrapper">
+              <input
+                id="brightness"
+                type="range"
+                min="25"
+                max="100"
+                step="1"
+                aria-label="Reading brightness"
+              >
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="compat-controls" aria-hidden="true">
+        <input id="spacing" type="range" min="1.3" max="2" step="0.05"><span
+          id="spacing-value"
+        ></span><input
+          id="margin"
+          type="range"
+          min="0"
+          max="10"
+          step="0.5"
+        ><span id="margin-value"></span><span id="rs-value"></span><button
+          id="font-book"
+        >
+        </button>
+        <button id="font-serif"></button>
+        <button id="font-sans"></button>
+      </div>
+    </section>
+
+    <div id="overflow-menu" role="menu" aria-label="More options" hidden>
+      <button data-menuact="bm-toggle" id="menu-bm-toggle" role="menuitem">
+        <svg id="bm-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path fill="none" d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4-7 4V4.5a1 1 0 0 1 1-1z" />
+        </svg>
+        <span id="bm-toggle-label">Add bookmark</span>
+      </button>
+      <button data-menuact="notes" id="menu-highlights" role="menuitem">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2.5L7 12l2.5 2 2.5 5 2.5-5 2.5-2L12 2.5z" />
+          <circle cx="12" cy="9.5" r="1.2" fill="currentColor" />
+          <line x1="12" y1="10.7" x2="12" y2="19.5" stroke-width="1.6" />
+          <path d="M3 21h18" stroke-width="2.8" stroke-linecap="round" />
+        </svg>
+        <span>Highlights</span>
+      </button>
+    </div>
+    <div id="fs-stage" hidden>
+      <button id="fs-close" aria-label="Close">×</button>
+    </div>
+    <div id="img-viewer" hidden>
+      <button
+        id="img-viewer-close"
+        class="icon-button"
+        aria-label="Close photo"
+      >
+        ×
+      </button><span id="photo-title">Photo</span><img
+        id="img-viewer-img"
+        alt=""
+      >
+    </div>
+
+    <script src="reading-layout.js"></script>
+    <script src="reader.js"></script>
+    <script src="reader-ui.js"></script>
+  </body>
+</html>

@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Pensieve: 3-Dotted Menu & Appearance Menu Redesign Options</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #090e15;
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 36px 30px;
+      line-height: 1.5;
+    }
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 8px;
+      letter-spacing: -0.02em;
+    }
+    .lead {
+      color: #94a3b8;
+      font-size: 14.5px;
+      margin-bottom: 32px;
+      max-width: 960px;
+    }
+    .section-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: #ffffff;
+      margin: 40px 0 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      padding-bottom: 10px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 28px;
+    }
+    .card {
+      background: #111822;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .card-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+    .card-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(46, 229, 157, 0.12);
+      border: 1px solid rgba(46, 229, 157, 0.3);
+      color: #2EE59D;
+    }
+    .card-desc {
+      font-size: 13px;
+      color: #94a3b8;
+      line-height: 1.45;
+    }
+    
+    /* 3-Dotted Menu Mockups */
+    .menu-stage {
+      background: #0d1522;
+      border: 1px dashed rgba(255,255,255,0.15);
+      border-radius: 14px;
+      padding: 24px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    .menu-box {
+      width: 250px;
+      background: #1C3254; /* Oxford Slate */
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 8px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .menu-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: #ffffff;
+      cursor: pointer;
+    }
+    .menu-item svg {
+      width: 20px;
+      height: 20px;
+      color: #2EE59D; /* Crisp Mint Icon */
+      flex-shrink: 0;
+    }
+    .menu-item:hover, .menu-item.active {
+      background: rgba(46, 229, 157, 0.15);
+    }
+    .menu-divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.08);
+      margin: 4px 6px;
+    }
+
+    /* Appearance Sheet Redesigns */
+    .sheet-mockup-wrapper {
+      background: #0c131c;
+      border-radius: 14px;
+      padding: 16px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .aa-sheet {
+      border-radius: 18px 18px 0 0;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-bottom: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    
+    /* Style 1: Unified Oxford Slate Sheet */
+    .sheet-slate {
+      background: #1C3254;
+      color: #ffffff;
+    }
+    .sheet-handle {
+      width: 36px;
+      height: 4px;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.3);
+      margin: 10px auto 4px;
+    }
+    .sheet-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 18px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .sheet-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+    .sheet-close {
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #2EE59D;
+      font-size: 18px;
+      border-radius: 8px;
+      background: rgba(46, 229, 157, 0.1);
+    }
+    .sheet-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .sheet-tab {
+      padding: 11px 0;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(255,255,255,0.65);
+      border-bottom: 2.5px solid transparent;
+      cursor: pointer;
+    }
+    .sheet-tab.active {
+      color: #2EE59D;
+      border-bottom-color: #2EE59D;
+    }
+    .sheet-content {
+      padding: 18px 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .ctrl-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .ctrl-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: rgba(255,255,255,0.85);
+    }
+    .ctrl-select {
+      background: rgba(12, 22, 38, 0.7);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 10px;
+      color: #ffffff;
+      padding: 8px 14px;
+      font-size: 13px;
+      width: 160px;
+    }
+    .ctrl-stepper {
+      display: flex;
+      align-items: center;
+      background: rgba(12, 22, 38, 0.7);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .step-btn {
+      width: 38px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #2EE59D; /* Mint Buttons */
+      font-size: 18px;
+      font-weight: 700;
+      background: transparent;
+      cursor: pointer;
+    }
+    .step-btn:hover {
+      background: rgba(46, 229, 157, 0.15);
+    }
+    .step-val {
+      min-width: 52px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+    .segmented-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: rgba(12, 22, 38, 0.7);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .seg-item {
+      padding: 7px 0;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 500;
+      color: rgba(255,255,255,0.7);
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .seg-item.active {
+      background: #2EE59D;
+      color: #1C3254;
+      font-weight: 700;
+    }
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .slider-track {
+      flex: 1;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(46, 229, 157, 0.25);
+      position: relative;
+    }
+    .slider-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 65%;
+      background: #2EE59D;
+      border-radius: 2px;
+    }
+    .slider-thumb {
+      position: absolute;
+      left: 65%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2.5px solid #2EE59D;
+      background: #1C3254; /* Hollow */
+    }
+  </style>
+</head>
+<body>
+  <h1>Pensieve: 3-Dotted Menu & Appearance Menu Redesign</h1>
+  <p class="lead">Addressing your questions on: <strong>(1) What happens to options in the 3-dotted menu</strong> and <strong>(2) Redesigning the Appearance menu</strong> so Crisp Mint (#2EE59D) and Oxford Slate (#1C3254) are applied seamlessly with high contrast and elegance.</p>
+
+  <!-- SECTION 1: 3-DOTTED OVERFLOW MENU -->
+  <div class="section-title">
+    <span>⋮</span>
+    <span>Part 1: The 3-Dotted Overflow Menu Options</span>
+  </div>
+  <p style="color: #cbd5e1; font-size: 14px; margin-bottom: 20px;">
+    In the previous navigation pass, Search and Appearance moved to the bottom bar, leaving the 3-dotted menu with just the dynamic bookmark toggle. Below are the two recommended ways to configure its options and styling:
+  </p>
+
+  <div class="grid-2">
+    <!-- Option M1: Dynamic Bookmark Only -->
+    <div class="card" id="card-menu-single">
+      <div class="card-head">
+        <div class="card-title">Menu Configuration A: Dedicated Bookmark Control</div>
+        <div class="card-badge">Current Architecture</div>
+      </div>
+      <div class="card-desc">
+        Keeps the 3-dotted menu minimal as a single tap toggle. When tapped, it instantly toggles the bookmark for the current page/scroll position (swapping between Option 1 outline and Option 2 solid ribbon).
+      </div>
+      <div class="menu-stage">
+        <div class="menu-box">
+          <div class="menu-item active">
+            <!-- Option 1 Outline Bookmark in Crisp Mint -->
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path fill="none" d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4-7 4V4.5a1 1 0 0 1 1-1z" />
+            </svg>
+            <span>Add bookmark</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Option M2: Complete Reader Hub -->
+    <div class="card" id="card-menu-hub">
+      <div class="card-head">
+        <div class="card-title">Menu Configuration B: Full Reader Tools Menu</div>
+        <div class="card-badge" style="background: rgba(46,229,157,0.2);">Recommended</div>
+      </div>
+      <div class="card-desc">
+        Expands the menu into a comprehensive reader utilities hub. In addition to toggling the bookmark, it gives one-tap shortcuts to view your saved bookmarks, open highlights/notes, and jump to contents.
+      </div>
+      <div class="menu-stage">
+        <div class="menu-box" style="width: 260px;">
+          <div class="menu-item active">
+            <!-- Option 1 Ribbon in Crisp Mint -->
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path fill="none" d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4-7 4V4.5a1 1 0 0 1 1-1z" />
+            </svg>
+            <span>Add bookmark</span>
+          </div>
+          <div class="menu-divider"></div>
+          <div class="menu-item">
+            <!-- Bookmarks List Icon -->
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-1 9-2.5-1.5L14 11V4h5v7z"/>
+            </svg>
+            <span>Bookmarks List</span>
+          </div>
+          <div class="menu-item">
+            <!-- Highlights Icon -->
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M15.24 3.42l3.34 3.34-11.4 11.4H3.84v-3.34l11.4-11.4zm4.76 1.92l-1.42-1.42a1.5 1.5 0 0 0-2.12 0l-1.18 1.18 3.34 3.34 1.38-1.38a1.5 1.5 0 0 0 0-1.72zM2 20h20v2H2v-2z"/>
+            </svg>
+            <span>Highlights & Notes</span>
+          </div>
+          <div class="menu-item">
+            <!-- Contents Icon -->
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M4 5h16v2H4V5zm0 6h16v2H4v-2zm0 6h11v2H4v-2z"/>
+            </svg>
+            <span>Table of Contents</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 2: APPEARANCE MENU REDESIGN -->
+  <div class="section-title">
+    <span>Aa</span>
+    <span>Part 2: Appearance Menu Redesign with Crisp Mint + Oxford Slate</span>
+  </div>
+  <p style="color: #cbd5e1; font-size: 14px; margin-bottom: 20px;">
+    The reason the previous appearance menu felt poorly applied is because it was using the generic light page sheet (olive green tab, unstyled gray stepper blocks, harsh borders). Below is the redesigned <strong>Unified Oxford Slate Appearance Sheet</strong>:
+  </p>
+
+  <div class="grid-2">
+    <!-- Style A: Text Tab -->
+    <div class="card" id="card-aa-text">
+      <div class="card-head">
+        <div class="card-title">Appearance Sheet: "Text" Tab (Redesigned)</div>
+        <div class="card-badge">Oxford Slate + Mint Steppers</div>
+      </div>
+      <div class="card-desc">
+        Sheet background matches permanent Oxford Slate (#1C3254). Steppers are refined rounded pill controls with Crisp Mint (#2EE59D) minus/plus buttons and pure white values.
+      </div>
+      <div class="sheet-mockup-wrapper">
+        <div class="aa-sheet sheet-slate">
+          <div class="sheet-handle"></div>
+          <div class="sheet-header">
+            <div class="sheet-title">Appearance</div>
+            <div class="sheet-close">×</div>
+          </div>
+          <div class="sheet-tabs">
+            <div class="sheet-tab active">Text</div>
+            <div class="sheet-tab">Page</div>
+          </div>
+          <div class="sheet-content">
+            <div class="ctrl-row">
+              <span class="ctrl-label">Font</span>
+              <select class="ctrl-select">
+                <option>Original</option>
+                <option>Arbutus Slab</option>
+                <option>PT Serif</option>
+              </select>
+            </div>
+
+            <div class="ctrl-row">
+              <span class="ctrl-label">Text size</span>
+              <div class="ctrl-stepper">
+                <button class="step-btn">−</button>
+                <span class="step-val">100%</span>
+                <button class="step-btn">+</button>
+              </div>
+            </div>
+
+            <div class="ctrl-row">
+              <span class="ctrl-label">Line spacing</span>
+              <div class="ctrl-stepper">
+                <button class="step-btn">−</button>
+                <span class="step-val">1.50</span>
+                <button class="step-btn">+</button>
+              </div>
+            </div>
+
+            <div class="ctrl-row">
+              <span class="ctrl-label">Alignment</span>
+              <select class="ctrl-select">
+                <option>Original</option>
+                <option>Left</option>
+                <option>Justified</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Style B: Page Tab -->
+    <div class="card" id="card-aa-page">
+      <div class="card-head">
+        <div class="card-title">Appearance Sheet: "Page" Tab (Redesigned)</div>
+        <div class="card-badge">Mint Segmented Flow & Mint Slider</div>
+      </div>
+      <div class="card-desc">
+        Flow modes ("Scroll", "Pages", "Auto") use sleek segmented buttons with Crisp Mint active pill. Margins stepper uses mint buttons, and the Brightness Slider features a mint track and hollow ring thumb.
+      </div>
+      <div class="sheet-mockup-wrapper">
+        <div class="aa-sheet sheet-slate">
+          <div class="sheet-handle"></div>
+          <div class="sheet-header">
+            <div class="sheet-title">Appearance</div>
+            <div class="sheet-close">×</div>
+          </div>
+          <div class="sheet-tabs">
+            <div class="sheet-tab">Text</div>
+            <div class="sheet-tab active">Page</div>
+          </div>
+          <div class="sheet-content">
+            <!-- Flow Mode -->
+            <div>
+              <div class="ctrl-label" style="margin-bottom: 8px;">Flow</div>
+              <div class="segmented-group">
+                <div class="seg-item">Auto</div>
+                <div class="seg-item">Pages</div>
+                <div class="seg-item active">Scroll</div>
+              </div>
+            </div>
+
+            <!-- Margins -->
+            <div class="ctrl-row">
+              <span class="ctrl-label">Margins</span>
+              <div class="ctrl-stepper">
+                <button class="step-btn">−</button>
+                <span class="step-val">5.0%</span>
+                <button class="step-btn">+</button>
+              </div>
+            </div>
+
+            <!-- Brightness Slider in Crisp Mint -->
+            <div>
+              <div class="ctrl-row" style="margin-bottom: 8px;">
+                <span class="ctrl-label">Brightness ☀</span>
+                <span style="font-size: 12px; color: #2EE59D; font-weight: 600;">65%</span>
+              </div>
+              <div class="slider-wrap">
+                <div class="slider-track">
+                  <div class="slider-fill"></div>
+                  <div class="slider-thumb"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

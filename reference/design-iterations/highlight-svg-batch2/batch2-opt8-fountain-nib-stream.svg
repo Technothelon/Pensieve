@@ -1,0 +1,8 @@
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Fountain pen nib -->
+  <path d="M12 2.5L7 12l2.5 2 2.5 5 2.5-5 2.5-2L12 2.5z" />
+  <circle cx="12" cy="9.5" r="1.2" fill="currentColor" />
+  <line x1="12" y1="10.7" x2="12" y2="19.5" stroke-width="1.6" />
+  <!-- Ink stroke underneath -->
+  <path d="M3 21h18" stroke-width="2.8" stroke-linecap="round" />
+</svg>

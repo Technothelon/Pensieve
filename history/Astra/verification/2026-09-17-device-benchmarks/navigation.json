@@ -1,0 +1,2457 @@
+[
+  {
+    "direction": 1,
+    "before": {
+      "current": 37,
+      "href": "OEBPS/c1A5.xhtml",
+      "url": "https://appassets.androidplatform.net/book/engineering-a-nation/OEBPS/c1A5.xhtml",
+      "nav": null,
+      "live": 1,
+      "transform": "translateX(0px)",
+      "ready": true,
+      "scroll": 19221.17578125,
+      "label": "…",
+      "cache": {
+        "entries": 0,
+        "chars": 0,
+        "budget": 33554432
+      },
+      "frames": [
+        {
+          "href": "OEBPS/c1BH.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OEBPS/c1A5.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OEBPS/c183.xhtml",
+          "ready": true,
+          "failed": null
+        }
+      ]
+    },
+    "after": {
+      "state": {
+        "current": 38,
+        "href": "OEBPS/c1BH.xhtml",
+        "url": "https://appassets.androidplatform.net/book/engineering-a-nation/OEBPS/c1BH.xhtml",
+        "nav": null,
+        "live": 1,
+        "transform": "translateX(0px)",
+        "ready": true,
+        "scroll": 0,
+        "label": "…",
+        "cache": {
+          "entries": 0,
+          "chars": 0,
+          "budget": 33554432
+        },
+        "frames": [
+          {
+            "href": "OEBPS/c1BH.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OEBPS/c1A5.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OEBPS/c183.xhtml",
+            "ready": true,
+            "failed": null
+          }
+        ]
+      },
+      "completionMs": 582.6999999992549,
+      "samples": [
+        {
+          "t": 3.899999998509884,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 21.5,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 38,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 54.29999999888241,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 86.89999999850988,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 112.59999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 116.09999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 129.89999999850988,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 134.69999999925494,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 143.09999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 159.09999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 165.89999999850988,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 175,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 182.89999999850988,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 191.69999999925494,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 199.89999999850988,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 207.39999999850988,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 216.5,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 224.5,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 232.89999999850988,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 241.09999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 249.89999999850988,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 258.5,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 267.3999999985099,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 276.19999999925494,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 283.5,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 291.59999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 300.59999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 307.8999999985099,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 316.19999999925494,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 325.2999999988824,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 333.3999999985099,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 342.69999999925494,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 348,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 356.09999999962747,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 364.5,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 372.8999999985099,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 381.2999999988824,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 389.59999999962747,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 398,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 406.2999999988824,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 414.69999999925494,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 423.09999999962747,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 431.3999999985099,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 439.7999999988824,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 448.09999999962747,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 456.7999999988824,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 464.8999999985099,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 473.5,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 481.69999999925494,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 489.7999999988824,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 498.3999999985099,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 506.69999999925494,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 515.0999999996275,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 523.2999999988824,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 531.6999999992549,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 540.0999999996275,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 548.5999999996275,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 556.6999999992549,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 565.1999999992549,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 582.6999999992549,
+          "ch": 38,
+          "nav": null
+        }
+      ]
+    },
+    "pass": true
+  },
+  {
+    "direction": -1,
+    "before": {
+      "current": 38,
+      "href": "OEBPS/c1BH.xhtml",
+      "url": "https://appassets.androidplatform.net/book/engineering-a-nation/OEBPS/c1BH.xhtml",
+      "nav": null,
+      "live": 1,
+      "transform": "translateX(0px)",
+      "ready": true,
+      "scroll": 0,
+      "label": "…",
+      "cache": {
+        "entries": 0,
+        "chars": 0,
+        "budget": 33554432
+      },
+      "frames": [
+        {
+          "href": "OEBPS/c1BH.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OEBPS/c1A5.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OEBPS/c1D2.xhtml",
+          "ready": true,
+          "failed": null
+        }
+      ]
+    },
+    "after": {
+      "state": {
+        "current": 37,
+        "href": "OEBPS/c1A5.xhtml",
+        "url": "https://appassets.androidplatform.net/book/engineering-a-nation/OEBPS/c1A5.xhtml",
+        "nav": null,
+        "live": 1,
+        "transform": "translateX(0px)",
+        "ready": true,
+        "scroll": 38441.76171875,
+        "label": "…",
+        "cache": {
+          "entries": 0,
+          "chars": 0,
+          "budget": 33554432
+        },
+        "frames": [
+          {
+            "href": "OEBPS/c1BH.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OEBPS/c1A5.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OEBPS/c1D2.xhtml",
+            "ready": true,
+            "failed": null
+          }
+        ]
+      },
+      "completionMs": 561.5,
+      "samples": [
+        {
+          "t": 3.399999998509884,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 11.899999998509884,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 20,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 26.59999999962747,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 36,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 44.69999999925494,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 54.5,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 59.69999999925494,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 69.79999999888241,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 79.5,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 87.39999999850988,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 95.59999999962747,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 104,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 112.09999999962747,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 119.89999999850988,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 128.89999999850988,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 137,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 145.69999999925494,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 155.19999999925494,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 162.2999999988824,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 170.69999999925494,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 179,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 187.69999999925494,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 195.59999999962747,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 203.89999999850988,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 211.89999999850988,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 220.2999999988824,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 229.5,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 237.5,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 246.39999999850988,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 254.09999999962747,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 262.5,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 270.5,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 279.09999999962747,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 287.69999999925494,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 295.59999999962747,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 303.7999999988824,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 312.19999999925494,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 319.19999999925494,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 327.09999999962747,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 335.19999999925494,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 343.69999999925494,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 352,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 360.5,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 368.8999999985099,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 377.09999999962747,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 385.3999999985099,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 393.8999999985099,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 402.19999999925494,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 410.7999999988824,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 422.09999999962747,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 430.2999999988824,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 435.3999999985099,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 443.8999999985099,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 452.2999999988824,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 460.69999999925494,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 469.19999999925494,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 477.5,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 485.59999999962747,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 494.09999999962747,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 502.3999999985099,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 510.7999999988824,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 519.1999999992549,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 527.5,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 535.8999999985099,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 544.2999999988824,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 561.5,
+          "ch": 37,
+          "nav": null
+        }
+      ]
+    },
+    "pass": true
+  },
+  {
+    "direction": 1,
+    "before": {
+      "current": 37,
+      "href": "OEBPS/c1A5.xhtml",
+      "url": "https://appassets.androidplatform.net/book/engineering-a-nation/OEBPS/c1A5.xhtml",
+      "nav": null,
+      "live": 1,
+      "transform": "translateX(0px)",
+      "ready": true,
+      "scroll": 38441.76171875,
+      "label": "…",
+      "cache": {
+        "entries": 0,
+        "chars": 0,
+        "budget": 33554432
+      },
+      "frames": [
+        {
+          "href": "OEBPS/c1BH.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OEBPS/c1A5.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OEBPS/c183.xhtml",
+          "ready": true,
+          "failed": null
+        }
+      ]
+    },
+    "after": {
+      "state": {
+        "current": 38,
+        "href": "OEBPS/c1BH.xhtml",
+        "url": "https://appassets.androidplatform.net/book/engineering-a-nation/OEBPS/c1BH.xhtml",
+        "nav": null,
+        "live": 1,
+        "transform": "translateX(0px)",
+        "ready": true,
+        "scroll": 0,
+        "label": "…",
+        "cache": {
+          "entries": 0,
+          "chars": 0,
+          "budget": 33554432
+        },
+        "frames": [
+          {
+            "href": "OEBPS/c1BH.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OEBPS/c1A5.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OEBPS/c183.xhtml",
+            "ready": true,
+            "failed": null
+          }
+        ]
+      },
+      "completionMs": 567.9000000003725,
+      "samples": [
+        {
+          "t": 5.099999999627471,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 13.099999999627471,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 20.699999999254942,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 29.799999998882413,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 38.5,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 46.5,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 55,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 63.09999999962747,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 71.40000000037253,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 81.09999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 89.59999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 97.09999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 105.69999999925494,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 113.09999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 121.79999999888241,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 129.7999999988824,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 138.2999999988824,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 147.7999999988824,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 156,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 165,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 171.5,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 180.59999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 188.5,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 196.7999999988824,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 205.2999999988824,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 213.5,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 221.69999999925494,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 230.59999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 239,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 247.19999999925494,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 256.5,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 265.09999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 272.5,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 280.69999999925494,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 289.09999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 297.7999999988824,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 305.40000000037253,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 314.2999999988824,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 323.59999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 330,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 337,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 345.40000000037253,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 353.7999999988824,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 361.90000000037253,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 370.19999999925494,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 378.7999999988824,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 386.90000000037253,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 395.2999999988824,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 404.09999999962747,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 411.90000000037253,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 420.5,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 428.69999999925494,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 437.09999999962747,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 445.59999999962747,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 454,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 462.19999999925494,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 470.59999999962747,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 479,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 487.19999999925494,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 495.5,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 504.2999999988824,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 512.1999999992549,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 520.5999999996275,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 529,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 537.5999999996275,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 545.6999999992549,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 554.4000000003725,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 567.9000000003725,
+          "ch": 38,
+          "nav": null
+        }
+      ]
+    },
+    "pass": true
+  },
+  {
+    "direction": -1,
+    "before": {
+      "current": 38,
+      "href": "OEBPS/c1BH.xhtml",
+      "url": "https://appassets.androidplatform.net/book/engineering-a-nation/OEBPS/c1BH.xhtml",
+      "nav": null,
+      "live": 1,
+      "transform": "translateX(0px)",
+      "ready": true,
+      "scroll": 0,
+      "label": "…",
+      "cache": {
+        "entries": 0,
+        "chars": 0,
+        "budget": 33554432
+      },
+      "frames": [
+        {
+          "href": "OEBPS/c1BH.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OEBPS/c1A5.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OEBPS/c1D2.xhtml",
+          "ready": true,
+          "failed": null
+        }
+      ]
+    },
+    "after": {
+      "state": {
+        "current": 37,
+        "href": "OEBPS/c1A5.xhtml",
+        "url": "https://appassets.androidplatform.net/book/engineering-a-nation/OEBPS/c1A5.xhtml",
+        "nav": null,
+        "live": 1,
+        "transform": "translateX(0px)",
+        "ready": true,
+        "scroll": 38441.76171875,
+        "label": "…",
+        "cache": {
+          "entries": 0,
+          "chars": 0,
+          "budget": 33554432
+        },
+        "frames": [
+          {
+            "href": "OEBPS/c1BH.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OEBPS/c1A5.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OEBPS/c1D2.xhtml",
+            "ready": true,
+            "failed": null
+          }
+        ]
+      },
+      "completionMs": 576.5,
+      "samples": [
+        {
+          "t": 3.300000000745058,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 9.400000000372529,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 18.100000001490116,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 25.90000000037253,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 34.90000000037253,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 42.80000000074506,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 51,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 60.30000000074506,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 69.20000000111759,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 75.60000000149012,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 85,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 93.30000000074506,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 101.70000000111759,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 109.60000000149012,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 118.10000000149012,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 126.80000000074506,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 134.80000000074506,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 143,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 152.10000000149012,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 161,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 169.90000000037253,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 176.80000000074506,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 185.30000000074506,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 194.10000000149012,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 201.7000000011176,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 211.10000000149012,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 218.60000000149012,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 226.80000000074506,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 235.10000000149012,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 243.7000000011176,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 252.30000000074506,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 261.5,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 270.6000000014901,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 277.30000000074506,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 285.40000000037253,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 293.7000000011176,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 301.80000000074506,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 311.5,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 318.90000000037253,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 327.6000000014901,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 334,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 342,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 350.1000000014901,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 358.5,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 367,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 375.30000000074506,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 383.7000000011176,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 392.2000000011176,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 400.2000000011176,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 408.7000000011176,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 417,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 425.5,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 433.7000000011176,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 442.1000000014901,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 450.5,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 458.7000000011176,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 467.1000000014901,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 475.7000000011176,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 484,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 492.30000000074506,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 500.6000000014901,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 509.1000000014901,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 517.4000000003725,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 525.6000000014901,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 534.1000000014901,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 542.4000000003725,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 550.7000000011176,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 559,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 576.5,
+          "ch": 37,
+          "nav": null
+        }
+      ]
+    },
+    "pass": true
+  },
+  {
+    "direction": 1,
+    "before": {
+      "current": 37,
+      "href": "OEBPS/c1A5.xhtml",
+      "url": "https://appassets.androidplatform.net/book/engineering-a-nation/OEBPS/c1A5.xhtml",
+      "nav": null,
+      "live": 1,
+      "transform": "translateX(0px)",
+      "ready": true,
+      "scroll": 38441.76171875,
+      "label": "…",
+      "cache": {
+        "entries": 0,
+        "chars": 0,
+        "budget": 33554432
+      },
+      "frames": [
+        {
+          "href": "OEBPS/c1BH.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OEBPS/c1A5.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OEBPS/c183.xhtml",
+          "ready": true,
+          "failed": null
+        }
+      ]
+    },
+    "after": {
+      "state": {
+        "current": 38,
+        "href": "OEBPS/c1BH.xhtml",
+        "url": "https://appassets.androidplatform.net/book/engineering-a-nation/OEBPS/c1BH.xhtml",
+        "nav": null,
+        "live": 1,
+        "transform": "translateX(0px)",
+        "ready": true,
+        "scroll": 0,
+        "label": "…",
+        "cache": {
+          "entries": 0,
+          "chars": 0,
+          "budget": 33554432
+        },
+        "frames": [
+          {
+            "href": "OEBPS/c1BH.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OEBPS/c1A5.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OEBPS/c183.xhtml",
+            "ready": true,
+            "failed": null
+          }
+        ]
+      },
+      "completionMs": 567.2999999988824,
+      "samples": [
+        {
+          "t": 3.199999999254942,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 11.5,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 19.5,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 27.799999998882413,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 35.899999998509884,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 44.5,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 53.29999999888241,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 61.69999999925494,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 68.79999999888241,
+          "ch": 37,
+          "nav": null
+        },
+        {
+          "t": 78.69999999925494,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 86.5,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 95.19999999925494,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 103.59999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 111.5,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 119.69999999925494,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 127.89999999850988,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 137.09999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 145.7999999988824,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 154.59999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 163.19999999925494,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 170.09999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 178.2999999988824,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 187,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 195.2999999988824,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 204.2999999988824,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 211.89999999850988,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 220.7999999988824,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 228.09999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 236.5,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 245.19999999925494,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 253.7999999988824,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 264.09999999962747,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 270.69999999925494,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 278.5,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 287,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 296,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 304,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 312.69999999925494,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 320.7999999988824,
+          "ch": 37,
+          "nav": "dragging"
+        },
+        {
+          "t": 327,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 335.19999999925494,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 343.59999999962747,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 351.8999999985099,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 360.2999999988824,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 368.69999999925494,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 376.8999999985099,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 385.19999999925494,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 393.69999999925494,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 402.09999999962747,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 410.5,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 418.7999999988824,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 427.09999999962747,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 435.2999999988824,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 444,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 452.19999999925494,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 460.3999999985099,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 468.8999999985099,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 477.2999999988824,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 485.5,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 493.8999999985099,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 502.2999999988824,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 510.69999999925494,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 519.0999999996275,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 527.5,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 535.6999999992549,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 544,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 552.2999999988824,
+          "ch": 37,
+          "nav": "settling"
+        },
+        {
+          "t": 567.2999999988824,
+          "ch": 38,
+          "nav": null
+        }
+      ]
+    },
+    "pass": true
+  },
+  {
+    "direction": -1,
+    "before": {
+      "current": 38,
+      "href": "OEBPS/c1BH.xhtml",
+      "url": "https://appassets.androidplatform.net/book/engineering-a-nation/OEBPS/c1BH.xhtml",
+      "nav": null,
+      "live": 1,
+      "transform": "translateX(0px)",
+      "ready": true,
+      "scroll": 0,
+      "label": "…",
+      "cache": {
+        "entries": 0,
+        "chars": 0,
+        "budget": 33554432
+      },
+      "frames": [
+        {
+          "href": "OEBPS/c1BH.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OEBPS/c1A5.xhtml",
+          "ready": true,
+          "failed": null
+        },
+        {
+          "href": "OEBPS/c1D2.xhtml",
+          "ready": true,
+          "failed": null
+        }
+      ]
+    },
+    "after": {
+      "state": {
+        "current": 37,
+        "href": "OEBPS/c1A5.xhtml",
+        "url": "https://appassets.androidplatform.net/book/engineering-a-nation/OEBPS/c1A5.xhtml",
+        "nav": null,
+        "live": 1,
+        "transform": "translateX(0px)",
+        "ready": true,
+        "scroll": 38441.76171875,
+        "label": "…",
+        "cache": {
+          "entries": 0,
+          "chars": 0,
+          "budget": 33554432
+        },
+        "frames": [
+          {
+            "href": "OEBPS/c1BH.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OEBPS/c1A5.xhtml",
+            "ready": true,
+            "failed": null
+          },
+          {
+            "href": "OEBPS/c1D2.xhtml",
+            "ready": true,
+            "failed": null
+          }
+        ]
+      },
+      "completionMs": 569.7999999988824,
+      "samples": [
+        {
+          "t": 3.099999999627471,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 11.599999999627471,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 19.899999998509884,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 27.899999998509884,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 36.29999999888241,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 44.09999999962747,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 52.899999998509884,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 60.899999998509884,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 69.09999999962747,
+          "ch": 38,
+          "nav": null
+        },
+        {
+          "t": 78.5,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 86.59999999962747,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 95.29999999888241,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 102.89999999850988,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 111.69999999925494,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 119.79999999888241,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 128.19999999925494,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 137,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 146.59999999962747,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 154.7999999988824,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 163.09999999962747,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 170.59999999962747,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 179,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 187,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 195.59999999962747,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 203.19999999925494,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 212.39999999850988,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 221.09999999962747,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 229,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 237.09999999962747,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 245.2999999988824,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 255.59999999962747,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 262.19999999925494,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 270.2999999988824,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 279.59999999962747,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 287.2999999988824,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 295.19999999925494,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 304.3999999985099,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 312.59999999962747,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 319.8999999985099,
+          "ch": 38,
+          "nav": "dragging"
+        },
+        {
+          "t": 326.59999999962747,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 335,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 343.7999999988824,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 351.7999999988824,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 360.2999999988824,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 368.59999999962747,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 376.8999999985099,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 385.2999999988824,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 393.59999999962747,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 402,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 410.19999999925494,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 418.5,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 426.7999999988824,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 435.2999999988824,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 443.59999999962747,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 452.19999999925494,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 460.3999999985099,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 468.7999999988824,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 477.19999999925494,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 485.5,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 493.8999999985099,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 502.09999999962747,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 510.59999999962747,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 519,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 527.5999999996275,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 535.6999999992549,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 543.8999999985099,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 552.2999999988824,
+          "ch": 38,
+          "nav": "settling"
+        },
+        {
+          "t": 569.7999999988824,
+          "ch": 37,
+          "nav": null
+        }
+      ]
+    },
+    "pass": true
+  }
+]

@@ -1,0 +1,72 @@
+[
+  {
+    "q": "astra_no_such_phrase_937261",
+    "ms": 503.19999999925494,
+    "beforeCache": {
+      "entries": 0,
+      "chars": 0,
+      "budget": 33554432
+    },
+    "afterCache": {
+      "entries": 25,
+      "chars": 451983,
+      "budget": 33554432
+    },
+    "label": "NO RESULTS",
+    "rows": 0
+  },
+  {
+    "q": "wand",
+    "ms": 61.69999999925494,
+    "beforeCache": {
+      "entries": 25,
+      "chars": 451983,
+      "budget": 33554432
+    },
+    "afterCache": {
+      "entries": 25,
+      "chars": 451983,
+      "budget": 33554432
+    },
+    "label": "90 RESULTS",
+    "rows": 90
+  },
+  {
+    "q": "wand",
+    "ms": 61.70000000111759,
+    "beforeCache": {
+      "entries": 25,
+      "chars": 451983,
+      "budget": 33554432
+    },
+    "afterCache": {
+      "entries": 25,
+      "chars": 451983,
+      "budget": 33554432
+    },
+    "label": "90 RESULTS",
+    "rows": 90
+  },
+  {
+    "q": "the",
+    "ms": 4055.7000000011176,
+    "beforeCache": {
+      "entries": 25,
+      "chars": 451983,
+      "budget": 33554432
+    },
+    "afterCache": {
+      "entries": 25,
+      "chars": 451983,
+      "budget": 33554432
+    },
+    "label": "6085 RESULTS",
+    "rows": 6085
+  },
+  {
+    "cancellation": {
+      "ms": 59,
+      "cancelledAt": 53.69999999925494
+    }
+  }
+]

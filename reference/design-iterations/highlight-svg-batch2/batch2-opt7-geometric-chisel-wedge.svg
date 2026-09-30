@@ -1,0 +1,8 @@
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Marker barrel & tip -->
+  <path d="M15 4l5 5-8 8-4-1 1-4 6-8z" />
+  <path d="M12 7l5 5" />
+  <path d="M8 16l-3.5 3.5" />
+  <!-- Highlight bar with rounded start/end -->
+  <path d="M3 20.5h18" stroke-width="3" stroke-linecap="round" />
+</svg>
