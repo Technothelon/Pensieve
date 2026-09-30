@@ -3119,26 +3119,26 @@ function buildToc() {
   }
   try { if (typeof updateTocHighlight === 'function') updateTocHighlight(); } catch (_) {}
 }
+function setDrawerOpen(open) {
+  // Keep both surfaces in sync before any media or rendering callbacks run.
+  // After first use, the drawer stays laid out under visibility:hidden.
+  tocEl.hidden = false;
+  tocEl.classList.toggle("open", open);
+  scrim.hidden = !open;
+  scrim.classList.toggle("open", open);
+}
 function openDrawer(tab) {
-  tocEl.classList.add("open"); // revoke playback before any pause/load callbacks
-  // Covered widgets keep compositing live video surfaces under the fading
-  // scrim, which flickers on video pages: park all playback while open.
+  setDrawerOpen(true); // revoke playback before any pause/load callbacks
+  // Park covered video surfaces throughout the open drawer's lifetime.
   try { pauseAllWidgets(); } catch (_) {}
   try { buildToc(); } catch (_) {}
   try { if (typeof updateTocHighlight === 'function') updateTocHighlight(); } catch (_) {}
-  // Drawer stays laid out while closed (visibility, not display:none):
-  // hidden=false once, then .open toggles — no first-layout flash.
-  tocEl.hidden = false;
-  scrim.hidden = false;
-  requestAnimationFrame(() => requestAnimationFrame(() => scrim.classList.add("open")));
   switchDrawerTab(tab || "contents", false);
   if (drawerDirty.notes) { renderNotesList(); drawerDirty.notes = false; }
   if (drawerDirty.bookmarks) { renderBookmarks(); drawerDirty.bookmarks = false; }
 }
 function closeDrawer() {
-  tocEl.classList.remove("open");
-  scrim.classList.remove("open");
-  setTimeout(() => { if (!tocEl.classList.contains("open")) scrim.hidden = true; }, 230);
+  setDrawerOpen(false);
   try { resumeVisibleWidgets(); } catch (_) {}
 }
 let drawerDirty = { notes: true, bookmarks: true };   // rebuild once per open
@@ -4851,7 +4851,7 @@ function closeAnyOverlay() {
     () => { const so = document.getElementById("search-overlay"); if (so && !so.hidden) { typeof cancelSearch === "function" && cancelSearch(); so.hidden = true; searchInput?.blur(); try { NATIVE?.hideKeyboard?.(); } catch (_) {} return true; } return false; },
     () => { if (typeof aaPanel !== "undefined" && aaPanel && !aaPanel.hidden) { aaPanel.hidden = true; return true; } return false; },
     () => { if (typeof overflowMenu !== "undefined" && overflowMenu && !overflowMenu.hidden) { overflowMenu.hidden = true; return true; } return false; },
-    () => { if (typeof tocEl !== "undefined" && tocEl && tocEl.classList.contains("open")) { closeDrawer(); return true; } return false; },
+    () => { if (isDrawerOpen()) { closeDrawer(); return true; } return false; },
     () => { if (typeof selBar !== "undefined" && selBar && !selBar.hidden) { finalizeSelection('commit'); return true; } return false; }
   ];
   for (const step of chain) if (step()) return true;

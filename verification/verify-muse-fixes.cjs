@@ -186,10 +186,10 @@ ok(hp.includes('aspectRatio: "auto"') || hp.includes('aspectRatio:"auto"'), 'ful
 
 // --- Round 65: drawer open parks widget playback (no live surfaces under scrim) ---
 ok(hp.includes('function openDrawer(tab) {') && hp.includes('pauseAllWidgets(); } catch (_) {}\n  try { buildToc();'), 'drawer open pauses all widgets first');
-ok(hp.includes('}, 230);\n  try { resumeVisibleWidgets(); }'), 'drawer close resumes visible widgets');
+ok(/function closeDrawer\(\)\s*\{[^}]*resumeVisibleWidgets\(\)/.test(hp), 'drawer close resumes visible widgets');
 
 // --- Round 66: drawer stays laid out (visibility, not display:none) + dirty-only rebuilds ---
-ok(hp.includes('tocEl.classList.add("open")'), 'drawer opens via class, keeping layout cached');
+ok(hp.includes('tocEl.classList.toggle("open", open)'), 'drawer toggles via class, keeping layout cached');
 ok(hp.includes('drawerDirty.notes = true; } catch'), 'highlight mutations mark notes list dirty (no forced rebuild per open)');
 const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'HP-Library', 'reader.css'), 'utf8');
 const scrimBlock = (css.match(/#scrim,\s*#settings-scrim\s*\{[^}]*\}/) || [''])[0].replace(/\/\*[\s\S]*?\*\//g, '');

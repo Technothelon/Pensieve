@@ -60,3 +60,17 @@ Cleanup exposed a separate native startup failure: Android rejected the app's sa
 Restored the original WebView local-storage database and verified its 11 files against the saved backup. Both books reopened at their original chapters; Chamber's viewport coordinate and progress fraction exactly matched the pre-test values. Synchronized native bookshelf progress and left the updated app at that original position. Imported book content was untouched. No reader source changes were needed.
 
 Detailed scope, results and cleanup: `verification/phone-playback-2026-09-30.md`. Raw evidence and local backups remain in the ignored `verification/sol-validation/phone-2026-09-30/` directory.
+
+## 30 September 2026 — Synchronous drawer and backdrop
+
+Request: remove the leftover double animation-frame callback and 230ms hide timer, update drawer/backdrop state together, and test rapid toggles, Back and chapter selection.
+
+Added `setDrawerOpen()` to update the drawer's class, backdrop class and backdrop `hidden` flag synchronously before playback or list-rendering callbacks. Removed both delayed backdrop operations. Back and Escape now use `isDrawerOpen()`; Escape no longer treats a previously opened, now closed drawer as open. Mirrored the reader and interaction-layer changes across both shells and Android assets.
+
+The new `verify-drawer-lifecycle.cjs` exercises the actual reader and interaction layer in Chromium. Its initial run reproduced the old asynchronous state defects in both shells (34 failed assertions). After the fix, all 40 checks passed: immediate state and hit targets, same-task open-close/open-close-open, repeated toggles, delayed frame/timer windows, close button, backdrop click, Back, Escape, chapter selection and jump-history return. Real media lifecycle callbacks also observed paired drawer/backdrop state. Updated two inherited static assertions that previously required the obsolete implementation.
+
+All eight browser/static scripts passed: 525 assertions total, including the existing 114 playback assertions. Offline Android build, packaged engine identity, JavaScript syntax and Git whitespace checks passed.
+
+Installed the rebuilt APK on the connected LXX522 phone. Seventeen additional device assertions passed in Chamber of Secrets: physical Contents/close/backdrop taps, Android Back, physical chapter selection and history return; same-task rapid toggles were driven through CDP in the live WebView. No delayed callback restored the backdrop. Both running scripts matched updated source. These device assertions are separate from the 525 browser/static assertions.
+
+Back restored the original chapter, scroll position, widget coordinate and progress fraction exactly. Restored navigation-touched storage values through the WebView storage API, preserved native progress, removed observation instrumentation and the debug-port forward, and left the updated app installed at the original reading position. No database-file replacement or reboot was needed. Scope and results: `verification/drawer-sync-2026-09-30.md`; raw logs and local backups: ignored `verification/sol-validation/drawer-sync-phone-2026-09-30/`.

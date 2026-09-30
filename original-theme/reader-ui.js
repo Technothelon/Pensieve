@@ -143,7 +143,7 @@
       searchInput?.blur();
       searchOverlay.hidden = true;
       if (typeof cancelSearch === "function") cancelSearch();
-    } else if (!$("#toc").hidden && typeof closeDrawer === "function") {
+    } else if (typeof isDrawerOpen === "function" && isDrawerOpen() && typeof closeDrawer === "function") {
       closeDrawer();
     }
   });
