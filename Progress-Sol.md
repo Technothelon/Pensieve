@@ -48,3 +48,15 @@ Fresh validation:
 - Git whitespace checks and JavaScript syntax passed. Logs and results are under `verification/sol-validation/`.
 
 The lifecycle harness uses instrumented media inside real Chromium iframes and exercises the actual native blob-resolution code. This round did not install or test on a physical phone. The separate translucency report remains unconfirmed and deferred per the user's clarification.
+
+## 30 September 2026 — Physical Android playback verification
+
+Tested `140de0a` on the connected LXX522 phone running Android 15 / API 35 and System WebView 153.0.8010.36. Updated the existing debug app in place, retaining its imported books. The installed APK matched the local build byte-for-byte, and all five engine files matched Sol source.
+
+Actual MP4 playback passed drawer suppression, Home/Recents transitions, screen off/manual unlock and drawer-close resumption in Chamber of Secrets (Howler) and Sorcerer's Stone (Privet Drive). Four physical drawer-tab swipes also preserved suppression. Real widget document loading behind the drawer stayed paused; a controlled delivery race with real native MP4 fetch Responses did not restart media after the drawer reopened. Retained outgoing chapter media rejected playback and widget-resize retries. These are additional device checks, not additions to the 485 browser/static assertions.
+
+Cleanup exposed a separate native startup failure: Android rejected the app's sandboxed WebView renderer services with `process is bad`, leaving a black view before JavaScript could run. Both original and post-test databases showed the same failure; reinstalling the identical APK did not clear it. A user-approved phone reboot restored normal renderer startup.
+
+Restored the original WebView local-storage database and verified its 11 files against the saved backup. Both books reopened at their original chapters; Chamber's viewport coordinate and progress fraction exactly matched the pre-test values. Synchronized native bookshelf progress and left the updated app at that original position. Imported book content was untouched. No reader source changes were needed.
+
+Detailed scope, results and cleanup: `verification/phone-playback-2026-09-30.md`. Raw evidence and local backups remain in the ignored `verification/sol-validation/phone-2026-09-30/` directory.
