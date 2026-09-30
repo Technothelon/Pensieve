@@ -1,0 +1,257 @@
+#!/usr/bin/env node
+// Deterministic browser lifecycle regression tests. Media calls are instrumented
+// inside real widget iframes; native mode exercises the actual asynchronous blob
+// resolver without depending on a codec or a connected Android device.
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const { chromium } = require('/home/technothelon/.cache/ms-playwright-go/1.57.0/package');
+const root = path.resolve(__dirname, '..');
+const pendingMedia = [];
+const widgetHtml = `<!doctype html><html><body style="margin:0">
+<video id="video" muted></video><audio id="audio"></audio>
+<script>
+Object.defineProperty(HTMLMediaElement.prototype, 'paused', { get() { return !this.__playing; } });
+Object.defineProperty(HTMLMediaElement.prototype, 'ended', { get() { return !!this.__ended; } });
+window.rawPlay = function(media) {
+  media.__calls = (media.__calls || 0) + 1;
+  media.__playing = true;
+  media.dispatchEvent(new Event('play'));
+  return Promise.resolve();
+};
+HTMLMediaElement.prototype.play = function() { return rawPlay(this); };
+HTMLMediaElement.prototype.pause = function() {
+  if (this.__playing) { this.__playing = false; this.dispatchEvent(new Event('pause')); }
+};
+window.widget = { didEnterWidgetMode() { window.__mounted = true; } };
+window.addEventListener('resize', () => document.querySelector('video').play().catch(() => {}));
+</script></body></html>`;
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  if (url.pathname.endsWith('/__widget-playback/pending.mp4')) {
+    pendingMedia.push(res); // test releases this response after changing eligibility
+    return;
+  }
+  if (url.pathname.startsWith('/__widget-playback/')) {
+    res.setHeader('Content-Type', 'text/html');
+    return setTimeout(() => res.end(widgetHtml), url.pathname.includes('/late/') ? 80 : 0);
+  }
+  const file = path.resolve(root, '.' + decodeURIComponent(url.pathname));
+  if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    res.writeHead(404); return res.end();
+  }
+  const mime = { '.html':'text/html', '.xhtml':'application/xhtml+xml', '.js':'text/javascript', '.css':'text/css', '.json':'application/json', '.ttf':'font/ttf', '.otf':'font/otf' };
+  res.setHeader('Content-Type', mime[path.extname(file)] || 'application/octet-stream');
+  fs.createReadStream(file).pipe(res);
+});
+let passed = 0, failed = 0;
+function check(ok, label, state) {
+  if (ok) { passed++; console.log(`  [PASS] ${label}`); }
+  else { failed++; console.error(`  [FAIL] ${label}: ${JSON.stringify(state)}`); }
+}
+(async () => {
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch({
+    executablePath:'/home/technothelon/.cache/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-linux64/chrome-headless-shell',
+    args:['--no-sandbox']
+  });
+  try {
+    for (const theme of ['HP-Library', 'original-theme']) {
+      for (const native of [false, true]) {
+        const prefix = `${theme}/${native ? 'native resolver' : 'browser media'}`;
+        const page = await browser.newPage({ viewport:{width:400,height:740}, hasTouch:true });
+        await page.addInitScript(mode => { window.__testNativeMedia = mode; }, native);
+        await page.goto(`http://127.0.0.1:${server.address().port}/${theme}/reader.html?book=maleficent&root=../verification/books/`);
+        await page.waitForFunction(() => current >= 0 && curFrame()._readerReady && !activeNavigation);
+        await page.evaluate(() => {
+          window.playbackFixtures = {};
+          window.makePlaybackFixture = async (id, frame = curFrame(), late = false) => {
+            const doc = frame.contentDocument;
+            const holder = doc.createElement('div');
+            holder.className = 'hp-widget';
+            holder.style.cssText = 'position:relative;width:180px;height:100px;overflow:hidden';
+            doc.body.prepend(holder);
+            doc.defaultView.scrollTo(0, 0);
+            mountWidget(holder, `/__widget-playback/${late ? 'late/' : ''}${id}`, 180, 100);
+            const iframe = holder.querySelector('iframe');
+            playbackFixtures[id] = { holder, iframe };
+            await new Promise((resolve, reject) => {
+              const limit = setTimeout(() => reject(new Error('widget did not mount')), 5000);
+              const poll = () => {
+                if (iframe.contentWindow?.__mounted) { clearTimeout(limit); resolve(); }
+                else setTimeout(poll, 10);
+              };
+              poll();
+            });
+            // Drive real observer callbacks deterministically instead of depending
+            // on incidental page layout or observer delivery order.
+            doc.__hpWidgetObserver?.unobserve(holder);
+            widgetWatcher?.unobserve(holder);
+            handleWidgetEntries([{target:holder,isIntersecting:true,intersectionRatio:1}]);
+          };
+          window.readPlaybackFixture = (id) => {
+            const {holder,iframe} = playbackFixtures[id];
+            const media = [...iframe.contentDocument.querySelectorAll('audio,video')];
+            return { calls:media.reduce((n,m)=>n+(m.__calls||0),0), paused:media.every(m=>m.paused), gate:iframe.contentWindow.__hpWidgetCanPlay, drawer:document.getElementById('toc').classList.contains('open'), connected:holder.isConnected };
+          };
+          window.resetPlaybackCalls = (id) => playbackFixtures[id].iframe.contentDocument.querySelectorAll('audio,video').forEach(m=>m.__calls=0);
+        });
+        await page.evaluate(() => makePlaybackFixture('main'));
+        let state = await page.evaluate(() => readPlaybackFixture('main'));
+        check(state.calls > 0 && !state.paused && state.gate, `${prefix}: eligible active widget plays`, state);
+        await page.evaluate(() => {
+          const video=playbackFixtures.main.iframe.contentDocument.querySelector('video');
+          video.addEventListener('pause', () => video.play().catch(() => {}), {once:true});
+          resetPlaybackCalls('main');
+          openDrawer('contents');
+        });
+        state = await page.evaluate(() => readPlaybackFixture('main'));
+        check(state.calls === 0 && state.paused && !state.gate && state.drawer, `${prefix}: opening drawer revokes permission before reentrant pause callbacks`, state);
+        const attempts = {
+          observer: () => { const h=playbackFixtures.main.holder; handleWidgetEntries([{target:h,isIntersecting:true,intersectionRatio:1}]); },
+          'widget visibility': () => { const d=playbackFixtures.main.iframe.contentDocument; d.dispatchEvent(new d.defaultView.Event('visibilitychange')); },
+          'touch retry': () => { const w=playbackFixtures.main.iframe.contentWindow; w.dispatchEvent(new w.Event('touchstart')); },
+          'widget script resize': () => { const w=playbackFixtures.main.iframe.contentWindow; w.dispatchEvent(new w.Event('resize')); },
+          'resume callback': () => resumeVisibleWidgets(),
+          'native pause/resume': () => { window.__onPause(); window.__onResume(); },
+          'shell visibility': () => document.dispatchEvent(new Event('visibilitychange')),
+          'pageshow': () => window.dispatchEvent(new Event('pageshow'))
+        };
+        for (const [name, action] of Object.entries(attempts)) {
+          await page.evaluate(action);
+          state = await page.evaluate(() => readPlaybackFixture('main'));
+          check(state.calls === 0 && state.paused && !state.gate && state.drawer, `${prefix}: drawer blocks ${name}`, state);
+        }
+        const replayPosition = await page.evaluate(() => {
+          const video=playbackFixtures.main.iframe.contentDocument.querySelector('video');
+          let position=7;
+          Object.defineProperty(video,'currentTime',{configurable:true,get:()=>position,set:value=>position=value});
+          video.__ended=true;
+          replayFinishedMoment(playbackFixtures.main.holder);
+          video.__ended=false;
+          delete video.currentTime;
+          return position;
+        });
+        check(replayPosition === 7, `${prefix}: open drawer blocks finished-moment replay`, replayPosition);
+        // Browser/native autoplay can bypass the JS play wrapper. Its play event
+        // must still stop it, rather than waiting for a 400/1200ms timer.
+        state = await page.evaluate(() => {
+          const w=playbackFixtures.main.iframe.contentWindow;
+          w.rawPlay(w.document.querySelector('video'));
+          const s=readPlaybackFixture('main'); resetPlaybackCalls('main'); return s;
+        });
+        check(state.paused && !state.gate, `${prefix}: unsolicited play event is stopped immediately`, state);
+        await page.evaluate(async () => {
+          const doc=playbackFixtures.main.iframe.contentDocument;
+          const extra=doc.createElement('video'); extra.id='dynamic'; doc.body.append(extra);
+          await extra.play(); // same task, before the MutationObserver installs a resolver
+        });
+        state = await page.evaluate(() => readPlaybackFixture('main'));
+        check(state.calls === 0 && state.paused, `${prefix}: newly inserted media stays suppressed before observer delivery`, state);
+        state = await page.evaluate(() => {
+          const w=playbackFixtures.main.iframe.contentWindow;
+          const audio=w.document.createElement('audio'); w.document.body.append(audio);
+          w.rawPlay(audio); // simulate native autoplay before instance wiring
+          const s=readPlaybackFixture('main'); resetPlaybackCalls('main'); return s;
+        });
+        check(state.paused && !state.gate, `${prefix}: new media autoplay is stopped before observer delivery`, state);
+        await page.evaluate(() => makePlaybackFixture('late', curFrame(), true));
+        state = await page.evaluate(() => readPlaybackFixture('late'));
+        check(state.calls === 0 && state.paused && !state.gate && state.drawer, `${prefix}: widget finishes loading behind open drawer without playback`, state);
+        await page.evaluate(() => { closeDrawer(); });
+        state = await page.evaluate(() => readPlaybackFixture('main'));
+        check(state.calls > 0 && !state.paused && state.gate && !state.drawer, `${prefix}: closing drawer resumes eligible media`, state);
+        state = await page.evaluate(() => readPlaybackFixture('late'));
+        check(state.calls > 0 && !state.paused && state.gate, `${prefix}: late widget also resumes on close`, state);
+        // Native pause without document.hidden changing still has to revoke permission.
+        await page.evaluate(() => { window.__onPause(); resetPlaybackCalls('main'); });
+        await page.evaluate(attempts.observer);
+        await page.evaluate(attempts['widget visibility']);
+        await page.evaluate(() => { closeDrawer(); });
+        state = await page.evaluate(() => readPlaybackFixture('main'));
+        check(state.calls === 0 && state.paused && !state.gate, `${prefix}: paused app blocks callbacks and drawer-close resumption`, state);
+        await page.evaluate(() => window.__onResume());
+        state = await page.evaluate(() => readPlaybackFixture('main'));
+        check(state.calls > 0 && !state.paused && state.gate, `${prefix}: foreground resumes eligible widget`, state);
+        await page.evaluate(() => {
+          openDrawer('notes');
+          Object.defineProperty(document,'hidden',{configurable:true,value:true});
+          document.dispatchEvent(new Event('visibilitychange'));
+          resetPlaybackCalls('main');
+          delete document.hidden;
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+        state = await page.evaluate(() => readPlaybackFixture('main'));
+        check(state.calls === 0 && state.paused && !state.gate && state.drawer, `${prefix}: background/foreground preserves open-drawer suppression`, state);
+        await page.evaluate(() => closeDrawer());
+        await page.evaluate(() => {
+          const h=playbackFixtures.main.holder;
+          handleWidgetEntries([{target:h,isIntersecting:false,intersectionRatio:0}]);
+          resetPlaybackCalls('main');
+          resumeVisibleWidgets();
+        });
+        state = await page.evaluate(() => readPlaybackFixture('main'));
+        check(state.calls === 0 && state.paused && !state.gate, `${prefix}: offscreen widget cannot resume`, state);
+        await page.evaluate(() => {
+          const h=playbackFixtures.main.holder;
+          handleWidgetEntries([{target:h,isIntersecting:true,intersectionRatio:0.1}]);
+        });
+        state = await page.evaluate(() => readPlaybackFixture('main'));
+        check(state.calls === 0 && state.paused && !state.gate, `${prefix}: below-25-percent intersection stays ineligible`, state);
+        await page.evaluate(attempts.observer);
+        state = await page.evaluate(() => readPlaybackFixture('main'));
+        check(state.calls > 0 && !state.paused && state.gate, `${prefix}: visible re-entry resumes playback`, state);
+        if (native) {
+          await page.evaluate(async () => {
+            const d=playbackFixtures.main.iframe.contentDocument;
+            const media=d.createElement('video'); media.id='pending';
+            media.preload='none'; // only the resolver fetch should request this URL
+            media.src=ROOT+'__widget-playback/pending.mp4'; d.body.append(media);
+            await new Promise(r=>setTimeout(r,20));
+            window.pendingPlayback=media.play();
+          });
+          for(let tries=0;pendingMedia.length===0&&tries<200;tries++) await new Promise(r=>setTimeout(r,10));
+          check(pendingMedia.length > 0, `${prefix}: native media fetch started before drawer opened`);
+          await page.evaluate(() => { openDrawer('contents'); resetPlaybackCalls('main'); });
+          for(const response of pendingMedia.splice(0)) { response.setHeader('Content-Type','video/mp4'); response.end(Buffer.from('test media')); }
+          await page.evaluate(() => Promise.race([
+            pendingPlayback,
+            new Promise((_, reject) => setTimeout(() => reject(new Error('pending media resolution timed out')), 5000))
+          ]));
+          state = await page.evaluate(() => readPlaybackFixture('main'));
+          check(state.calls === 0 && state.paused && !state.gate, `${prefix}: completed native fetch cannot restart media behind drawer`, state);
+          await page.evaluate(() => closeDrawer());
+          state = await page.evaluate(() => readPlaybackFixture('main'));
+          check(state.calls > 0 && !state.paused && state.gate, `${prefix}: resolved native media resumes after close`, state);
+        }
+        await page.waitForFunction(() => !!frameForChapter(current+1), null, {timeout:10000});
+        await page.evaluate(() => makePlaybackFixture('prefetched', frameForChapter(current+1)));
+        state = await page.evaluate(() => readPlaybackFixture('prefetched'));
+        check(state.calls === 0 && state.paused && !state.gate, `${prefix}: prefetched chapter stays ineligible even with visible holder`, state);
+        await page.evaluate(() => {
+          openDrawer('contents'); closeDrawer(); window.__onPause(); window.__onResume();
+        });
+        state = await page.evaluate(() => readPlaybackFixture('prefetched'));
+        check(state.calls === 0 && state.paused && !state.gate, `${prefix}: resumption does not start inactive chapter`, state);
+        await page.evaluate(() => loadChapter(current+1,'start'));
+        await page.waitForFunction(() => current === 1 && !activeNavigation);
+        state = await page.evaluate(() => readPlaybackFixture('prefetched'));
+        check(state.calls > 0 && !state.paused && state.gate, `${prefix}: activating prepared chapter permits its widget`, state);
+        await page.evaluate(() => {
+          resetPlaybackCalls('main');
+          playbackFixtures.main.iframe.contentDocument.querySelector('video').play();
+          resumeVisibleWidgets();
+        });
+        state = await page.evaluate(() => readPlaybackFixture('main'));
+        check(state.calls === 0 && state.paused && !state.gate, `${prefix}: outgoing chapter cannot restart from retained callback`, state);
+        await page.close();
+      }
+    }
+  } catch(error) { failed++; console.error('[FAIL] harness',error); }
+  finally {
+    for(const response of pendingMedia.splice(0)) response.end();
+    await browser.close(); server.close();
+  }
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exitCode = failed ? 1 : 0;
+})().catch(error=>{console.error(error);server.close();process.exitCode=1;});

@@ -27,3 +27,24 @@ Validation is recorded below after running the relocated checks. No phone action
 ## 30 September 2026 — Local Git baseline
 
 Confirmed that Hermes already had Git but Sol did not. Initialized a separate repository in Sol on `main` and reused Hermes's existing local commit identity without changing global Git configuration. Added workstation/editor exclusions to `.gitignore`; copied source, tests, documentation, fonts and design references form the initial baseline. EPUBs, APKs, unpacked books, build caches and generated validation output are ignored and remain available locally. No remote or device actions were involved.
+
+## 30 September 2026 — Persistent drawer playback suppression
+
+Request: implement Astra's advice to keep widget playback suppressed throughout drawer opening, loading callbacks and app background/foreground transitions, using one eligibility check that includes native-media permission.
+
+Reproduced the original failure in a browser: with Contents open, an intersection callback and a shell foreground event each called `play()` again after the initial pause. The new regression harness also failed against the original Git baseline. A subsequent same-task insertion test found a second gap: a newly appended video could play before its MutationObserver installed the instance handler; this was reproduced and fixed as well.
+
+Added `canPlayMedia()` as the shared permission check. It requires the active chapter's current document, a connected visible widget (at least 25% intersection), foreground app/document state and a closed drawer. Native pause/resume updates explicit app playback state even when WebView visibility has not changed. Drawer opening revokes eligibility before pause callbacks run.
+
+Widget load, visibility, touch, intersection, resume and finished-moment replay paths use that check. `__hpWidgetCanPlay` is now a live getter rather than a visibility-only value that callbacks can overwrite. Native media checks permission before resolving a source and again after the asynchronous fetch. Widget document prototype guards and capturing play-event handlers cover media created and played before observer delivery, including native autoplay. Visible media in a prepared chapter resumes when that chapter becomes active; inactive or detached widgets stay ineligible. Audio and video use the same policy.
+
+Changes are synchronized across `HP-Library/reader.js`, `original-theme/reader.js` and Android engine assets. The reader's navigation and rendering behavior remains covered by the inherited suites.
+
+Fresh validation:
+
+- `verify-widget-playback.cjs`: 114 passed across both shells and browser/native-resolver modes. Covers reentrant pause callbacks, late widget loading, dynamic media before observer delivery, autoplay events, drawer-preserving background/foreground transitions, pending native fetches, visibility thresholds, prepared/outgoing chapters and normal resumption after close.
+- All six inherited suites: 371 passed. Total: 485 checks, zero failures.
+- Offline Android build passed; `Pensieve-Reader-Test.apk` rebuilt. APK engine contents verified against Sol source.
+- Git whitespace checks and JavaScript syntax passed. Logs and results are under `verification/sol-validation/`.
+
+The lifecycle harness uses instrumented media inside real Chromium iframes and exercises the actual native blob-resolution code. This round did not install or test on a physical phone. The separate translucency report remains unconfirmed and deferred per the user's clarification.

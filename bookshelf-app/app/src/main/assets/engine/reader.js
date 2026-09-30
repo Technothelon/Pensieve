@@ -61,6 +61,32 @@ try { NATIVE?.setChromeVisible(!document.body.classList.contains("tb-hidden")); 
 
 const INTERACTIVE_SELECTOR = 'video, audio, button, input, select, textarea, .hp-widget, a[href]';
 
+const VISIBLE_WIDGETS = new Set();   // holders currently ≥25% on screen
+// Native onPause can precede (or replace) the WebView visibility event.
+let appPlaybackVisible = !document.hidden;
+function isDrawerOpen() {
+  return !!document.getElementById("toc")?.classList.contains("open");
+}
+function canPlayMedia(doc, holder = null) {
+  if (!appPlaybackVisible || document.hidden || !doc || doc.hidden || isDrawerOpen()) return false;
+  try {
+    // Climb the frame chain: widget media is nested inside a chapter frame.
+    // Check document identity too, so callbacks from replaced documents fail.
+    let ancestorDoc = doc;
+    for (let depth = 0; depth < 4; depth++) {
+      const frame = ancestorDoc.defaultView?.frameElement;
+      if (!frame || frame.contentDocument !== ancestorDoc) return false;
+      holder ||= frame.closest(".hp-widget");
+      if (frame === curFrame()) {
+        return !holder || (holder.isConnected && holder.ownerDocument === ancestorDoc && VISIBLE_WIDGETS.has(holder));
+      }
+      ancestorDoc = frame.ownerDocument;
+      if (ancestorDoc.hidden) return false;
+    }
+  } catch (_) {}
+  return false;
+}
+
 function pauseAllMedia() {
   function pauseDoc(d) {
     if (!d) return;
@@ -87,12 +113,30 @@ function pauseAllMedia() {
 }
 window.pauseAllMedia = pauseAllMedia;
 
-/* Android WebView's appassets media stream can stall even though fetching the
- * same URL succeeds. Resolve media to a document-owned blob only when playback
- * is requested; desktop/browser reading keeps the original URL path. */
+/* Enforce the same playback permission on both browser and native media.
+ * Android WebView's appassets media stream can stall even though fetching the
+ * same URL succeeds, so only native playback resolves to document-owned blobs;
+ * desktop/browser reading keeps the original URL path. */
 function installNativeMedia(doc, startAutoplay = true) {
-  if ((!NATIVE && !window.__testNativeMedia) || !doc?.defaultView || doc.__nativeMediaInstalled) return;
+  if (!doc?.defaultView || doc.__nativeMediaInstalled) return;
+  const resolveNatively = !!NATIVE || !!window.__testNativeMedia;
+  if (!resolveNatively && !doc.defaultView.frameElement?.closest(".hp-widget")) return;
   doc.__nativeMediaInstalled = true;
+  // New media can be inserted and played in the same task, before the mutation
+  // observer installs its instance resolver. Gate the document's prototype and
+  // capture native autoplay events as well, so that gap cannot permit playback.
+  const mediaPrototype = doc.defaultView.HTMLMediaElement.prototype;
+  const documentPlay = mediaPrototype.play;
+  mediaPrototype.play = function (...args) {
+    return canPlayMedia(doc) ? documentPlay.apply(this, args) : Promise.resolve();
+  };
+  doc.addEventListener('play', event => {
+    const media = event.target;
+    if (!canPlayMedia(doc) && media?.matches?.('audio,video')) {
+      if (!media.paused) media.__autoPaused = true;
+      media.pause();
+    }
+  }, true);
   const objectUrls = new Set();
   const release = () => {
     for (const url of objectUrls) doc.defaultView.URL.revokeObjectURL(url);
@@ -132,7 +176,7 @@ function installNativeMedia(doc, startAutoplay = true) {
           media.__blobUrl = null;
         }
         media.__resolveGen = (media.__resolveGen || 0) + 1;
-        media.__ready = false;
+        media.__ready = !resolveNatively;
         media.__declaredSource = currentDeclared;
       }
     };
@@ -145,29 +189,14 @@ function installNativeMedia(doc, startAutoplay = true) {
     media.__nativeMediaResolver = true;
     media.__resolveGen = 0;
     media.__declaredSource = getDeclaredSource(media);
-    media.__ready = media.currentSrc.startsWith('blob:');
+    media.__ready = !resolveNatively || media.currentSrc.startsWith('blob:');
 
     const nativePlay = media.play.bind(media);
     let resolving = null;
-    /* Widget videos live one frame deeper (chapter → widget iframe), so a
-     * direct frameElement===curFrame check permanently forbade playback and
-     * users saw still poster frames instead of video. Climb the frame chain:
-     * allowed when any ancestor frame is the live chapter. */
-    const mayPlay = () => {
-      if (document.hidden || doc.hidden) return false;
-      try {
-        let f = doc.defaultView?.frameElement || null;
-        for (let depth = 0; f && depth < 4; depth++) {
-          if (typeof curFrame === "function" && f === curFrame()) {
-            return doc.defaultView?.__hpWidgetCanPlay !== false;
-          }
-          f = f.ownerDocument?.defaultView?.frameElement || null;
-        }
-      } catch (_) { return false; }
-      return false;
-    };
+    const mayPlay = () => canPlayMedia(doc);
 
     const resolveMedia = async () => {
+      if (!resolveNatively) return;
       checkSourceChange();
       if (media.__ready) return;
       if (resolving) return resolving;
@@ -195,7 +224,11 @@ function installNativeMedia(doc, startAutoplay = true) {
       try { await resolving; } finally { if (gen === media.__resolveGen) resolving = null; }
     };
 
-    media.play = () => resolveMedia().then(() => mayPlay() ? nativePlay() : undefined);
+    media.play = () => {
+      if (!mayPlay()) return Promise.resolve();
+      // Permission can change while the native media fetch is outstanding.
+      return resolveMedia().then(() => mayPlay() ? nativePlay() : undefined);
+    };
     media.addEventListener('pause', () => {
       if (!media.__autoPaused) media.__userPaused = true;
       media.__autoPaused = false;
@@ -208,11 +241,17 @@ function installNativeMedia(doc, startAutoplay = true) {
       if (!media.__ready) media.play().catch(() => {});
     }, { passive: true });
     media.addEventListener('play', () => {
+      if (!mayPlay()) {
+        if (!media.paused) media.__autoPaused = true;
+        media.pause();
+        return;
+      }
       checkSourceChange();
       if (!media.__ready) {
+        media.__autoPaused = true;
         media.pause();
         media.play().catch(() => {});
-      } else if (!mayPlay()) media.pause();
+      }
     });
     media.addEventListener('emptied', () => {
       checkSourceChange();
@@ -881,6 +920,7 @@ window.addEventListener('pageshow', () => {
  * (no animation that can't run hidden); resume re-asserts resting positions
  * and force-settles any orphaned 'settling' op instead of wedging. */
 window.__onPause = function () {
+  appPlaybackVisible = false;
   __hiddenAt = Date.now();
   try { if (typeof finalizeSelection === "function") finalizeSelection('commit'); } catch (_) {}
   try { saveReadingPosition(); } catch (_) {}
@@ -894,6 +934,7 @@ window.__onPause = function () {
   return true;
 };
 window.__onResume = function () {
+  appPlaybackVisible = !document.hidden;
   try {
     // A drag can never survive a lock — double-guard in case pause was missed.
     if (activeNavigation && activeNavigation.phase === 'dragging') {
@@ -953,6 +994,7 @@ window.__onResume = function () {
       schedule(() => { try { updateGlobalProgress(); } catch (_) {} });
     } catch (_) {}
   } catch (_) {}
+  try { resumeVisibleWidgets(); } catch (_) {}
   return true;
 };
 
@@ -1267,6 +1309,7 @@ function completeNavigation(op) {
   transitioning = false;
   slideActive = false;
   slideDirGlobal = 0;
+  try { resumeVisibleWidgets(); } catch (_) {}
   scheduleNeighborPrep(300);
 }
 
@@ -1303,6 +1346,7 @@ function cancelNavigation(op, reason) {
   transitioning = false;
   slideActive = false;
   slideDirGlobal = 0;
+  try { resumeVisibleWidgets(); } catch (_) {}
   scheduleNeighborPrep(300);
 }
 
@@ -2213,6 +2257,14 @@ function mountWidget(holder, bundle, w, h) {
     const wd = wf.contentDocument;
     if (!wd) return;
     try { fit(); } catch (_) {}
+    // A live getter also gates the converted widget's own resize/load retries.
+    // No callback may restore a stale visibility-only permission behind a drawer.
+    try {
+      Object.defineProperty(wd.defaultView, "__hpWidgetCanPlay", {
+        configurable: true,
+        get: () => canPlayMedia(wd, holder)
+      });
+    } catch (_) {}
     installNativeMedia(wd, false);
     /* Kick visible autoplay here: the intersection entry often fired before
      * the widget document (and its <video> nodes) existed, so there was
@@ -2226,29 +2278,22 @@ function mountWidget(holder, bundle, w, h) {
                   Math.max(0, Math.min(r.right, vww) - Math.max(r.left, 0));
       if (vis >= area * 0.25) {
         try { VISIBLE_WIDGETS.add(holder); } catch (_) {}
-        try { wd.defaultView.__hpWidgetCanPlay = true; } catch (_) {}
-        wd.querySelectorAll("video").forEach(v => {
-          try { v.muted = true; v.play().catch(() => {}); } catch (_) {}
-        });
-      }
+      } else VISIBLE_WIDGETS.delete(holder);
     } catch (_) {}
-    /* tell the widget's own autoplay logic whether it may play right now
-     * (converter routes its .play() calls through __hpWidgetCanPlay) */
-    try { wd.defaultView.__hpWidgetCanPlay = VISIBLE_WIDGETS.has(holder); } catch (e) {}
     const videos = wd.querySelectorAll("video");
-    const visible = () => VISIBLE_WIDGETS.has(holder);
-    const pause = () => wd.querySelectorAll('audio,video').forEach(media => media.pause());
+    const tryPlay = () => playWidgetMedia(wd, holder);
+    const pause = () => pauseWidgetMedia(wd);
     wd.defaultView.addEventListener('pagehide', pause, { once: true });
     wd.addEventListener('visibilitychange', () => {
-      if (wd.hidden) pause();
-      else if (visible()) wd.querySelectorAll('video').forEach(v => v.play().catch(() => {}));
+      if (!canPlayMedia(wd, holder)) pause();
+      else tryPlay();
     });
     /* Chromium natively autoplays muted videos on load regardless of JS,
      * and widget code retries via resize handlers — so enforce visibility
      * for a while after mount. Off-screen moments stay dark until scrolled
      * into view (the IntersectionObserver flips the gate back). */
     const enforce = () => {
-      if (!visible()) wd.querySelectorAll("video").forEach(v => { try { v.pause(); } catch (e) {} });
+      if (!canPlayMedia(wd, holder)) pause();
     };
     enforce();
     setTimeout(enforce, 400);
@@ -2256,12 +2301,9 @@ function mountWidget(holder, bundle, w, h) {
     videos.forEach((v) => {
       v.muted = true; v.setAttribute("playsinline", "");
       v.loop = v.hasAttribute("loop");
-      const tryPlay = () => { if (visible()) v.play().catch(() => {}); };
-      tryPlay();   // only if already on screen; the observer handles the rest
-      wd.defaultView.addEventListener("touchstart", () => {
-        v.muted = true; v.play().catch(() => {});
-      }, { once: true, passive: true });
     });
+    tryPlay();   // only if eligible; the observer handles the rest
+    wd.defaultView.addEventListener("touchstart", tryPlay, { once: true, passive: true });
     const wgt = wd.defaultView.widget;
     if (wgt) {
       try { wgt.didEnterWidgetMode && wgt.didEnterWidgetMode(); } catch (e) {}
@@ -3078,6 +3120,7 @@ function buildToc() {
   try { if (typeof updateTocHighlight === 'function') updateTocHighlight(); } catch (_) {}
 }
 function openDrawer(tab) {
+  tocEl.classList.add("open"); // revoke playback before any pause/load callbacks
   // Covered widgets keep compositing live video surfaces under the fading
   // scrim, which flickers on video pages: park all playback while open.
   try { pauseAllWidgets(); } catch (_) {}
@@ -3086,7 +3129,6 @@ function openDrawer(tab) {
   // Drawer stays laid out while closed (visibility, not display:none):
   // hidden=false once, then .open toggles — no first-layout flash.
   tocEl.hidden = false;
-  tocEl.classList.add("open");
   scrim.hidden = false;
   requestAnimationFrame(() => requestAnimationFrame(() => scrim.classList.add("open")));
   switchDrawerTab(tab || "contents", false);
@@ -3455,7 +3497,24 @@ function updateBmActive() {
 
 /* ---------- lazy widget playback (only visible moments run) ---------- */
 
-const VISIBLE_WIDGETS = new Set();   // holders currently ≥25% on screen
+function pauseWidgetMedia(doc) {
+  doc.querySelectorAll("audio,video").forEach(media => {
+    try {
+      if (!media.paused) media.__autoPaused = true;
+      media.pause();
+    } catch (_) {}
+  });
+}
+function playWidgetMedia(doc, holder) {
+  if (!canPlayMedia(doc, holder)) return;
+  doc.querySelectorAll("audio,video").forEach(media => {
+    try {
+      if (media.ended) media.currentTime = 0;
+      media.muted = true;
+      media.play().catch(() => {});
+    } catch (_) {}
+  });
+}
 /* Replay finished moments on re-entry. Finite CSS animations (eyes that
  * blink once, then vanish) leave nothing running behind — finished ones
  * are even pruned from getAnimations() — and an ended <video> ignores
@@ -3467,10 +3526,11 @@ const VISIBLE_WIDGETS = new Set();   // holders currently ≥25% on screen
  * load. The class toggle mirrors Apple's own reLoadWdgt convention,
  * present in every widget of both books; elsewhere it is a no-op. */
 function replayFinishedMoment(holder) {
+  if (!canPlayMedia(holder.ownerDocument, holder)) return;
   for (const f of holder.querySelectorAll("iframe")) {
     let wd = null;
     try { wd = f.contentDocument; } catch (_) {}
-    if (!wd) continue;
+    if (!canPlayMedia(wd, holder)) continue;
     try {
       for (const v of wd.querySelectorAll("video")) {
         if (v.ended) { try { v.currentTime = 0; } catch (_) {} }
@@ -3496,27 +3556,21 @@ function replayFinishedMoment(holder) {
 }
 function handleWidgetEntries(entries) {
   for (const en of entries) {
-    const vids = [];
-    en.target.querySelectorAll("iframe").forEach((f) => {
-      try { f.contentDocument.querySelectorAll("video").forEach(v => vids.push(v)); } catch (e) {}
-    });
-    if (en.isIntersecting) {
+    if (en.isIntersecting && en.intersectionRatio >= 0.25) {
       VISIBLE_WIDGETS.add(en.target);
-      en.target.querySelectorAll("iframe").forEach((f) => {
-        try { f.contentWindow.__hpWidgetCanPlay = true; } catch (e) {}
-      });
-      if (en.target.__hpWasHidden) {
+      if (canPlayMedia(en.target.ownerDocument, en.target) && en.target.__hpWasHidden) {
         en.target.__hpWasHidden = false;
         replayFinishedMoment(en.target);
       }
-      vids.forEach(v => { v.muted = true; v.play().catch(()=>{}); });
+      en.target.querySelectorAll("iframe").forEach(f => {
+        try { playWidgetMedia(f.contentDocument, en.target); } catch (_) {}
+      });
     } else {
       VISIBLE_WIDGETS.delete(en.target);
       en.target.__hpWasHidden = true;
       en.target.querySelectorAll("iframe").forEach((f) => {
-        try { f.contentWindow.__hpWidgetCanPlay = false; } catch (e) {}
+        try { pauseWidgetMedia(f.contentDocument); } catch (_) {}
       });
-      vids.forEach(v => v.pause());
     }
   }
 }
@@ -3548,21 +3602,18 @@ function pauseAllWidgets() {
   for (const f of frames) {
     try {
       f.contentDocument.querySelectorAll(".hp-widget iframe").forEach((g) => {
-        g.contentDocument.querySelectorAll("video").forEach(v => v.pause());
+        pauseWidgetMedia(g.contentDocument);
       });
     } catch (e) {}
   }
 }
 function resumeVisibleWidgets() {
   for (const holder of VISIBLE_WIDGETS) {
+    if (!holder.isConnected) { VISIBLE_WIDGETS.delete(holder); continue; }
+    if (!canPlayMedia(holder.ownerDocument, holder)) continue;
     holder.querySelectorAll('iframe').forEach(frame => {
       try {
-        frame.contentWindow.__hpWidgetCanPlay = true;
-        frame.contentDocument.querySelectorAll('video').forEach(video => {
-          if (video.ended) { try { video.currentTime = 0; } catch (_) {} }
-          video.muted = true;
-          video.play().catch(() => {});
-        });
+        playWidgetMedia(frame.contentDocument, holder);
       } catch (_) {}
     });
     try { replayFinishedMoment(holder); } catch (_) {}

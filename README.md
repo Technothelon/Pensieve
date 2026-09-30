@@ -38,6 +38,7 @@ node verification/verify-muse-three-frames.cjs
 node verification/verify-swipe-freeze-and-prefetch.cjs
 node verification/verify-drawer-swipe-and-paged.cjs
 node verification/verify-system-hardening.cjs
+node verification/verify-widget-playback.cjs
 ```
 
 The build copies the five primary engine files into Android assets, then writes `Pensieve-Reader-Test.apk`. `build-reader-muse.sh` remains as a compatibility wrapper. The debug package remains `com.bookshelf.reader.parity`; installing it updates that existing test app. No device installation was performed during this handoff.
