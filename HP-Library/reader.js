@@ -1931,8 +1931,21 @@ function scrollToMatch(doc, text) {
 
 /* ---------- chapter enhancement ---------- */
 
+function markIllustrationParagraphs(doc) {
+  for (const p of doc.querySelectorAll("p")) {
+    const image = p.children.length === 1 ? p.firstElementChild : null;
+    // :only-child ignores text nodes. Be conservative about publisher markup:
+    // only a direct image, whitespace (including XHTML CDATA), and comments.
+    const imageOnly = image?.localName === "img" && [...p.childNodes].every(node =>
+      node === image || node.nodeType === Node.COMMENT_NODE ||
+      ((node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) && !node.textContent.trim()));
+    p.toggleAttribute("data-reader-illustration", imageOnly);
+  }
+}
+
 function enhanceChapter(doc) {
   if (!doc.body) return;
+  markIllustrationParagraphs(doc);
 
   if (!doc.documentElement.lang && !doc.documentElement.getAttributeNS("http://www.w3.org/XML/1998/namespace","lang") && bookLanguage) doc.documentElement.lang = bookLanguage;
   const enhanced = !!doc.querySelector('object[data-bundle-path]') || [...doc.querySelectorAll('link[href]')].some(l => /ibooks/i.test(l.href));
@@ -2033,10 +2046,9 @@ img,video{max-width:100%!important}
  * never receive READER_CSS (with its own height:auto). Without this,
  * any image wider than the column renders vertically stretched. */
 img{height:auto!important}
-/* Sole-child illustration paragraphs center regardless of the paragraph's
- * text-align (our own justify override and alignment settings otherwise
- * left-align them). :only-child needs no :has support. */
-body > p > img:only-child{display:block!important;margin-left:auto!important;margin-right:auto!important}
+/* Center only paragraphs verified to contain an image and no meaningful
+ * sibling content. The marker survives moving into/out of paged columns. */
+p[data-reader-illustration] > img{display:block!important;margin-left:auto!important;margin-right:auto!important}
 sup{vertical-align:top!important}sub{vertical-align:bottom!important}
 aside[epub\\:type="footnote"]{display:none}
 `;

@@ -165,7 +165,7 @@ ok(hp.includes('Climb the frame chain'), 'nested widget videos pass play-permiss
 
 // --- Round 53: illustration aspect + centering (generic, all books) ---
 ok(hp.includes('img{height:auto!important}'), 'generic CSS pins img height auto (fixed pt heights cannot stretch)');
-ok(hp.includes('body > p > img:only-child'), 'sole-child illustrations center as blocks regardless of paragraph alignment');
+ok(hp.includes('p[data-reader-illustration] > img{display:block') && hp.includes('markIllustrationParagraphs(doc);'), 'verified image-only paragraphs center as blocks regardless of paragraph alignment');
 
 // --- Round 54: HP design identity is per-book, not per-chapter ---
 ok(hp.includes("BOOK_TITLE.includes('Harry Potter')") && !hp.includes("dropcap-parent, object[data-bundle-path]"), 'hpBook gates on title alone: marker-less chapters get the same normalized headings');
