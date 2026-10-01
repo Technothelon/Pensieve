@@ -253,6 +253,80 @@ function check(ok, label, state) {
         });
         state = await page.evaluate(() => readPlaybackFixture('main'));
         check(state.calls === 0 && state.paused && !state.gate, `${prefix}: outgoing chapter cannot restart from retained callback`, state);
+
+        // Retirement can deliver a visibility event after another chapter is
+        // active. It must pause the old subtree without stopping live media.
+        if (native) {
+          state = await page.evaluate(async () => {
+            resumeVisibleWidgets();
+            await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+            resetPlaybackCalls('prefetched');
+            const oldDoc = playbackFixtures.main.holder.ownerDocument;
+            if (!oldDoc.__nativeMediaInstalled) throw new Error('chapter visibility handler not installed');
+            for (const id of ['main', 'late']) {
+              playbackFixtures[id].iframe.contentDocument.querySelectorAll('audio,video').forEach(m => { m.__playing = true; });
+            }
+            Object.defineProperty(oldDoc, 'hidden', {configurable:true,value:true});
+            oldDoc.dispatchEvent(new oldDoc.defaultView.Event('visibilitychange'));
+            const result = {active:readPlaybackFixture('prefetched'),oldMain:readPlaybackFixture('main'),oldLate:readPlaybackFixture('late')};
+            delete oldDoc.hidden;
+            return result;
+          });
+          check(state.active.calls === 0 && !state.active.paused && state.active.gate, `${prefix}: retired chapter visibility cannot pause active chapter`, state);
+          check(state.oldMain.paused && state.oldLate.paused, `${prefix}: hidden chapter pauses media in both nested widget documents`, state);
+        }
+        state = await page.evaluate(async () => {
+          resumeVisibleWidgets();
+          await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+          resetPlaybackCalls('prefetched');
+          const oldDoc = playbackFixtures.main.iframe.contentDocument;
+          oldDoc.querySelectorAll('audio,video').forEach(m => { m.__playing = true; });
+          Object.defineProperty(oldDoc, 'hidden', {configurable:true,value:true});
+          oldDoc.dispatchEvent(new oldDoc.defaultView.Event('visibilitychange'));
+          const result = {active:readPlaybackFixture('prefetched'),old:readPlaybackFixture('main')};
+          delete oldDoc.hidden;
+          return result;
+        });
+        check(state.active.calls === 0 && !state.active.paused && state.active.gate, `${prefix}: retired widget visibility cannot pause active chapter`, state);
+        check(state.old.paused, `${prefix}: retired widget visibility still pauses its own media`, state);
+        await page.evaluate(() => { resumeVisibleWidgets(); });
+        await page.evaluate(() => makePlaybackFixture('sibling'));
+        state = await page.evaluate(() => ({first:readPlaybackFixture('prefetched'),sibling:readPlaybackFixture('sibling')}));
+        check([state.first,state.sibling].every(s=>!s.paused&&s.gate), `${prefix}: both active widgets play before scoped hiding`, state);
+        state = await page.evaluate(() => {
+          resetPlaybackCalls('sibling');
+          const doc = playbackFixtures.prefetched.iframe.contentDocument;
+          Object.defineProperty(doc, 'hidden', {configurable:true,value:true});
+          doc.dispatchEvent(new doc.defaultView.Event('visibilitychange'));
+          const result = {hidden:readPlaybackFixture('prefetched'),sibling:readPlaybackFixture('sibling')};
+          delete doc.hidden;
+          return result;
+        });
+        check(state.hidden.paused && !state.hidden.gate, `${prefix}: active widget hiding revokes permission and pauses it`, state);
+        check(state.sibling.calls === 0 && !state.sibling.paused && state.sibling.gate, `${prefix}: hidden widget cannot pause its active sibling`, state);
+        state = await page.evaluate(() => {
+          resumeVisibleWidgets(); window.__onPause();
+          return {first:readPlaybackFixture('prefetched'),sibling:readPlaybackFixture('sibling')};
+        });
+        check([state.first,state.sibling].every(s=>s.paused&&!s.gate), `${prefix}: actual app-pause handler still suppresses both active widgets`, state);
+        state = await page.evaluate(async () => {
+          window.__onResume();
+          await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+          return {first:readPlaybackFixture('prefetched'),sibling:readPlaybackFixture('sibling')};
+        });
+        check([state.first,state.sibling].every(s=>!s.paused&&s.gate), `${prefix}: app-resume handler restores both eligible widgets`, state);
+        state = await page.evaluate(() => {
+          Object.defineProperty(document,'hidden',{configurable:true,value:true});
+          document.dispatchEvent(new Event('visibilitychange'));
+          return {first:readPlaybackFixture('prefetched'),sibling:readPlaybackFixture('sibling')};
+        });
+        check([state.first,state.sibling].every(s=>s.paused&&!s.gate), `${prefix}: reader-page hiding still pauses the whole reader`, state);
+        state = await page.evaluate(async () => {
+          delete document.hidden; document.dispatchEvent(new Event('visibilitychange'));
+          await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+          return {first:readPlaybackFixture('prefetched'),sibling:readPlaybackFixture('sibling')};
+        });
+        check([state.first,state.sibling].every(s=>!s.paused&&s.gate), `${prefix}: reader-page foreground restores eligible active widgets`, state);
         await page.close();
       }
     }

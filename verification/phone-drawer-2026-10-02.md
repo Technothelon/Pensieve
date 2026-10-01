@@ -4,6 +4,8 @@ Tested the reader at `6f8ed6f`, including the pending edition-detection (`240d2d
 
 **Result: the targeted drawer and edition checks passed. Supplementary repeated chapter navigation exposed one reproducible playback defect, recorded below and left outstanding. This is not an overall clean test result.** No reader source was changed during this verification.
 
+Follow-up: the defect recorded here was subsequently [fixed and reverified on the phone](media-visibility-2026-10-02.md). The findings below preserve this earlier build's results.
+
 Device: LXX522, Android 15 / API 35, System WebView 153.0.8010.36. Updated the existing debug package `com.bookshelf.reader.parity` in place. Its eight imported books were retained. The installed APK matches `Pensieve-Reader-Test.apk` byte-for-byte (SHA-256 `c37f7e531fceacf775befff6babbcb9a0a1d2f423ab1ba2fd40701ae3294d779`). All five running engine assets match the APK and Android source assets.
 
 ## Drawer behavior and access

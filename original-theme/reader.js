@@ -89,27 +89,28 @@ function canPlayMedia(doc, holder = null) {
   return false;
 }
 
+function pauseDocumentMedia(doc) {
+  if (!doc) return;
+  try {
+    doc.querySelectorAll('audio, video').forEach(media => {
+      try {
+        if (!media.paused) {
+          media.__autoPaused = true;
+          media.pause();
+        }
+      } catch (_) {}
+    });
+    doc.querySelectorAll('iframe').forEach(frame => {
+      try { pauseDocumentMedia(frame.contentDocument); } catch (_) {}
+    });
+  } catch (_) {}
+}
+
 function pauseAllMedia() {
-  function pauseDoc(d) {
-    if (!d) return;
-    try {
-      d.querySelectorAll('audio, video').forEach(m => {
-        try {
-          if (!m.paused) {
-            m.__autoPaused = true;
-            m.pause();
-          }
-        } catch (_) {}
-      });
-      d.querySelectorAll('iframe').forEach(sub => {
-        try { pauseDoc(sub.contentDocument); } catch (_) {}
-      });
-    } catch (_) {}
-  }
-  pauseDoc(document);
+  pauseDocumentMedia(document);
   if (typeof frames !== "undefined" && Array.isArray(frames)) {
     for (const f of frames) {
-      try { pauseDoc(f?.contentDocument); } catch (_) {}
+      try { pauseDocumentMedia(f?.contentDocument); } catch (_) {}
     }
   }
 }
@@ -147,7 +148,9 @@ function installNativeMedia(doc, startAutoplay = true) {
   doc.defaultView.addEventListener('pagehide', release, { once: true });
   doc.defaultView.addEventListener('unload', release, { once: true });
   doc.addEventListener('visibilitychange', () => {
-    if (doc.hidden) pauseAllMedia();
+    // A retiring/prepared document can hide after another chapter is active.
+    // Pause only its subtree; app/page lifecycle handlers pause the reader.
+    if (doc.hidden) pauseDocumentMedia(doc);
   });
 
   const getDeclaredSource = (el) => {
