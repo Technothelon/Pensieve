@@ -168,7 +168,7 @@ ok(hp.includes('img{height:auto!important}'), 'generic CSS pins img height auto 
 ok(hp.includes('p[data-reader-illustration] > img{display:block') && hp.includes('markIllustrationParagraphs(doc);'), 'verified image-only paragraphs center as blocks regardless of paragraph alignment');
 
 // --- Round 54: HP design identity is per-book, not per-chapter ---
-ok(hp.includes("BOOK_TITLE.includes('Harry Potter')") && !hp.includes("dropcap-parent, object[data-bundle-path]"), 'hpBook gates on title alone: marker-less chapters get the same normalized headings');
+ok(hp.includes('isEnhancedHPEdition = hasHPFont && hasHPMoment') && hp.includes("classList.toggle('hp-enhanced', isEnhancedHPEdition)") && !hp.includes("BOOK_TITLE.includes('Harry Potter')"), 'package identity gates enhanced HP styling consistently, independently of title and chapter markers');
 
 // --- Round 56 note: the per-page hp-toc app hack was reverted in Round 58;
 // index design now ships inside converted books (prepare_book TOC step). ---

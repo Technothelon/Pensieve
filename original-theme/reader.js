@@ -308,6 +308,7 @@ const progressEl = document.getElementById("progress");
 let opfDir = "";                // path of the OPF inside the book, with "/"
 let bookLanguage = "";
 let bookDirection = "ltr";
+let isEnhancedHPEdition = false; // Package identity, resolved once before any chapter loads.
 let preferredBookFlow = "paged";
 const preferredItemFlow = new Map();
 let fixedItems = new Set();
@@ -397,13 +398,24 @@ async function parseSpine() {
   const manifest = {};
   const properties = {};
   let navHref = null;
+  let hasHPFont = false, hasHPMoment = false;
   manifestMediaTypes.clear();
   for (const it of opf.querySelectorAll("manifest > item")) {
-    manifest[it.getAttribute("id")] = it.getAttribute("href");
+    const href = it.getAttribute("href") || "";
+    manifest[it.getAttribute("id")] = href;
     properties[it.getAttribute("id")] = it.getAttribute("properties") || "";
     if ((it.getAttribute("properties") || "").includes("nav"))
-      navHref = it.getAttribute("href");
+      navHref = href;
+    // The enhanced HP packages pair a distinctive decorative font with
+    // B<book>C<chapter>M<moment> widget bundles. Neither a title, an iBooks
+    // stylesheet nor a font/widget alone identifies this edition. Reuse the
+    // manifest already being read; no resource fetch or chapter scan needed.
+    let resource = href.split(/[?#]/)[0];
+    try { resource = decodeURIComponent(resource); } catch (_) {}
+    hasHPFont ||= /(?:^|\/)HarryPotterFawkes\.(?:otf|ttf|woff2?)$/i.test(resource);
+    hasHPMoment ||= /(?:^|\/)B[1-7]C\d+M\d+(?:\.[^/]*)?\.wdgt\//i.test(resource);
   }
+  isEnhancedHPEdition = hasHPFont && hasHPMoment;
   /* Generic relative-path resolution (RFC 3986): resolves `href` the way a
    * browser would from inside `baseDir` — handles "ch01.xhtml", "sub/x.xhtml",
    * "../styles/../xhtml/ch01.xhtml", "./x", leading "/". One resolver shared
@@ -1948,15 +1960,10 @@ function enhanceChapter(doc) {
   markIllustrationParagraphs(doc);
 
   if (!doc.documentElement.lang && !doc.documentElement.getAttributeNS("http://www.w3.org/XML/1998/namespace","lang") && bookLanguage) doc.documentElement.lang = bookLanguage;
-  const enhanced = !!doc.querySelector('object[data-bundle-path]') || [...doc.querySelectorAll('link[href]')].some(l => /ibooks/i.test(l.href));
   const href = doc.defaultView.frameElement?.dataset.href;
-  // Publisher-specific repair belongs only to the converted enhanced edition.
-  // Design identity is per-BOOK (title), never per-chapter: the old marker
-  // check (dropcap/widget/popup) varies chapter to chapter, which left
-  // marker-less chapters in raw 6em publisher type next to normalized ones.
-  const hpBook = BOOK_TITLE.includes('Harry Potter');
-  doc.body.classList.toggle('hp-enhanced', hpBook);
-  if (hpBook && isFrontMatter(href)) doc.body.classList.add("hp-front");
+  // Every chapter, including marker-less ones, uses the same package decision.
+  doc.body.classList.toggle('hp-enhanced', isEnhancedHPEdition);
+  doc.body.classList.toggle('hp-front', isEnhancedHPEdition && isFrontMatter(href));
 
   const style = doc.createElement("style");
   style.id = "hp-reader-style";

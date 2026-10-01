@@ -45,7 +45,8 @@ const server = http.createServer((req,res) => {
     }
     if (file === 'EPUB/package.opf') {
       res.setHeader('Content-Type','application/xml');
-      return res.end(`<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:uuid:image-${book}</dc:identifier><dc:title>${book==='hp'?'Harry Potter Image Fixture':'Generic Image Fixture'}</dc:title><dc:language>en</dc:language></metadata><manifest><item id="xml" href="chapter.xhtml" media-type="application/xhtml+xml"/><item id="html" href="chapter.html" media-type="text/html"/><item id="image" href="image.svg" media-type="image/svg+xml"/></manifest><spine><itemref idref="xml"/><itemref idref="html"/></spine></package>`);
+      const editionResources = book==='hp' ? '<item id="hp-font" href="assets/fonts/HarryPotterFawkes.otf" media-type="application/x-font-otf"/><item id="hp-widget" href="assets/widgets/B1C1M1.fixture.wdgt/index.html" media-type="text/html"/>' : '';
+      return res.end(`<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:uuid:image-${book}</dc:identifier><dc:title>${book==='hp'?'Harry Potter Image Fixture':'Generic Image Fixture'}</dc:title><dc:language>en</dc:language></metadata><manifest><item id="xml" href="chapter.xhtml" media-type="application/xhtml+xml"/><item id="html" href="chapter.html" media-type="text/html"/><item id="image" href="image.svg" media-type="image/svg+xml"/>${editionResources}</manifest><spine><itemref idref="xml"/><itemref idref="html"/></spine></package>`);
     }
     const name = file.replace(/^EPUB\//,'');
     if (['chapter.xhtml','chapter.html','image.svg'].includes(name)) {
@@ -94,6 +95,7 @@ function inlineGeometry(s) {
         await page.addInitScript(({book,initial})=>localStorage.setItem(`hp:${book}:flow`,initial),{book,initial});
         await page.goto(`http://127.0.0.1:${server.address().port}/${theme}/reader.html?book=${book}&root=../__image-paragraphs/`);
         await page.waitForFunction(()=>current>=0&&curFrame()?._readerReady&&!activeNavigation);
+        check(await page.evaluate(hp=>curFrame().contentDocument.body.classList.contains('hp-enhanced')===hp,book==='hp'),`${theme}/${book}: fixture uses the intended typography profile`);
         for(const ch of [0,1]) {
           if(ch!==0){await page.evaluate(ch=>loadChapter(ch),ch);await page.waitForFunction(ch=>current===ch&&curFrame()?._readerReady&&!activeNavigation,ch);}
           for(const mode of [initial,initial==='scroll'?'paged':'scroll',initial]) {

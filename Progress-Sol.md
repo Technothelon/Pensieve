@@ -90,3 +90,17 @@ All nine browser/static suites passed: 913 assertions total (388 new plus the ex
 Updated the connected phone and verified its running reader matches source. A temporary HTML fixture inside the live WebView used production chapter enhancement and layout functions, with real SVG decoding, while the actual book also switched scroll → paged → scroll. Forty-eight additional assertions passed, including source identity and restoration. This is a WebView layout fixture, not a fresh EPUB import through Android's file picker. Removed the fixture, restored storage/settings and native progress, and verified the original chapter, scrollY, text anchor, widget y and progress fraction exactly. Removed the debug-port forward and temporary UI dump. The updated app remains installed at the original position.
 
 Scope and results: `verification/image-paragraphs-2026-09-30.md`; raw fixtures, screenshots, logs and phone backups: ignored `verification/sol-validation/image-paragraphs/`.
+
+## 1 October 2026 — Enhanced HP edition identity from package resources
+
+Request: implement Astra's recommendation to identify the enhanced edition once from information the reader already loads, preserving the approved app-side formatting.
+
+Replaced the Harry Potter title check with `isEnhancedHPEdition`, resolved during the existing OPF manifest loop before any chapter loads. Recognition requires the distinctive `HarryPotterFawkes` font and an HP `B<book>C<chapter>M<moment>…wdgt` resource together, as found in both supplied enhanced editions. Titles, generic iBooks markup, a font alone or a widget alone do not identify this publisher edition. Matching tolerates URL encoding and extension case, and malformed escapes cannot interrupt startup.
+
+Every chapter uses the stored decision, including prepared neighbors, chapters without enhanced markers and front matter. Removed the unused per-chapter detection. All existing formatting CSS and the converter's contents design are unchanged. There are no extra package/resource reads or checks during scrolling. No EPUB changes or reimports are needed. Reader changes are mirrored across both shells and Android assets.
+
+New `verify-edition-profile.cjs`: 432 passed across 36 reader openings in both shells. Nine synthetic package cases include same-title enhanced/ordinary editions, renamed enhanced editions and partial/misleading signatures. Six more fixtures use the actual manifests of the two enhanced and four ordinary sample EPUBs with synthetic chapters. The pre-fix run failed 276 assertions. Checks cover computed typography, notes, front-matter cleanup, marker-less chapters, widget-document loading, title changes after package loading, mode changes, TOC selection, Back and prepared/active chapter consistency. Request logs confirm one OPF read and no signature-resource fetches.
+
+The image suite's enhanced fixture now declares the real package signatures, with four additional assertions confirming the intended profile. All ten suites passed: 1,349 assertions total, zero failures. Counts include repeated browser assertions, instrumented media/integration checks and inherited static checks, not independent end-to-end scenarios.
+
+Offline Android build, packaged engine identity, shared-script parity, JavaScript syntax and Git whitespace checks passed. `Pensieve-Reader-Test.apk` is rebuilt. ADB lists no device, so this round has no physical-phone install/testing. Scope and results: `verification/edition-profile-2026-10-01.md`; raw evidence and logs are ignored under `verification/sol-validation/`.
