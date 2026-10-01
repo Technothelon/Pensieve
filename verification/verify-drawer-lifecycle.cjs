@@ -67,7 +67,7 @@ async function nextFrames(page) {
         document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
         return {reads:drawerPredicateReads,resumes:drawerCallbacks.filter(c=>c.action==='resume').length,hidden:tocEl.hidden};
       });
-      check(state.reads > 0 && state.resumes === 0 && state.hidden, `${theme}: Escape before first opening uses shared state and does not resume widgets`, state);
+      check(state.reads > 0 && state.resumes === 0 && !state.hidden, `${theme}: Escape before first opening uses shared state and does not resume widgets`, state);
 
       state = await page.evaluate(() => { document.getElementById('btn-drawer-contents').click(); return drawerState(); });
       check(matches(state, true), `${theme}: first opening updates drawer and backdrop immediately`, state);

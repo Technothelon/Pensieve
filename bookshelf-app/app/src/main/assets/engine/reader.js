@@ -65,7 +65,7 @@ const VISIBLE_WIDGETS = new Set();   // holders currently ≥25% on screen
 // Native onPause can precede (or replace) the WebView visibility event.
 let appPlaybackVisible = !document.hidden;
 function isDrawerOpen() {
-  // hidden stays false after first use to preserve layout. The open class
+  // Visibility preserves layout from startup. The open class
   // is the shared drawer state for input, toolbar and playback decisions.
   return !!document.getElementById("toc")?.classList.contains("open");
 }
@@ -3142,9 +3142,10 @@ function buildToc() {
 }
 function setDrawerOpen(open) {
   // Keep both surfaces in sync before any media or rendering callbacks run.
-  // After first use, the drawer stays laid out under visibility:hidden.
-  tocEl.hidden = false;
+  // Closed controls stay inert while the drawer remains in layout.
   tocEl.classList.toggle("open", open);
+  tocEl.inert = !open;
+  tocEl.setAttribute("aria-hidden", String(!open));
   scrim.hidden = !open;
   scrim.classList.toggle("open", open);
 }

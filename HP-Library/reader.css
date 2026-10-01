@@ -388,12 +388,14 @@ body.tb-hidden #overflow-menu {
   color: #FFFFFF !important;
   border-left: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: -16px 0 48px rgba(0, 0, 0, 0.45);
-  /* Stay laid out while closed (visibility, not display:none) so opening
-   * never pays first-layout inside the fade frames — that flashed. */
+  /* Lay out the drawer from startup, including while closed. Populating
+   * or rebuilding its lists still requires layout when content changes. */
   visibility: hidden;
+  pointer-events: none;
 }
 #toc.open {
   visibility: visible;
+  pointer-events: auto;
 }
 #toc .panel-heading {
   height: calc(58px + var(--status-bar-height, 0px));
@@ -1823,4 +1825,3 @@ fieldset.setting-fieldset {
   cursor: pointer;
   padding: 0 4px;
 }
-
