@@ -65,6 +65,8 @@ const VISIBLE_WIDGETS = new Set();   // holders currently ≥25% on screen
 // Native onPause can precede (or replace) the WebView visibility event.
 let appPlaybackVisible = !document.hidden;
 function isDrawerOpen() {
+  // hidden stays false after first use to preserve layout. The open class
+  // is the shared drawer state for input, toolbar and playback decisions.
   return !!document.getElementById("toc")?.classList.contains("open");
 }
 function canPlayMedia(doc, holder = null) {
@@ -1885,7 +1887,7 @@ function showToolbar() {
   setTimeout(() => { isChromeToggling = false; }, 350);
   /* Lithium parity (review P1-4): chrome ALWAYS auto-hides when visible */
   tbTimer = setTimeout(() => {
-    if (!aaPanel.hidden || !overflowMenu.hidden || tocEl.classList.contains("open") || !searchOverlay.hidden) { showToolbar(); return; }
+    if (!aaPanel.hidden || !overflowMenu.hidden || isDrawerOpen() || !searchOverlay.hidden) { showToolbar(); return; }
     hideToolbarNow();
   }, TB_AUTOHIDE_MS);
 }

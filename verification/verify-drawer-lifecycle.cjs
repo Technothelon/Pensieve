@@ -42,6 +42,10 @@ async function nextFrames(page) {
       await page.goto(`http://127.0.0.1:${server.address().port}/${theme}/reader.html?book=maleficent&root=../verification/books/`);
       await page.waitForFunction(() => current >= 0 && curFrame()?._readerReady && !activeNavigation);
       await page.evaluate(() => {
+        const drawerPredicate = isDrawerOpen;
+        window.drawerPredicateReads = 0;
+        // Observe the shared predicate without replacing its actual decision.
+        isDrawerOpen = function() { drawerPredicateReads++; return drawerPredicate(); };
         window.drawerState = () => {
           const drawer = document.getElementById('toc'), scrim = document.getElementById('scrim');
           const style = getComputedStyle(scrim);
@@ -58,6 +62,12 @@ async function nextFrames(page) {
       });
       let state = await page.evaluate(() => drawerState());
       check(matches(state, false), `${theme}: initially closed`, state);
+      state = await page.evaluate(() => {
+        drawerPredicateReads = 0; drawerCallbacks.length = 0;
+        document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+        return {reads:drawerPredicateReads,resumes:drawerCallbacks.filter(c=>c.action==='resume').length,hidden:tocEl.hidden};
+      });
+      check(state.reads > 0 && state.resumes === 0 && state.hidden, `${theme}: Escape before first opening uses shared state and does not resume widgets`, state);
 
       state = await page.evaluate(() => { document.getElementById('btn-drawer-contents').click(); return drawerState(); });
       check(matches(state, true), `${theme}: first opening updates drawer and backdrop immediately`, state);
@@ -96,18 +106,52 @@ async function nextFrames(page) {
       await page.waitForTimeout(300);
       state = await page.evaluate(() => drawerState());
       check(matches(state, false), `${theme}: backdrop stays closed after Back`, state);
-      check(await page.evaluate(() => !window.__handleBack()), `${theme}: closed drawer does not consume another Back`);
+      state = await page.evaluate(() => {
+        drawerPredicateReads = 0; drawerCallbacks.length = 0;
+        const handled = window.__handleBack();
+        return {handled,reads:drawerPredicateReads,resumes:drawerCallbacks.filter(c=>c.action==='resume').length,hidden:tocEl.hidden};
+      });
+      check(!state.handled && state.reads > 0 && state.resumes === 0 && !state.hidden, `${theme}: closed, laid-out drawer does not consume another Back or resume widgets`, state);
 
       state = await page.evaluate(() => {
         openDrawer('notes'); document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'})); return drawerState();
       });
       check(matches(state, false), `${theme}: Escape closes drawer and backdrop immediately`, state);
       const extraClose = await page.evaluate(() => {
-        drawerCallbacks.length = 0;
+        drawerPredicateReads = 0; drawerCallbacks.length = 0;
         document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
-        return drawerCallbacks.filter(c => c.action === 'resume').length;
+        document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+        return {reads:drawerPredicateReads,resumes:drawerCallbacks.filter(c => c.action === 'resume').length,hidden:tocEl.hidden};
       });
-      check(extraClose === 0, `${theme}: Escape does not close an already closed drawer`, extraClose);
+      check(extraClose.reads >= 2 && extraClose.resumes === 0 && !extraClose.hidden, `${theme}: repeated Escape uses shared state without closing/resuming the laid-out closed drawer`, extraClose);
+
+      state = await page.evaluate(() => {
+        drawerPredicateReads = 0;
+        const allowed = canPlayMedia(curFrame().contentDocument);
+        return {allowed,reads:drawerPredicateReads,hidden:tocEl.hidden};
+      });
+      check(state.allowed && state.reads > 0 && !state.hidden, `${theme}: playback permission uses shared state and permits the closed, laid-out drawer`, state);
+
+      await page.evaluate(() => openDrawer('contents'));
+      state = await page.evaluate(() => {
+        drawerPredicateReads = 0;
+        const allowed = canPlayMedia(curFrame().contentDocument);
+        return {allowed,reads:drawerPredicateReads};
+      });
+      check(!state.allowed && state.reads > 0, `${theme}: playback permission uses shared state and denies an open drawer`, state);
+
+      // Let the real production auto-hide deadline expire, then the retry
+      // deadline after closing. State snapshots do not call the helper, so
+      // they cannot masquerade as predicate reads by the timer callback.
+      await page.evaluate(() => { showToolbar(); drawerPredicateReads = 0; });
+      await page.waitForTimeout(await page.evaluate(() => TB_AUTOHIDE_MS + 150));
+      state = await page.evaluate(() => ({hidden:document.body.classList.contains('tb-hidden'),reads:drawerPredicateReads,drawerVisible:getComputedStyle(tocEl).visibility}));
+      check(!state.hidden && state.reads > 0 && state.drawerVisible === 'visible', `${theme}: toolbar auto-hide uses shared state and keeps chrome visible while the drawer is open`, state);
+      await page.evaluate(() => { closeDrawer(); showToolbar(); drawerPredicateReads = 0; });
+      await page.waitForFunction(() => document.body.classList.contains('tb-hidden'));
+      state = await page.evaluate(() => ({hidden:document.body.classList.contains('tb-hidden'),reads:drawerPredicateReads,drawerVisible:getComputedStyle(tocEl).visibility,drawerHidden:tocEl.hidden}));
+      check(state.hidden && state.reads > 0 && state.drawerVisible === 'hidden' && !state.drawerHidden, `${theme}: toolbar auto-hide uses shared state and expires after the drawer closes`, state);
+      await page.evaluate(() => showToolbar());
 
       // Actual pointer event on the strip outside the drawer, testing hit targets.
       await page.evaluate(() => openDrawer('contents'));

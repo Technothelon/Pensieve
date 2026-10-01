@@ -163,6 +163,15 @@ function check(ok, label, state) {
         check(state.calls > 0 && !state.paused && state.gate && !state.drawer, `${prefix}: closing drawer resumes eligible media`, state);
         state = await page.evaluate(() => readPlaybackFixture('late'));
         check(state.calls > 0 && !state.paused && state.gate, `${prefix}: late widget also resumes on close`, state);
+        state = await page.evaluate(() => {
+          resetPlaybackCalls('main'); resetPlaybackCalls('late');
+          document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+          document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+          return {main:readPlaybackFixture('main'),late:readPlaybackFixture('late'),hidden:document.getElementById('toc').hidden};
+        });
+        check(!state.hidden && [state.main,state.late].every(s=>s.calls===0&&!s.paused&&s.gate&&!s.drawer), `${prefix}: repeated Escape on closed drawer does not retry already-playing widgets`, state);
+        state = await page.evaluate(() => ({handled:window.__handleBack(),main:readPlaybackFixture('main'),late:readPlaybackFixture('late')}));
+        check(!state.handled && [state.main,state.late].every(s=>s.calls===0&&!s.paused&&s.gate&&!s.drawer), `${prefix}: Back on closed drawer does not consume the event or retry widgets`, state);
         // Native pause without document.hidden changing still has to revoke permission.
         await page.evaluate(() => { window.__onPause(); resetPlaybackCalls('main'); });
         await page.evaluate(attempts.observer);

@@ -104,3 +104,15 @@ New `verify-edition-profile.cjs`: 432 passed across 36 reader openings in both s
 The image suite's enhanced fixture now declares the real package signatures, with four additional assertions confirming the intended profile. All ten suites passed: 1,349 assertions total, zero failures. Counts include repeated browser assertions, instrumented media/integration checks and inherited static checks, not independent end-to-end scenarios.
 
 Offline Android build, packaged engine identity, shared-script parity, JavaScript syntax and Git whitespace checks passed. `Pensieve-Reader-Test.apk` is rebuilt. ADB lists no device, so this round has no physical-phone install/testing. Scope and results: `verification/edition-profile-2026-10-01.md`; raw evidence and logs are ignored under `verification/sol-validation/`.
+
+## 1 October 2026 — Finish shared drawer visibility checks
+
+Request: use one `isDrawerOpen()` helper throughout drawer visibility decisions and verify Escape, Android Back, toolbar auto-hide and playback.
+
+Current-source inspection confirmed that Escape and Back were already migrated in the synchronous drawer fix (`b3e50f5`), and playback eligibility already used the helper. The remaining direct state read was the toolbar auto-hide callback. Replaced it with `isDrawerOpen()` and documented why the drawer's `hidden` flag is not its open state after first use. Audited production scripts: the helper now owns the sole drawer `open`-class read; `tocEl.hidden = false` remains a layout-preserving assignment. Source changes are mirrored across both shells and Android assets.
+
+Expanded the drawer lifecycle harness to observe the helper without changing its decision. It verifies Escape before first opening and repeated Escape after closing; closed Back makes no resume callback; active-chapter playback eligibility uses the helper; real 4.5-second auto-hide deadlines retain toolbar visibility while open and hide it after closing. Before the migration, 46 assertions passed and four failed on bypassed toolbar predicate reads, while visible behavior was already correct. After the migration, all 50 passed.
+
+Expanded the widget harness to check repeated Escape and Back on a closed drawer with two active widget frames. Neither retries instrumented media playback; these checks pass in both shells and browser/native-resolver modes. Existing late-loading, background/foreground, active-chapter and asynchronous native-permission checks remain green: 122 assertions. Drawer swipe/paged checks (58) and inherited static checks (125) also passed. This round's focused total is 355 assertions, zero failures, not independent end-to-end scenarios.
+
+Offline Android build, packaged engine identity, shared-script parity, syntax and Git whitespace checks passed. APK rebuilt. Back's reader handler is verified in Chromium; ADB lists no device, so there is no fresh physical Android install/key-event test. Scope and results: `verification/drawer-visibility-2026-10-01.md`; ignored evidence logs use `verification/sol-validation/drawer-visibility*`.
