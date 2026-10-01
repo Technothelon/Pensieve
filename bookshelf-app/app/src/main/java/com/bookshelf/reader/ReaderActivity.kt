@@ -116,18 +116,10 @@ class ReaderActivity : AppCompatActivity() {
                         val href = item.getAttribute("href").takeIf { it.isNotBlank() } ?: continue
                         val mediaType = item.getAttribute("media-type").takeIf { it.isNotBlank() } ?: continue
                         val cleanHref = href.substringBefore('#').substringBefore('?')
-                        val decodedHref = try {
-                            java.net.URLDecoder.decode(cleanHref, "UTF-8")
-                        } catch (_: Exception) { cleanHref }
-                        val itemFile = File(opfDir, decodedHref).canonicalFile
-                        if (itemFile.path.startsWith(bookDirCanonical.path)) {
-                            val relToBooks = itemFile.relativeTo(booksDirCanonical).path.replace('\\', '/')
-                            val relToBook = itemFile.relativeTo(bookDirCanonical).path.replace('\\', '/')
-                            manifestMimes[relToBooks] = mediaType
-                            manifestMimes[relToBook] = mediaType
-                            manifestMimes[cleanHref] = mediaType
-                            manifestMimes[decodedHref] = mediaType
-                        }
+                        val itemFile = BookResourcePaths.resolve(bookDirCanonical, opfDir, cleanHref) ?: continue
+                        // Canonical filenames are unambiguous. Encoded aliases
+                        // can collide with another resource's literal '%' name.
+                        manifestMimes[itemFile.path] = mediaType
                     }
                 }
             }
@@ -210,7 +202,6 @@ class ReaderActivity : AppCompatActivity() {
         loader = WebViewAssetLoader.Builder()
             .setDomain("appassets.androidplatform.net")
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
-            .addPathHandler("/book/", BookFilesHandler())
             .build()
 
         val s: WebSettings = web.settings
@@ -233,8 +224,11 @@ class ReaderActivity : AppCompatActivity() {
             override fun shouldInterceptRequest(
                 view: WebView, request: WebResourceRequest
             ): WebResourceResponse? {
-                if (request.url.host == "appassets.androidplatform.net" && request.url.path?.startsWith("/book/") == true) {
-                    return BookFilesHandler().respond(request.url.path!!.removePrefix("/book/"), request.requestHeaders.entries.firstOrNull { it.key.equals("Range", true) }?.value)
+                // Uri.path and AssetLoader PathHandlers receive decoded paths.
+                // Keep book URLs encoded until our single filesystem boundary.
+                val encodedPath = request.url.encodedPath
+                if (request.url.host == "appassets.androidplatform.net" && encodedPath?.startsWith("/book/") == true) {
+                    return BookFilesHandler().respond(encodedPath.removePrefix("/book/"), request.requestHeaders.entries.firstOrNull { it.key.equals("Range", true) }?.value)
                 }
                 return loader.shouldInterceptRequest(request.url)
             }
@@ -251,19 +245,13 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     /* serve files/books/<id>/... with correct mime types, strictly scoped to bookDirCanonical */
-    private inner class BookFilesHandler : WebViewAssetLoader.PathHandler {
-        override fun handle(path: String): WebResourceResponse = respond(path, null)
-        fun respond(path: String, range: String?): WebResourceResponse {
+    private inner class BookFilesHandler {
+        fun respond(encodedPath: String, range: String?): WebResourceResponse {
             val booksDirCanonical = File(filesDir.canonicalFile, "books")
             val bookDirCanonical = File(booksDirCanonical, bookId).canonicalFile
-            val decodedPath = try {
-                java.net.URLDecoder.decode(path, "UTF-8")
-            } catch (_: Exception) { path }
-            val f = File(booksDirCanonical, decodedPath).canonicalFile
-            if (!f.path.startsWith(bookDirCanonical.path + File.separator) || !f.isFile) return notFound()
-            val canonicalRelBooks = f.relativeTo(booksDirCanonical).path.replace('\\', '/')
-            val canonicalRelBook = f.relativeTo(bookDirCanonical).path.replace('\\', '/')
-            val declaredMime = manifestMimes[canonicalRelBooks] ?: manifestMimes[canonicalRelBook] ?: manifestMimes[decodedPath] ?: manifestMimes[path]
+            val f = BookResourcePaths.resolve(bookDirCanonical, booksDirCanonical, encodedPath) ?: return notFound()
+            if (!f.isFile) return notFound()
+            val declaredMime = manifestMimes[f.path]
             var mime = declaredMime ?: MIME[f.extension.lowercase()] ?: "application/octet-stream"
             // The HP enhanced edition declares iBooks/legacy MIMEs that Chromium
             // cannot render (widget pages as application/x-ibooks-html stay
