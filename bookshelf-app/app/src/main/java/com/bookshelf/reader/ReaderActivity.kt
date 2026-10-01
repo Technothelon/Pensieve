@@ -58,17 +58,13 @@ class ReaderActivity : AppCompatActivity() {
             val bookDir = File(File(filesDir.canonicalFile, "books"), bookId).canonicalFile
             val metaFile = File(bookDir, "meta.json")
             if (!metaFile.isFile) return ""
-            val existing = BookMetaRevision.readRevision(metaFile)
-            if (existing != null) {
-                BookMetaRevision.sweepTemp(metaFile)
-                return existing
-            }
-            val minted = java.util.UUID.randomUUID().toString()
-            // Persisted? Durable: hand it out. Otherwise "" — the reader
+            // Initialize against the latest JSON under the same lock as cover
+            // repair. Concurrent opens must adopt one persisted revision.
+            // Persisted? Hand it out. Otherwise "" — the reader
             // then trusts caches exactly as before revisions existed, and a
             // later successful open migrates (recomputing once) instead of
             // storming a rebuild on every launch.
-            return if (BookMetaRevision.stampRevision(metaFile, minted)) minted else ""
+            return BookMetaRevision.ensureRevision(metaFile) ?: ""
         } catch (_: Exception) {
             return ""
         }

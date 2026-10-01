@@ -92,4 +92,29 @@ class BookMetaRevisionTest {
         assertEquals("rev-2", json.getString("revision"))
         assertEquals("T", json.getString("title"))
     }
+
+    @Test fun initializationCreatesOnceAndPreservesCoverAndUnknownFields() {
+        val meta = writeMeta(metaDir(), """{"id":"b","cover":"cover.png","unknown":[1,2]}""")
+        assertEquals("rev-once", BookMetaRevision.ensureRevision(meta) { "rev-once" })
+        assertEquals("rev-once", BookMetaRevision.ensureRevision(meta) { error("must not mint again") })
+        val json = org.json.JSONObject(meta.readText())
+        assertEquals("cover.png", json.getString("cover"))
+        assertEquals("[1,2]", json.getJSONArray("unknown").toString())
+    }
+
+    @Test fun failedInitializationDoesNotExposeAnUnpersistedRevision() {
+        val dir = metaDir(); val meta = writeMeta(dir, """{"id":"b","cover":"cover.png"}""")
+        val original = meta.readBytes()
+        File(dir, "meta.json.tmp").apply { mkdir(); File(this, "blocker").writeText("keep") }
+        assertNull(BookMetaRevision.ensureRevision(meta) { "not-persisted" })
+        assertArrayEquals(original, meta.readBytes())
+        assertNull(BookMetaRevision.readRevision(meta))
+    }
+
+    @Test fun existingRevisionCanBeAdoptedWithoutWriting() {
+        val meta = writeMeta(metaDir(), """{"id":"b","revision":"existing"}""")
+        val original = meta.readBytes()
+        assertEquals("existing", BookMetaRevision.ensureRevision(meta) { error("must not mint") })
+        assertArrayEquals(original, meta.readBytes())
+    }
 }

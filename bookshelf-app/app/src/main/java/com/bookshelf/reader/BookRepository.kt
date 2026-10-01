@@ -14,8 +14,8 @@ data class BookMeta(
 )
 
 /** Scans files/books/<id>/ for prepared (unpacked) epubs. */
-class BookRepository(context: Context) {
-    private val booksDir = File(context.filesDir, "books")
+class BookRepository internal constructor(private val booksDir: File) {
+    constructor(context: Context) : this(File(context.filesDir, "books"))
 
     fun all(): List<BookMeta> {
         val dirs = booksDir.listFiles()?.filter { it.isDirectory } ?: return emptyList()
@@ -23,26 +23,24 @@ class BookRepository(context: Context) {
             val metaFile = File(dir, "meta.json")
             if (!metaFile.isFile) return@mapNotNull null
             try {
-                val m = JSONObject(metaFile.readText())
+                val m = BookMetadata.read(metaFile) ?: return@mapNotNull null
                 var cover = m.optString("cover").takeIf { it.isNotBlank() }?.let { File(dir, it).canonicalFile }
                     ?.takeIf { it.isFile && it.path.startsWith(dir.canonicalPath + File.separator) && EpubCover.isUsableRaster(it) }
                 // Older imports retained the unpacked EPUB but never persisted its cover.
                 if (cover == null) {
                     val repaired = EpubCover.find(dir, m.optString("opf"))
-                    if (repaired != null) {
-                        cover = repaired
-                        try {
-                            m.put("cover", EpubCover.relativePath(dir, repaired))
-                            metaFile.writeText(m.toString())
-                        } catch (_: Exception) { /* cover remains usable for this scan */ }
-                    }
+                    if (repaired != null) cover = repaired
                 }
                 // Android exposes the same private storage through /data/user/0
                 // and /data/data. Persist a portable path, never a path between aliases.
                 cover?.let { found ->
                     val relative = EpubCover.relativePath(dir, found)
                     if (m.optString("cover") != relative) {
-                        try { m.put("cover", relative); metaFile.writeText(m.toString()) } catch (_: Exception) { }
+                        // Reload under the shared writer's lock, changing only
+                        // cover. A concurrent revision/title update must survive.
+                        // Failed persistence still leaves this book and its
+                        // discovered cover usable for the current scan.
+                        BookMetadata.update(metaFile) { it.put("cover", relative) }
                     }
                 }
                 BookMeta(

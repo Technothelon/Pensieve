@@ -24,6 +24,7 @@ const orig = fs.readFileSync(ORIG_JS, 'utf8');
 const asset = fs.readFileSync(ASSET_JS, 'utf8');
 const kt = fs.readFileSync(KT, 'utf8');
 const ktrev = fs.readFileSync(KT_REV, 'utf8');
+const ktmeta = fs.readFileSync(path.join(path.dirname(KT_REV), 'BookMetadata.kt'), 'utf8');
 
 // --- parity ---
 ok(hp === orig, 'HP-Library and original-theme reader.js identical');
@@ -128,9 +129,12 @@ ok(hp.includes('PHASE1_BATCH') && hp.includes('maybeSavePhase1'), 'phase-1 estim
 ok(hp.includes('body-read failure') || hp.includes('never aborts siblings'), 'failed body reads stay per-chapter, completed work kept');
 ok(kt.includes('contentRevision') && kt.includes('revision'), 'native mints/passes persistent content revision via meta.json');
 ok(!kt.includes('writing directly'), 'no direct-write fallback can defeat the atomic meta update');
-ok(ktrev.includes('out.fd.sync()') && ktrev.includes('renameTo(metaFile)'), 'replacement fsyncs before rename (durable swap)');
+ok(ktrev.includes('BookMetadata.update(metaFile)') && ktmeta.includes('out.fd.sync()') && ktmeta.includes('staged.renameTo(target)') &&
+  ktmeta.indexOf('files.writeAndSync(staged,') >= 0 && ktmeta.indexOf('files.writeAndSync(staged,') < ktmeta.indexOf('files.replace(staged, target)'),
+  'shared metadata writer syncs staging before replacement');
 ok(ktrev.includes('fun stampRevision') && ktrev.includes('): Boolean'), 'revision persistence reports success/failure');
-ok(kt.includes('stampRevision(metaFile, minted)) minted else'), 'unpersisted revision never treated as durable');
+ok(kt.includes('return BookMetaRevision.ensureRevision(metaFile) ?: ""') && ktrev.includes('return if (persisted) revision else null'),
+  'unpersisted revision never exposed to reader caches');
 ok(hp.includes('if (!pagesDone) {') && hp.includes('only the displayed fraction is provisional'), 'displayed thumb provisional while word stats stay word-based');
 
 // --- Checkpoint freshness: bind restores, supersede pre-settle ---

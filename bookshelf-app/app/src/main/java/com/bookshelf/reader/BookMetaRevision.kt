@@ -1,8 +1,6 @@
 package com.bookshelf.reader
 
-import org.json.JSONObject
 import java.io.File
-import java.io.FileOutputStream
 
 /**
  * Persistent content-revision bookkeeping for book metadata.
@@ -13,7 +11,8 @@ import java.io.FileOutputStream
  * any future in-place replacement path must mint a new one here.
  *
  * Pure JVM (no Android dependencies) so the atomicity contract is
- * unit-testable. All writes are temp-file + fsync + same-directory rename:
+ * unit-testable. Updates share BookMetadata's serialized read/modify/replace
+ * operation with cover repair: temp-file + fsync + same-directory rename.
  * the original file is never opened for writing, so any failure —
  * unwritable directory, failed rename, interrupted I/O — leaves it intact.
  * Callers must honor the Boolean: a `false` return means NOTHING was
@@ -21,61 +20,32 @@ import java.io.FileOutputStream
  */
 object BookMetaRevision {
     const val KEY = "revision"
-    private const val TMP_SUFFIX = ".tmp"
-
     fun readRevision(metaFile: File): String? {
-        return try {
-            JSONObject(metaFile.readText()).optString(KEY).takeIf { it.isNotBlank() }
-        } catch (_: Exception) {
-            null
-        }
+        return BookMetadata.read(metaFile)?.optString(KEY)?.takeIf { it.isNotBlank() }
     }
 
     /** Stamps [revision] into a copy of the metadata and atomically replaces
      * the original. Returns true only when the replacement is durable. */
     fun stampRevision(metaFile: File, revision: String): Boolean {
-        return try {
-            val current = JSONObject(metaFile.readText())
-            current.put(KEY, revision)
-            writeAtomically(metaFile, current.toString())
-        } catch (_: Exception) {
-            false
-        }
+        return BookMetadata.update(metaFile) { it.put(KEY, revision) }
     }
 
-    /** Replaces [metaFile] with [text] atomically. The original is only ever
-     * read, never truncated: bytes go to a sibling temp file (fsynced),
-     * then a same-directory rename swaps it into place. */
-    fun writeAtomically(metaFile: File, text: String): Boolean {
-        val parent = metaFile.parentFile ?: return false
-        val tmp = File(parent, metaFile.name + TMP_SUFFIX)
-        try {
-            try {
-                FileOutputStream(tmp).use { out ->
-                    out.write(text.toByteArray(Charsets.UTF_8))
-                    out.fd.sync()
-                }
-            } catch (_: Exception) {
-                try { tmp.delete() } catch (_: Exception) {}
-                return false
+    /** Initializes once from the latest metadata, even if two activities race.
+     * A failed write never exposes the newly minted value to cache callers. */
+    fun ensureRevision(metaFile: File, create: () -> String = { java.util.UUID.randomUUID().toString() }): String? {
+        var revision: String? = null
+        val persisted = BookMetadata.update(metaFile) { current ->
+            revision = current.optString(KEY).takeIf { it.isNotBlank() }
+            if (revision == null) {
+                revision = create()
+                current.put(KEY, revision)
             }
-            if (!tmp.renameTo(metaFile)) {
-                try { tmp.delete() } catch (_: Exception) {}
-                return false
-            }
-            return true
-        } catch (_: Exception) {
-            try { tmp.delete() } catch (_: Exception) {}
-            return false
         }
+        return if (persisted) revision else null
     }
 
     /** Removes a temp file left behind by an interrupted update, if any. */
     fun sweepTemp(metaFile: File) {
-        try {
-            val parent = metaFile.parentFile ?: return
-            File(parent, metaFile.name + TMP_SUFFIX).delete()
-        } catch (_: Exception) {
-        }
+        BookMetadata.sweepTemp(metaFile)
     }
 }
