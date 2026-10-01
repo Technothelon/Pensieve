@@ -169,6 +169,11 @@ function installNativeMedia(doc, startAutoplay = true) {
     if (!media.__authoredSrc && media.getAttribute('src') && media.getAttribute('src') !== media.__blobUrl) {
       media.__authoredSrc = media.getAttribute('src');
     }
+    if (media.__nativeMediaResolver) {
+      media.__checkSourceChange?.();
+      return;
+    }
+    let resolving = null; // { source, gen, controller, promise } for this media
     const checkSourceChange = () => {
       const currentDeclared = getDeclaredSource(media);
       if (media.__blobUrl && (media.getAttribute('src') === media.__blobUrl || media.src === media.__blobUrl) && (!currentDeclared || currentDeclared === media.__blobUrl)) {
@@ -183,56 +188,67 @@ function installNativeMedia(doc, startAutoplay = true) {
         media.__resolveGen = (media.__resolveGen || 0) + 1;
         media.__ready = !resolveNatively;
         media.__declaredSource = currentDeclared;
+        // Invalidate before aborting: callers of the obsolete request can then
+        // follow the current source, even if cancellation delivers a late result.
+        const obsolete = resolving;
+        resolving = null;
+        obsolete?.controller.abort();
       }
     };
     media.__checkSourceChange = checkSourceChange;
 
-    if (media.__nativeMediaResolver) {
-      checkSourceChange();
-      return;
-    }
     media.__nativeMediaResolver = true;
     media.__resolveGen = 0;
     media.__declaredSource = getDeclaredSource(media);
     media.__ready = !resolveNatively || media.currentSrc.startsWith('blob:');
 
     const nativePlay = media.play.bind(media);
-    let resolving = null;
     const mayPlay = () => canPlayMedia(doc);
 
     const resolveMedia = async () => {
-      if (!resolveNatively) return;
-      checkSourceChange();
-      if (media.__ready) return;
-      if (resolving) return resolving;
-      const gen = ++media.__resolveGen;
-      resolving = (async () => {
-        const source = media.__declaredSource;
-        if (!source) { media.__ready = true; return; }
-        let url;
-        try { url = new URL(source, doc.URL); } catch (e) { media.__ready = true; return; }
-        if (!url.href.startsWith(ROOT) || url.protocol === 'blob:') { media.__ready = true; return; }
-        const response = await fetch(url.href);
-        if (!response.ok) throw new Error(`Media fetch failed: ${response.status}`);
-        const blob = await response.blob();
-        if (gen !== media.__resolveGen) return; // obsolete fetch
-        if (media.__blobUrl) {
-          doc.defaultView.URL.revokeObjectURL(media.__blobUrl);
-          objectUrls.delete(media.__blobUrl);
+      while (resolveNatively) {
+        checkSourceChange();
+        if (media.__ready || !mayPlay()) return;
+        let request = resolving;
+        if (!request) {
+          const source = media.__declaredSource;
+          if (!source) { media.__ready = true; return; }
+          let url;
+          try { url = new URL(source, doc.URL); } catch (e) { media.__ready = true; return; }
+          if (!url.href.startsWith(ROOT) || url.protocol === 'blob:') { media.__ready = true; return; }
+          request = { source, gen: media.__resolveGen, controller: new AbortController(), promise: null };
+          resolving = request;
+          request.promise = (async () => {
+            const response = await fetch(url.href, { signal: request.controller.signal });
+            if (!response.ok) throw new Error(`Media fetch failed: ${response.status}`);
+            const blob = await response.blob();
+            checkSourceChange();
+            if (resolving !== request || request.gen !== media.__resolveGen) return;
+            const objectUrl = doc.defaultView.URL.createObjectURL(blob);
+            objectUrls.add(objectUrl);
+            media.__blobUrl = objectUrl;
+            media.src = objectUrl;
+            media.__ready = true;
+          })();
         }
-        const objectUrl = doc.defaultView.URL.createObjectURL(blob);
-        objectUrls.add(objectUrl);
-        media.__blobUrl = objectUrl;
-        media.src = objectUrl;
-        media.__ready = true;
-      })();
-      try { await resolving; } finally { if (gen === media.__resolveGen) resolving = null; }
+        try { await request.promise; }
+        catch (error) {
+          checkSourceChange();
+          if (request.gen === media.__resolveGen) throw error;
+        } finally {
+          // A late completion must never clear the replacement's pending state.
+          if (resolving?.promise === request.promise) resolving = null;
+        }
+      }
     };
 
-    media.play = () => {
-      if (!mayPlay()) return Promise.resolve();
-      // Permission can change while the native media fetch is outstanding.
-      return resolveMedia().then(() => mayPlay() ? nativePlay() : undefined);
+    media.play = async () => {
+      while (mayPlay()) {
+        await resolveMedia();
+        // Source and permission can both change while awaiting resolution.
+        checkSourceChange();
+        if (!resolveNatively || media.__ready) return mayPlay() ? nativePlay() : undefined;
+      }
     };
     media.addEventListener('pause', () => {
       if (!media.__autoPaused) media.__userPaused = true;
