@@ -89,15 +89,37 @@ function canPlayMedia(doc, holder = null) {
   return false;
 }
 
+function pauseMediaForReader(media) {
+  if (media.paused) return;
+  media.__readerResumeWanted = !media.__userPaused;
+  const nativePause = media.ownerDocument.__readerNativePause;
+  if (nativePause) {
+    // Pause events are queued. Their intent is handled synchronously here;
+    // a later event must not override a newer user pause/play request.
+    media.__handledPauseEvents = (media.__handledPauseEvents || 0) + 1;
+    nativePause.call(media);
+  } else media.pause();
+}
+
+function markUserMediaPause(media) {
+  media.__userPaused = true;
+  media.__readerResumeWanted = false;
+  media.__pauseIntentGen = (media.__pauseIntentGen || 0) + 1;
+}
+
+function shouldResumeMedia(media) {
+  if (media.__userPaused || (media.ended && !media.__readerDecorativeAutoplay)) return false;
+  return !!media.__readerResumeWanted ||
+    (!media.__readerPlaybackStarted && (media.autoplay || media.__readerDecorativeAutoplay)) ||
+    (!!media.__readerDecorativeAutoplay && media.ended);
+}
+
 function pauseDocumentMedia(doc) {
   if (!doc) return;
   try {
     doc.querySelectorAll('audio, video').forEach(media => {
       try {
-        if (!media.paused) {
-          media.__autoPaused = true;
-          media.pause();
-        }
+        pauseMediaForReader(media);
       } catch (_) {}
     });
     doc.querySelectorAll('iframe').forEach(frame => {
@@ -130,14 +152,45 @@ function installNativeMedia(doc, startAutoplay = true) {
   // capture native autoplay events as well, so that gap cannot permit playback.
   const mediaPrototype = doc.defaultView.HTMLMediaElement.prototype;
   const documentPlay = mediaPrototype.play;
+  const documentPause = mediaPrototype.pause;
+  doc.__readerNativePause = documentPause;
   mediaPrototype.play = function (...args) {
+    this.__userPaused = false;
+    this.__readerResumeWanted = true;
     return canPlayMedia(doc) ? documentPlay.apply(this, args) : Promise.resolve();
+  };
+  mediaPrototype.pause = function (...args) {
+    // Even pause() on already-suspended or still-resolving media cancels its
+    // intent. Such calls do not necessarily produce a browser pause event.
+    markUserMediaPause(this);
+    if (!this.paused) this.__handledPauseEvents = (this.__handledPauseEvents || 0) + 1;
+    return documentPause.apply(this, args);
   };
   doc.addEventListener('play', event => {
     const media = event.target;
-    if (!canPlayMedia(doc) && media?.matches?.('audio,video')) {
-      if (!media.paused) media.__autoPaused = true;
-      media.pause();
+    if (!media?.matches?.('audio,video') || media.paused) return;
+    media.__readerPlaybackStarted = true;
+    if (canPlayMedia(doc)) {
+      media.__userPaused = false;
+      media.__readerResumeWanted = true;
+    } else pauseMediaForReader(media);
+  }, true);
+  doc.addEventListener('pause', event => {
+    const media = event.target;
+    if (!media?.matches?.('audio,video')) return;
+    if (media.__handledPauseEvents > 0) {
+      media.__handledPauseEvents--;
+    } else if (media.paused && !media.ended && !media.__userPaused &&
+        (canPlayMedia(doc) || (isDrawerOpen() && appPlaybackVisible && !document.hidden && !doc.hidden))) {
+      // Native controls bypass the JS method. Their queued pause can arrive
+      // after drawer opening; natural-end and background pauses are not intent.
+      markUserMediaPause(media);
+    }
+  }, true);
+  doc.addEventListener('ended', event => {
+    const media = event.target;
+    if (media?.matches?.('audio,video') && media.ended && !media.__readerDecorativeAutoplay) {
+      media.__readerResumeWanted = false;
     }
   }, true);
   const objectUrls = new Set();
@@ -201,14 +254,19 @@ function installNativeMedia(doc, startAutoplay = true) {
     media.__resolveGen = 0;
     media.__declaredSource = getDeclaredSource(media);
     media.__ready = !resolveNatively || media.currentSrc.startsWith('blob:');
+    media.__readerPlaybackStarted ||= !media.paused;
+    media.__readerDecorativeAutoplay = !!doc.__readerDecorativeAutoplay && media.matches('video:not([controls])');
+    // HP moment videos have a silent autoplay default. Apply it only once;
+    // resume never changes a user's later mute or volume selection.
+    if (media.__readerDecorativeAutoplay && !media.__readerPlaybackStarted && !media.__userPaused) media.muted = true;
 
     const nativePlay = media.play.bind(media);
     const mayPlay = () => canPlayMedia(doc);
 
-    const resolveMedia = async () => {
+    const resolveMedia = async (pauseGen) => {
       while (resolveNatively) {
         checkSourceChange();
-        if (media.__ready || !mayPlay()) return;
+        if (media.__ready || !mayPlay() || media.__userPaused || (media.__pauseIntentGen || 0) !== pauseGen) return;
         let request = resolving;
         if (!request) {
           const source = media.__declaredSource;
@@ -243,34 +301,29 @@ function installNativeMedia(doc, startAutoplay = true) {
     };
 
     media.play = async () => {
-      while (mayPlay()) {
-        await resolveMedia();
+      media.__userPaused = false;
+      media.__readerResumeWanted = true;
+      const pauseGen = media.__pauseIntentGen || 0;
+      const stillWanted = () => !media.__userPaused && (media.__pauseIntentGen || 0) === pauseGen;
+      while (mayPlay() && stillWanted()) {
+        await resolveMedia(pauseGen);
         // Source and permission can both change while awaiting resolution.
         checkSourceChange();
-        if (!resolveNatively || media.__ready) return mayPlay() ? nativePlay() : undefined;
+        if (!resolveNatively || media.__ready) return mayPlay() && stillWanted() ? nativePlay() : undefined;
       }
     };
-    media.addEventListener('pause', () => {
-      if (!media.__autoPaused) media.__userPaused = true;
-      media.__autoPaused = false;
-    });
-    media.addEventListener('play', () => {
-      media.__userPaused = false;
-    });
     media.addEventListener('touchstart', () => {
       checkSourceChange();
-      if (!media.__ready) media.play().catch(() => {});
+      if (!media.__ready && shouldResumeMedia(media)) media.play().catch(() => {});
     }, { passive: true });
     media.addEventListener('play', () => {
-      if (!mayPlay()) {
-        if (!media.paused) media.__autoPaused = true;
-        media.pause();
+      if (!mayPlay() || media.__userPaused) {
+        pauseMediaForReader(media);
         return;
       }
       checkSourceChange();
       if (!media.__ready) {
-        media.__autoPaused = true;
-        media.pause();
+        pauseMediaForReader(media);
         media.play().catch(() => {});
       }
     });
@@ -2163,6 +2216,10 @@ function enhanceWidgets(doc) {
 
     const holder = doc.createElement("div");
     holder.className = "hp-widget";
+    let resource = (bundle || '').split(/[?#]/)[0];
+    try { resource = decodeURIComponent(resource); } catch (_) {}
+    holder.__readerDecorativeAutoplay = isEnhancedHPEdition &&
+      /(?:^|\/)B[1-7]C\d+M\d+(?:\.[^/]*)?\.wdgt(?:\/|$)/i.test(resource);
     holder.dataset.w = w; holder.dataset.h = h; holder.dataset.bundle = bundle;
     holder.style.cssText =
       "position:relative;margin:1.2em auto;width:100%;max-width:" + w + "px;" +
@@ -2305,6 +2362,7 @@ function mountWidget(holder, bundle, w, h) {
         get: () => canPlayMedia(wd, holder)
       });
     } catch (_) {}
+    wd.__readerDecorativeAutoplay = !!holder.__readerDecorativeAutoplay;
     installNativeMedia(wd, false);
     /* Kick visible autoplay here: the intersection entry often fired before
      * the widget document (and its <video> nodes) existed, so there was
@@ -2320,7 +2378,6 @@ function mountWidget(holder, bundle, w, h) {
         try { VISIBLE_WIDGETS.add(holder); } catch (_) {}
       } else VISIBLE_WIDGETS.delete(holder);
     } catch (_) {}
-    const videos = wd.querySelectorAll("video");
     const tryPlay = () => playWidgetMedia(wd, holder);
     const pause = () => pauseWidgetMedia(wd);
     wd.defaultView.addEventListener('pagehide', pause, { once: true });
@@ -2338,10 +2395,7 @@ function mountWidget(holder, bundle, w, h) {
     enforce();
     setTimeout(enforce, 400);
     setTimeout(enforce, 1200);
-    videos.forEach((v) => {
-      v.muted = true; v.setAttribute("playsinline", "");
-      v.loop = v.hasAttribute("loop");
-    });
+    wd.querySelectorAll("video").forEach(v => v.setAttribute("playsinline", ""));
     tryPlay();   // only if eligible; the observer handles the rest
     wd.defaultView.addEventListener("touchstart", tryPlay, { once: true, passive: true });
     const wgt = wd.defaultView.widget;
@@ -3540,18 +3594,15 @@ function updateBmActive() {
 
 function pauseWidgetMedia(doc) {
   doc.querySelectorAll("audio,video").forEach(media => {
-    try {
-      if (!media.paused) media.__autoPaused = true;
-      media.pause();
-    } catch (_) {}
+    try { pauseMediaForReader(media); } catch (_) {}
   });
 }
 function playWidgetMedia(doc, holder) {
   if (!canPlayMedia(doc, holder)) return;
   doc.querySelectorAll("audio,video").forEach(media => {
     try {
-      if (media.ended) media.currentTime = 0;
-      media.muted = true;
+      if (!shouldResumeMedia(media) || (!media.paused && !media.ended)) return;
+      if (media.ended && media.__readerDecorativeAutoplay) media.currentTime = 0;
       media.play().catch(() => {});
     } catch (_) {}
   });
@@ -3571,10 +3622,12 @@ function replayFinishedMoment(holder) {
   for (const f of holder.querySelectorAll("iframe")) {
     let wd = null;
     try { wd = f.contentDocument; } catch (_) {}
-    if (!canPlayMedia(wd, holder)) continue;
+    if (!canPlayMedia(wd, holder) || !wd.__readerDecorativeAutoplay) continue;
     try {
       for (const v of wd.querySelectorAll("video")) {
-        if (v.ended) { try { v.currentTime = 0; } catch (_) {} }
+        if (v.__readerDecorativeAutoplay && !v.__userPaused && v.ended) {
+          try { v.currentTime = 0; } catch (_) {}
+        }
       }
       const anims = (typeof wd.getAnimations === "function") ? wd.getAnimations() : [];
       if (anims.some(a => a.playState === "running" || a.playState === "paused")) continue;
