@@ -4052,42 +4052,38 @@ function positionSelBar(r, mode = barMode) {
   const fr = curFrame();
   if (!fr || !fr.contentWindow) return;
   const w = fr.contentWindow;
-  if (r.isOffscreen || r.bottom <= 0 || r.top >= w.innerHeight || r.right <= 0 || r.left >= w.innerWidth) {
-    selBar.style.visibility = "hidden";
-    return;
-  }
-  selBar.style.visibility = "visible";
-
-  const vr = fr.getBoundingClientRect();
-  const scale = vr.width / fr.contentWindow.innerWidth;
-  const yScale = vr.height / fr.contentWindow.innerHeight;
-  const x = (r.left + r.width / 2) * scale + vr.left;
-
   const sbHeight = cachedSbH || 0;
   const minTop = document.body.classList.contains("tb-hidden") ? (sbHeight + 8) : (56 + sbHeight + 8);
-
-  // Cached bar size (see measureSelBar) — reading offsetWidth/offsetHeight
-  // here forced a reflow on every scroll frame and stuttered the menu.
   if (!__selBarW || !__selBarH) measureSelBar();
   const barW = __selBarW || selBar.offsetWidth;
   const barH = __selBarH || selBar.offsetHeight;
-
-  const above = r.top * yScale + vr.top - barH - 12;
-  const below = r.bottom * yScale + vr.top + 12;
   const key = mode === "hl" ? "hl:" + activeHlId :
     "sel:" + pendingSel?.ch + ":" + pendingSel?.start + ":" + pendingSel?.end;
   if (!selBarPlacement || selBarPlacement.key !== key ||
       selBarPlacement.doc !== fr.contentDocument || selBarPlacement.width !== window.innerWidth) {
-    // Choose a side when opening/changing the selection. During scrolling,
-    // clamp that same side instead of flipping across the text at a threshold.
+    if (r.isOffscreen || r.bottom <= 0 || r.top >= w.innerHeight || r.right <= 0 || r.left >= w.innerWidth) {
+      selBar.style.visibility = "hidden";
+      return;
+    }
+    const vr = fr.getBoundingClientRect();
+    const scale = vr.width / w.innerWidth;
+    const yScale = vr.height / w.innerHeight;
+    const x = (r.left + r.width / 2) * scale + vr.left;
+    const above = r.top * yScale + vr.top - barH - 12;
+    const below = r.bottom * yScale + vr.top + 12;
     const side = mode === "sel" ? (below <= window.innerHeight - barH - 16 ? "below" : "above") :
       (above >= minTop ? "above" : "below");
-    selBarPlacement = { key, doc: fr.contentDocument, width: window.innerWidth, side };
+    // Place beside the passage once, then keep screen coordinates. Tracking an
+    // iframe's compositor scroll from host JavaScript lagged behind the text.
+    selBarPlacement = { key, doc: fr.contentDocument, width: window.innerWidth,
+      x: x - barW / 2, y: side === "above" ? above : below };
   }
-  const y = selBarPlacement.side === "above" ? above : below;
+  selBar.style.visibility = "visible";
   const pixel = value => Math.round(value * devicePixelRatio) / devicePixelRatio;
-  selBar.style.left = pixel(Math.max(8, Math.min(window.innerWidth - barW - 8, x - barW / 2))) + "px";
-  selBar.style.top = pixel(Math.max(minTop, Math.min(window.innerHeight - barH - 8, y))) + "px";
+  selBarPlacement.x = pixel(Math.max(8, Math.min(window.innerWidth - barW - 8, selBarPlacement.x)));
+  selBarPlacement.y = pixel(Math.max(minTop, Math.min(window.innerHeight - barH - 8, selBarPlacement.y)));
+  selBar.style.left = selBarPlacement.x + "px";
+  selBar.style.top = selBarPlacement.y + "px";
 }
 
 function showSelBar(r, mode = barMode) {
@@ -4100,7 +4096,7 @@ function showSelBar(r, mode = barMode) {
 }
 
 let activeHlId = null;
-let selectedHlId = null;         // saved highlight still owning native handles
+let selectedHlId = null;         // saved highlight still owning the text range
 let autoAppliedHlId = null;
 let pendingSel = null;
 let barMode = null;              // 'sel' | 'hl'
@@ -4438,6 +4434,8 @@ function wireSelection(doc) {
         // Recoloring/focus restoration keeps the same saved highlight selected;
         // its queued selectionchange must not open a second pending selection.
         if (h && h.ch === s.ch && h.start === s.start && h.end === s.end) return;
+        if (pendingSel && pendingSel.ch === s.ch && pendingSel.start === s.start && pendingSel.end === s.end &&
+            pendingSel.range?.startContainer.ownerDocument === doc) return;
         pendingSel = s;
         pendingSel.color = lastHighlightColor;
         barMode = "sel";
@@ -4458,33 +4456,13 @@ function wireSelection(doc) {
     }
   });
 
-  let scrollRaf = null;
-  function handleScroll() {
+  // Scrolling never moves or hides the toolbar. Only a new selection places it
+  // again; viewport changes can clamp it so its controls remain reachable.
+  window.addEventListener("resize", () => {
     if (selBar.hidden || doc !== curFrame()?.contentDocument) return;
-    if (scrollRaf) return;
-    scrollRaf = requestAnimationFrame(() => {
-      scrollRaf = null;
-      if (selBar.hidden || doc !== curFrame()?.contentDocument) return;
-      if (activeHlId) {
-        const r = getHighlightVisibleRect(doc, activeHlId);
-        if (r) positionSelBar(r, barMode || "hl");
-      } else if (pendingSel?.range) {
-        const sel = doc.getSelection();
-        if (sel && !sel.isCollapsed) {
-          positionSelBar(pendingSel.range.getBoundingClientRect(), barMode || "sel");
-        } else {
-          selBar.hidden = true;
-        }
-      }
-    });
-  }
-
-  const win = doc.defaultView;
-  if (win) {
-    win.addEventListener("scroll", handleScroll, { passive: true });
-  }
-  doc.addEventListener("scroll", handleScroll, { capture: true, passive: true });
-  window.addEventListener("scroll", handleScroll, { passive: true });
+    const r = activeHlId ? getHighlightVisibleRect(doc, activeHlId) : pendingSel?.range?.getBoundingClientRect();
+    if (r) positionSelBar(r, barMode);
+  });
 }
 
 /* ---------- image full-screen viewer (Back closes, pinch to zoom) ---------- */

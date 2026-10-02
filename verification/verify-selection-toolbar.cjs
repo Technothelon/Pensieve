@@ -6,7 +6,7 @@ const http = require('http');
 const { chromium } = require('/home/technothelon/.cache/ms-playwright-go/1.57.0/package');
 const { execFileSync } = require('child_process');
 const root = path.resolve(__dirname, '..');
-const out = path.join(root, 'verification/sol-validation/selection-toolbar-2026-10-02');
+const out = path.resolve(root, process.env.SOL_SELECTION_OUT || 'verification/sol-validation/selection-scroll-2026-10-02');
 fs.mkdirSync(out, { recursive: true });
 const priorReader = process.env.SOL_READER_REF ? execFileSync('git', ['show', `${process.env.SOL_READER_REF}:HP-Library/reader.js`], {cwd:root}) : null;
 const chapter = `<!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Toolbar fixture</title></head><body>
@@ -46,8 +46,8 @@ async function inspect(page) {
       noteOpen:!noteOverlay.hidden, left:r.left, top:r.top, width:r.width, height:r.height};
   });
 }
-async function select(page, length = 100) {
-  await page.evaluate(length => {
+async function select(page, length = 100, viewportTop = 0) {
+  await page.evaluate(({length, viewportTop}) => {
     finalizeSelection('discard');
     for (const h of highlights) removeHlSpan(h.id);
     highlights=[]; saveHighlights();
@@ -56,10 +56,11 @@ async function select(page, length = 100) {
     w.scrollTo(0,0);
     const p=doc.getElementById('p2');
     p.scrollIntoView({block:'start'});
+    w.scrollBy(0,-viewportTop);
     const node=[...ReadingLayout.textNodes(doc)].find(n=>p.contains(n)&&n.length>length);
     const range=doc.createRange();range.setStart(node,0);range.setEnd(node,length);
     const selection=doc.getSelection();selection.removeAllRanges();selection.addRange(range);
-  }, length);
+  }, {length, viewportTop});
   await page.waitForTimeout(180);
 }
 async function button(page, action) {
@@ -77,6 +78,26 @@ async function scrollBy(page, delta) {
   await page.evaluate(delta=>curFrame().contentWindow.scrollBy(0,delta),delta);
   await page.waitForTimeout(35);
   return inspect(page);
+}
+async function trackWheelFrames(page) {
+  await page.evaluate(() => {
+    const bar=document.getElementById('sel-bar');
+    window.__toolbarFrames={frames:[],writes:0,done:false};
+    let last=bar.style.left+':'+bar.style.top;
+    const observer=new MutationObserver(()=>{
+      const next=bar.style.left+':'+bar.style.top;
+      if(next!==last){__toolbarFrames.writes++;last=next;}
+    });observer.observe(bar,{attributes:true,attributeFilter:['style']});
+    const end=performance.now()+700;
+    function sample(t){const r=bar.getBoundingClientRect();__toolbarFrames.frames.push({top:r.top,left:r.left,y:curFrame().contentWindow.scrollY});
+      if(t<end)requestAnimationFrame(sample);else {observer.disconnect();__toolbarFrames.done=true;}}
+    requestAnimationFrame(sample);
+  });
+  const xy=await page.evaluate(()=>{const r=curFrame().getBoundingClientRect();return {x:r.left+r.width*.85,y:r.top+r.height*.75}});
+  await page.mouse.move(xy.x,xy.y);
+  for(const delta of [60,-60,60,-60]){await page.mouse.wheel(0,delta);await page.waitForTimeout(100);}
+  await page.waitForFunction(()=>__toolbarFrames.done);
+  return page.evaluate(()=>{const result=__toolbarFrames;delete window.__toolbarFrames;return result});
 }
 (async()=>{
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -134,41 +155,48 @@ async function scrollBy(page, delta) {
       check(s.hidden&&!s.pending&&s.highlights.length===1&&s.highlights[0].color==='hl-b',`${prefix}: Explain dismisses and preserves the chosen highlight`,s);
 
       if(flow==='scroll') {
-        await select(page,160);
-        // Put the selection's bottom one CSS pixel either side of the old
-        // below/above switch. The viewport actually scrolls on each sample.
-        await page.evaluate(()=>{
-          const w=curFrame().contentWindow,r=pendingSel.range.getBoundingClientRect(),fr=curFrame().getBoundingClientRect();
-          const threshold=(innerHeight-(__selBarH||48)-16-fr.top-12)/(fr.height/w.innerHeight);
-          w.scrollTo(0,r.bottom+w.scrollY-threshold+1);
-        });await page.waitForTimeout(50);
+        await select(page,100,200);
+        const initial=await inspect(page);
         const samples=[];
         for(const d of [-2,2,-2,2,-2,2])samples.push(await scrollBy(page,d));
-        const jumps=samples.slice(1).map((s,i)=>Math.abs(s.top-samples[i].top));
-        check(Math.max(...jumps)<=3,`${prefix}: two-pixel scrolling cannot flip the toolbar across the selection`,{jumps,samples});
+        check(samples.every(s=>s.top===initial.top&&s.left===initial.left),`${prefix}: small reversing scrolls never move the toolbar`,{initial,samples});
+        const trace=await trackWheelFrames(page),frames=trace.frames;
+        const range=key=>Math.max(...frames.map(f=>f[key]))-Math.min(...frames.map(f=>f[key]));
+        check(frames.length>=10&&range('y')>20&&range('top')===0&&range('left')===0&&trace.writes===0,
+          `${prefix}: every animation frame stays fixed during real wheel scrolling with no position writes`,trace);
 
-        // A long highlight has differently shaped first/last lines. Its
-        // horizontal toolbar anchor must not depend on which lines are visible.
         await select(page,500);await outside(page);
         await page.evaluate(()=>{
           const doc=curFrame().contentDocument;doc.querySelector('.hp-hl').dispatchEvent(new doc.defaultView.MouseEvent('click',{bubbles:true}));
         });
         const baseScroll=await page.evaluate(()=>curFrame().contentWindow.scrollY);
-        const centers=[];
+        const savedPosition=await inspect(page),positions=[];
         for(const d of [0,30,30,30,30,30,30,30]) {
-          const state=await scrollBy(page,d);if(state.visibility!=='hidden')centers.push(state.left);
+          positions.push(await scrollBy(page,d));
         }
         await page.evaluate(()=>{
           const doc=curFrame().contentDocument,w=doc.defaultView;
           w.scrollTo(0,doc.querySelector('.hp-hl').getBoundingClientRect().bottom+w.scrollY-1);
         });await page.waitForTimeout(50);
-        const lastLine=await inspect(page);if(lastLine.visibility!=='hidden')centers.push(lastLine.left);
-        check(centers.length>=3&&Math.max(...centers)-Math.min(...centers)<=1,`${prefix}: clipping highlighted lines does not move the toolbar sideways`,{centers});
+        positions.push(await inspect(page));
+        check(positions.every(s=>s.top===savedPosition.top&&s.left===savedPosition.left&&s.visibility==='visible'),`${prefix}: clipping saved-highlight lines leaves the toolbar fixed`,{savedPosition,positions});
         const before=await inspect(page);
         await scrollBy(page,1200);s=await inspect(page);
-        check(!s.hidden&&s.active===before.active&&s.visibility==='hidden',`${prefix}: offscreen text hides the toolbar without dismissing its selection`,s);
+        check(!s.hidden&&s.active===before.active&&s.visibility==='visible'&&s.top===savedPosition.top,`${prefix}: offscreen text retains the visible toolbar and highlight`,s);
         await page.evaluate(y=>curFrame().contentWindow.scrollTo(0,y),baseScroll);await page.waitForTimeout(50);s=await inspect(page);
-        check(!s.hidden&&s.active===before.active&&s.visibility==='visible',`${prefix}: scrolling back restores the same toolbar`,s);
+        check(!s.hidden&&s.active===before.active&&s.visibility==='visible'&&s.top===savedPosition.top,`${prefix}: scrolling back retains the same toolbar position`,s);
+        await select(page,80,220);s=await inspect(page);
+        check(!s.hidden&&s.pending&&s.selected.length===80&&Math.abs(s.top-savedPosition.top)>5,`${prefix}: a new selection receives its own placement beside the new text`,{savedPosition,newSelection:s});
+        await select(page,40);
+        await page.evaluate(()=>{
+          const range=pendingSel.range.cloneRange(),doc=curFrame().contentDocument;
+          finalizeSelection('discard');doc.defaultView.scrollBy(0,range.getBoundingClientRect().bottom-8);
+          showToolbar();clearTimeout(tbTimer);doc.getSelection().addRange(range);
+        });await page.waitForTimeout(180);
+        const clamped=await inspect(page);
+        await page.evaluate(()=>{hideToolbarNow();window.dispatchEvent(new Event('resize'))});
+        await page.waitForTimeout(50);s=await inspect(page);
+        check(!s.hidden&&s.pending&&s.top===clamped.top,`${prefix}: hiding reader chrome retains the actual clamped screen position`,{clamped,afterHide:s});
       }
       check(errors.length===0,`${prefix}: no reader errors`,errors);
       await page.close();
