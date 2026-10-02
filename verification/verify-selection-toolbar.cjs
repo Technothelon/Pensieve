@@ -6,7 +6,7 @@ const http = require('http');
 const { chromium } = require('/home/technothelon/.cache/ms-playwright-go/1.57.0/package');
 const { execFileSync } = require('child_process');
 const root = path.resolve(__dirname, '..');
-const out = path.resolve(root, process.env.SOL_SELECTION_OUT || 'verification/sol-validation/selection-scroll-2026-10-02');
+const out = path.resolve(root, process.env.SOL_SELECTION_OUT || 'verification/sol-validation/selection-scroll-settle-2026-10-02');
 fs.mkdirSync(out, { recursive: true });
 const priorReader = process.env.SOL_READER_REF ? execFileSync('git', ['show', `${process.env.SOL_READER_REF}:HP-Library/reader.js`], {cwd:root}) : null;
 const chapter = `<!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Toolbar fixture</title></head><body>
@@ -18,8 +18,8 @@ const server = http.createServer((req, res) => {
     const name = u.pathname.slice('/__selection/book/'.length);
     res.setHeader('Content-Type', name.endsWith('xhtml') ? 'application/xhtml+xml' : 'application/xml');
     if (name === 'META-INF/container.xml') return res.end('<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="package.opf"/></rootfiles></container>');
-    if (name === 'package.opf') return res.end('<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Selection toolbar fixture</dc:title></metadata><manifest><item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="chapter"/></spine></package>');
-    if (name === 'chapter.xhtml') return res.end(chapter);
+    if (name === 'package.opf') return res.end('<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Selection toolbar fixture</dc:title></metadata><manifest><item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/><item id="chapter2" href="chapter2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="chapter"/><itemref idref="chapter2"/></spine></package>');
+    if (name === 'chapter.xhtml' || name === 'chapter2.xhtml') return res.end(chapter);
     res.writeHead(404); return res.end();
   }
   const f = path.resolve(root, '.' + decodeURIComponent(u.pathname));
@@ -82,20 +82,23 @@ async function scrollBy(page, delta) {
 async function trackWheelFrames(page) {
   await page.evaluate(() => {
     const bar=document.getElementById('sel-bar');
-    window.__toolbarFrames={frames:[],writes:0,done:false};
+    window.__toolbarFrames={frames:[],scrollEvents:[],writes:0,done:false};
     let last=bar.style.left+':'+bar.style.top;
     const observer=new MutationObserver(()=>{
       const next=bar.style.left+':'+bar.style.top;
       if(next!==last){__toolbarFrames.writes++;last=next;}
     });observer.observe(bar,{attributes:true,attributeFilter:['style']});
-    const end=performance.now()+700;
-    function sample(t){const r=bar.getBoundingClientRect();__toolbarFrames.frames.push({top:r.top,left:r.left,y:curFrame().contentWindow.scrollY});
-      if(t<end)requestAnimationFrame(sample);else {observer.disconnect();__toolbarFrames.done=true;}}
+    const w=curFrame().contentWindow;
+    const scroll=()=>__toolbarFrames.scrollEvents.push({y:w.scrollY,visibility:bar.style.visibility});
+    w.addEventListener('scroll',scroll);
+    const end=performance.now()+900;
+    function sample(t){const r=bar.getBoundingClientRect();__toolbarFrames.frames.push({top:r.top,left:r.left,y:w.scrollY,visibility:bar.style.visibility});
+      if(t<end)requestAnimationFrame(sample);else {observer.disconnect();w.removeEventListener('scroll',scroll);__toolbarFrames.done=true;}}
     requestAnimationFrame(sample);
   });
   const xy=await page.evaluate(()=>{const r=curFrame().getBoundingClientRect();return {x:r.left+r.width*.85,y:r.top+r.height*.75}});
   await page.mouse.move(xy.x,xy.y);
-  for(const delta of [60,-60,60,-60]){await page.mouse.wheel(0,delta);await page.waitForTimeout(100);}
+  for(const delta of [60,-30,60,-30]){await page.mouse.wheel(0,delta);await page.waitForTimeout(100);}
   await page.waitForFunction(()=>__toolbarFrames.done);
   return page.evaluate(()=>{const result=__toolbarFrames;delete window.__toolbarFrames;return result});
 }
@@ -105,7 +108,7 @@ async function trackWheelFrames(page) {
   try {
     for (const shell of ['HP-Library','original-theme']) for (const flow of ['scroll','paged']) {
       const page=await browser.newPage({viewport:{width:412,height:732}});
-      const errors=[];page.on('pageerror', e=>errors.push(String(e)));
+      const errors=[];page.on('pageerror', e=>errors.push(e.stack || String(e)));
       await page.addInitScript(flow=>{
         localStorage.setItem('hp:book:flow',flow);
         Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.__copied=text}}});
@@ -157,46 +160,75 @@ async function trackWheelFrames(page) {
       if(flow==='scroll') {
         await select(page,100,200);
         const initial=await inspect(page);
-        const samples=[];
-        for(const d of [-2,2,-2,2,-2,2])samples.push(await scrollBy(page,d));
-        check(samples.every(s=>s.top===initial.top&&s.left===initial.left),`${prefix}: small reversing scrolls never move the toolbar`,{initial,samples});
         const trace=await trackWheelFrames(page),frames=trace.frames;
         const range=key=>Math.max(...frames.map(f=>f[key]))-Math.min(...frames.map(f=>f[key]));
-        check(frames.length>=10&&range('y')>20&&range('top')===0&&range('left')===0&&trace.writes===0,
-          `${prefix}: every animation frame stays fixed during real wheel scrolling with no position writes`,trace);
+        check(frames.length>=10&&range('y')>20&&trace.scrollEvents.length>=4&&trace.scrollEvents.every(e=>e.visibility==='hidden'),
+          `${prefix}: real wheel scrolling immediately suppresses the toolbar on every scroll event`,trace);
+        const visibleJumps=frames.slice(1).filter((b,i)=>b.visibility==='visible'&&frames[i].visibility==='visible'&&(b.top!==frames[i].top||b.left!==frames[i].left));
+        check(visibleJumps.length===0&&frames.some(f=>f.visibility==='hidden')&&frames.at(-1).visibility==='visible',
+          `${prefix}: the toolbar never moves across consecutive visible frames and returns after wheel scrolling settles`,{visibleJumps,trace});
+        s=await inspect(page);
+        const scrollDelta=frames.at(-1).y-frames[0].y;
+        check(!s.hidden&&s.pending&&s.selected.length===100&&s.visibility==='visible'&&Math.abs((s.top-initial.top)+scrollDelta)<=1,
+          `${prefix}: the restored pending-selection toolbar follows the text to its new position`,{initial,settled:s,scrollDelta});
+
+        await select(page,100,200);await button(page,'hl-g');
+        const savedPosition=await inspect(page),savedScroll=await page.evaluate(()=>curFrame().contentWindow.scrollY);
+        s=await scrollBy(page,50);
+        check(!s.hidden&&s.active===savedPosition.active&&s.visibility==='hidden'&&s.highlights.length===1,
+          `${prefix}: saved-highlight scrolling temporarily hides the box without discarding context`,s);
+        await page.waitForTimeout(220);s=await inspect(page);
+        const anchored=await page.evaluate(()=>{const r=getHighlightVisibleRect(curFrame().contentDocument,activeHlId),fr=curFrame().getBoundingClientRect();return r.top*fr.height/curFrame().contentWindow.innerHeight+fr.top-__selBarH-12});
+        check(s.visibility==='visible'&&Math.abs(s.top-anchored)<=1&&s.highlights.length===1,
+          `${prefix}: the saved-highlight toolbar reappears beside the settled passage`,{state:s,anchored});
+
+        await scrollBy(page,1200);await page.waitForTimeout(220);s=await inspect(page);
+        check(!s.hidden&&s.active===savedPosition.active&&s.visibility==='hidden'&&s.highlights.length===1,
+          `${prefix}: an offscreen passage keeps its action context while the box remains hidden`,s);
+        await page.evaluate(y=>curFrame().contentWindow.scrollTo(0,y),savedScroll);await page.waitForTimeout(220);s=await inspect(page);
+        check(!s.hidden&&s.active===savedPosition.active&&s.visibility==='visible'&&s.highlights.length===1,
+          `${prefix}: returning to the passage automatically restores its toolbar`,s);
+
+        // A finger can pause without ending the scrolling gesture.
+        await page.evaluate(()=>{const d=curFrame().contentDocument,touch=new d.defaultView.Touch({identifier:1,target:d.body,clientX:300,clientY:500,screenX:300,screenY:500});d.body.dispatchEvent(new d.defaultView.TouchEvent('touchstart',{bubbles:true,touches:[touch]}));});
+        await scrollBy(page,20);await page.waitForTimeout(260);s=await inspect(page);
+        check(s.visibility==='hidden'&&!s.hidden&&s.active===savedPosition.active,
+          `${prefix}: a quiet pause with the finger still down cannot reveal the toolbar`,s);
+        await page.evaluate(()=>{const d=curFrame().contentDocument;d.body.dispatchEvent(new d.defaultView.TouchEvent('touchend',{bubbles:true,touches:[]}));});
+        await page.waitForTimeout(220);s=await inspect(page);
+        check(s.visibility==='visible'&&s.active===savedPosition.active,
+          `${prefix}: releasing the paused gesture restores the same toolbar`,s);
+
+        await scrollBy(page,20);await outside(page);await page.waitForTimeout(220);s=await inspect(page);
+        check(s.hidden&&!s.active&&s.highlights.length===1,
+          `${prefix}: an outside dismissal during suppression prevents a queued return`,s);
+        await select(page,100,200);await scrollBy(page,20);
+        await page.evaluate(()=>window.__handleBack());await page.waitForTimeout(220);s=await inspect(page);
+        check(s.hidden&&!s.pending,
+          `${prefix}: Back during suppression cannot be undone by the scroll timer`,s);
+
+        await select(page,100,200);
+        await page.waitForFunction(()=>[...document.querySelectorAll('#chapter,#chapter-b,#chapter-c')].some(f=>f!==curFrame()&&f._readerReady));
+        await page.evaluate(()=>{const inactive=[...document.querySelectorAll('#chapter,#chapter-b,#chapter-c')].find(f=>f!==curFrame()&&f._readerReady);inactive.contentDocument.dispatchEvent(new Event('scroll'))});
+        await page.waitForTimeout(50);s=await inspect(page);
+        check(!s.hidden&&s.visibility==='visible'&&s.pending,
+          `${prefix}: a prepared inactive chapter scroll cannot suppress the active selection`,s);
+
+        await scrollBy(page,20);await page.evaluate(()=>loadChapter(1));
+        await page.waitForFunction(()=>current===1&&curFrame()._readerReady&&!activeNavigation);
+        await page.waitForTimeout(220);s=await inspect(page);
+        check(s.hidden&&!s.pending&&!s.active,
+          `${prefix}: chapter navigation cancels the old chapter's pending toolbar return`,s);
 
         await select(page,500);await outside(page);
         await page.evaluate(()=>{
           const doc=curFrame().contentDocument;doc.querySelector('.hp-hl').dispatchEvent(new doc.defaultView.MouseEvent('click',{bubbles:true}));
         });
-        const baseScroll=await page.evaluate(()=>curFrame().contentWindow.scrollY);
-        const savedPosition=await inspect(page),positions=[];
-        for(const d of [0,30,30,30,30,30,30,30]) {
-          positions.push(await scrollBy(page,d));
-        }
         await page.evaluate(()=>{
           const doc=curFrame().contentDocument,w=doc.defaultView;
           w.scrollTo(0,doc.querySelector('.hp-hl').getBoundingClientRect().bottom+w.scrollY-1);
-        });await page.waitForTimeout(50);
-        positions.push(await inspect(page));
-        check(positions.every(s=>s.top===savedPosition.top&&s.left===savedPosition.left&&s.visibility==='visible'),`${prefix}: clipping saved-highlight lines leaves the toolbar fixed`,{savedPosition,positions});
-        const before=await inspect(page);
-        await scrollBy(page,1200);s=await inspect(page);
-        check(!s.hidden&&s.active===before.active&&s.visibility==='visible'&&s.top===savedPosition.top,`${prefix}: offscreen text retains the visible toolbar and highlight`,s);
-        await page.evaluate(y=>curFrame().contentWindow.scrollTo(0,y),baseScroll);await page.waitForTimeout(50);s=await inspect(page);
-        check(!s.hidden&&s.active===before.active&&s.visibility==='visible'&&s.top===savedPosition.top,`${prefix}: scrolling back retains the same toolbar position`,s);
-        await select(page,80,220);s=await inspect(page);
-        check(!s.hidden&&s.pending&&s.selected.length===80&&Math.abs(s.top-savedPosition.top)>5,`${prefix}: a new selection receives its own placement beside the new text`,{savedPosition,newSelection:s});
-        await select(page,40);
-        await page.evaluate(()=>{
-          const range=pendingSel.range.cloneRange(),doc=curFrame().contentDocument;
-          finalizeSelection('discard');doc.defaultView.scrollBy(0,range.getBoundingClientRect().bottom-8);
-          showToolbar();clearTimeout(tbTimer);doc.getSelection().addRange(range);
-        });await page.waitForTimeout(180);
-        const clamped=await inspect(page);
-        await page.evaluate(()=>{hideToolbarNow();window.dispatchEvent(new Event('resize'))});
-        await page.waitForTimeout(50);s=await inspect(page);
-        check(!s.hidden&&s.pending&&s.top===clamped.top,`${prefix}: hiding reader chrome retains the actual clamped screen position`,{clamped,afterHide:s});
+        });await page.waitForTimeout(220);s=await inspect(page);
+        check(!s.hidden&&s.active&&s.visibility==='visible',`${prefix}: a partially visible passage still receives its toolbar after settling`,s);
       }
       check(errors.length===0,`${prefix}: no reader errors`,errors);
       await page.close();

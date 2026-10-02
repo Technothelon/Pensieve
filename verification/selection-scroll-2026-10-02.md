@@ -1,5 +1,7 @@
 # Remaining selection-toolbar jitter — 2 October 2026
 
+Superseded: the user rejected this stationary-box behavior. The replacement hides during scrolling and returns beside visible text; see [the scroll-settling follow-up](selection-scroll-settle-2026-10-02.md). The measurements below describe the earlier implementation.
+
 The previous fix removed large placement jumps, but the user still saw jitter. Its scroll tests sampled settled positions. Sampling during physical scrolling on the phone showed that the host toolbar's distance from the selected text varied by 5.88 CSS pixels while JavaScript followed the chapter's scrolling frame.
 
 The toolbar now opens beside the selected passage and retains its screen coordinates for that selection. Removed its chapter/host scroll listeners and scroll animation callback. It stays visible if the passage scrolls offscreen. A new selection receives a new placement; color changes retain the same toolbar and annotation. Outside taps and actual actions dismiss it as before. Repeated gesture callbacks for an unchanged pending range do not summon it again.
