@@ -43,6 +43,8 @@ class ReaderActivity : AppCompatActivity() {
     private lateinit var repo: BookRepository
     private val manifestMimes = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val bridge = Bridge()
+    private val appSettings by lazy { AppSettings(this) }
+    private val originalReader by lazy { appSettings.originalReader }
 
     /* Content revision for derived-cache validation. Imports mint one in
      * meta.json; books imported before revisions existed get one assigned
@@ -177,8 +179,9 @@ class ReaderActivity : AppCompatActivity() {
         container = FrameLayout(this)
         container.addView(web, FrameLayout.LayoutParams(-1, -1))
         setContentView(container)
-        window.statusBarColor = android.graphics.Color.parseColor("#1C3254")
-        window.navigationBarColor = android.graphics.Color.parseColor("#1C3254")
+        val barColor = android.graphics.Color.parseColor(if (originalReader) "#FFFFFF" else "#1C3254")
+        window.statusBarColor = barColor
+        window.navigationBarColor = barColor
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
             val attr = window.attributes
             attr.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -236,7 +239,7 @@ class ReaderActivity : AppCompatActivity() {
         val engineVersion = System.currentTimeMillis() // cache-bust engine assets after updates
         val contentRev = contentRevision(bookId) // derived-cache identity (word/page counts)
         web.loadUrl(
-            "https://appassets.androidplatform.net/assets/engine/reader.html?book=$bookId&root=../../book/&rev=$contentRev&v=$engineVersion"
+            "https://appassets.androidplatform.net/assets/engine/reader.html?book=$bookId&root=../../book/&rev=$contentRev&v=$engineVersion&chrome=${if (originalReader) "original" else "current"}"
         )
         updateSystemUi()
     }
@@ -316,6 +319,9 @@ class ReaderActivity : AppCompatActivity() {
 
     /* JS bridge: engine calls into the app */
     inner class Bridge {
+        @JavascriptInterface
+        fun getDefaultMarginPercent(): Double = appSettings.defaultMargin.toDouble()
+
         @Volatile
         var latestProgressJson: String? = null
 
@@ -501,8 +507,11 @@ class ReaderActivity : AppCompatActivity() {
                 or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
             )
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                // Keep icons white/light on Oxford Slate #1C3254
-                flags = flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+                if (originalReader) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                else flags = flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+            }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && originalReader) {
+                flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
             }
             window.decorView.systemUiVisibility = flags
         } else {

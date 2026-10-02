@@ -13,4 +13,11 @@
     <item name="read_book" type="id" />
     <item name="book_options" type="id" />
     <item name="new_shelf" type="id" />
+    <item name="nav_settings" type="id" />
+    <item name="shelf_name" type="id" />
+    <item name="save_shelf" type="id" />
+    <item name="reader_current" type="id" />
+    <item name="reader_original" type="id" />
+    <item name="default_margin" type="id" />
+    <item name="default_margin_value" type="id" />
 </resources>

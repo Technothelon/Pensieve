@@ -25,6 +25,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".SettingsActivity" android:theme="@style/Theme.Bookshelf.Library" android:exported="false" />
+
         <activity
             android:name=".ReaderActivity"
             android:exported="false"

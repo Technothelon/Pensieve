@@ -672,7 +672,15 @@ let flow = localStorage.getItem(K("flow")) || "scroll";
 if (flow === "auto" && localStorage.getItem(K("flow-version")) !== "2") {
   flow = "scroll";
 }
+// Read the app default once. A saved book choice (including 0%) wins below;
+// using the fallback never stamps it into that book's preferences.
 let marginPercent = 5;
+if (NATIVE && typeof NATIVE.getDefaultMarginPercent === "function") {
+  try {
+    const defaultMargin = Number(NATIVE.getDefaultMarginPercent());
+    if (Number.isFinite(defaultMargin)) marginPercent = Math.max(0, Math.min(10, defaultMargin));
+  } catch (_) {}
+}
 const savedMargin = localStorage.getItem(K("margin"));
 if (savedMargin !== null) {
   const m = parseFloat(savedMargin);

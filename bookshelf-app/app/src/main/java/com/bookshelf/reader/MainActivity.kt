@@ -234,21 +234,30 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER; background = shape(0xff252738.toInt(), 40)
             setPadding(dp(8), dp(6), dp(8), dp(6)); elevation = dp(6).toFloat()
         }
-        val destinations = listOf(Triple("home", "Home", R.drawable.ic_home), Triple("library", "Library", R.drawable.ic_library), Triple("shelves", "Shelves", R.drawable.ic_shelves))
+        val destinations = listOf(Triple("home", "Home", R.drawable.ic_home), Triple("library", "Library", R.drawable.ic_library), Triple("shelves", "Shelves", R.drawable.ic_shelves), Triple("settings", "Settings", R.drawable.ic_settings))
         for ((key, label, drawable) in destinations) {
             val tab = column().apply {
-                gravity = Gravity.CENTER; minimumWidth = dp(78); setPadding(dp(10), 0, dp(10), 0)
+                gravity = Gravity.CENTER; setPadding(dp(2), dp(4), dp(2), dp(4))
                 contentDescription = label; isFocusable = true
-                id = when(key) { "home" -> R.id.nav_home; "library" -> R.id.nav_library; else -> R.id.nav_shelves }
-                setOnClickListener { if (key == "library") showLibrary() else showPage(key) }
+                id = when(key) { "home" -> R.id.nav_home; "library" -> R.id.nav_library; "shelves" -> R.id.nav_shelves; else -> R.id.nav_settings }
+                setOnClickListener {
+                    when (key) {
+                        "settings" -> startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+                        "library" -> showLibrary()
+                        else -> showPage(key)
+                    }
+                }
             }
-            val image = ImageView(this).apply { setImageResource(drawable); setPadding(dp(10), dp(10), dp(10), dp(10)) }
-            tab.addView(image, lp(dp(42), dp(42)))
-            tab.addView(text(label, 10f, muted).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO })
+            val image = ImageView(this).apply { setImageResource(drawable); setPadding(dp(12), dp(8), dp(12), dp(8)) }
+            tab.addView(image, lp(dp(48), dp(36), 4))
+            tab.addView(text(label, 11f, muted).apply {
+                gravity = Gravity.CENTER; includeFontPadding = false
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, lp(-1, dp(18)))
             nav[key] = tab; navIcons[key] = image
-            navigation.addView(tab)
+            navigation.addView(tab, if (landscape) lp(dp(70), dp(70)) else LinearLayout.LayoutParams(0, dp(66), 1f))
         }
-        root.addView(navigation, LinearLayout.LayoutParams(-2, -2).apply {
+        root.addView(navigation, LinearLayout.LayoutParams(if (landscape) -2 else minOf(resources.displayMetrics.widthPixels - dp(36), dp(420)), -2).apply {
             gravity = Gravity.CENTER
             if (landscape) { marginEnd = dp(12); marginStart = dp(8) }
             else { topMargin = dp(8); bottomMargin = dp(12) }
@@ -630,20 +639,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun createShelfDialog() {
-        val input = EditText(this).apply { hint = "Shelf name" }
-        AlertDialog.Builder(this)
-            .setTitle("New shelf")
-            .setView(input)
-            .setPositiveButton("Create") { _, _ ->
-                val name = input.text.toString().trim()
-                if (name.isNotEmpty()) {
-                    shelves.add(Shelf("s" + System.currentTimeMillis(), name, mutableListOf()))
-                    shelfStore.save(shelves)
-                    refresh()
-                }
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
+        ShelfNameDialog.show(this) { name ->
+            shelves.add(Shelf("s" + System.currentTimeMillis(), name, mutableListOf()))
+            shelfStore.save(shelves)
+            refresh()
+        }
     }
 
     private fun manageShelf(target: Shelf) {
@@ -653,20 +653,11 @@ class MainActivity : AppCompatActivity() {
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> {
-                        val input = EditText(this).apply { setText(target.name) }
-                        AlertDialog.Builder(this)
-                            .setTitle("Rename shelf")
-                            .setView(input)
-                            .setPositiveButton("Rename") { _, _ ->
-                                val n = input.text.toString().trim()
-                                if (n.isNotEmpty()) {
-                                    target.name = n
-                                    shelfStore.save(shelves)
-                                    refresh()
-                                }
-                            }
-                            .setNegativeButton("Cancel", null)
-                            .show()
+                        ShelfNameDialog.show(this, target.name) { name ->
+                            target.name = name
+                            shelfStore.save(shelves)
+                            refresh()
+                        }
                     }
                     1 -> {
                         shelves.remove(target)

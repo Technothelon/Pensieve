@@ -8,7 +8,13 @@
     >
     <title>Reader</title>
     <meta name="theme-color" content="#1C3254">
-    <link rel="stylesheet" href="reader.css">
+    <link id="reader-style" rel="stylesheet" href="reader.css">
+    <script>
+      if (new URLSearchParams(location.search).get("chrome") === "original") {
+        document.getElementById("reader-style").href = "reader-original.css";
+        document.querySelector('meta[name="theme-color"]').content = "#FFFFFF";
+      }
+    </script>
   </head>
   <body class="day">
     <header id="topbar" aria-label="Reading toolbar">
