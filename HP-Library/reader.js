@@ -1540,7 +1540,10 @@ function loadChapter(i, landingParam) {
       if (landingParam === 'start' || landingParam === 'end') landing = landingParam;
       else landing = { search: landingParam };
     } else if (typeof landingParam === 'object') {
-      landing = landingParam;
+      // Fragment and text-offset destinations share scrollToMatch's precise
+      // landing path. A bare object otherwise falls through to saved restore.
+      landing = landingParam.fragment || landingParam.offset != null
+        ? { search: landingParam } : landingParam;
     }
   } else if (pendingBookmark) { landing = { bookmark: pendingBookmark }; pendingBookmark = null; }
   else if (pendingScrubFrac != null) { landing = { scrub: pendingScrubFrac }; pendingScrubFrac = null; }
@@ -2414,11 +2417,14 @@ function wireLinks(doc) {
     if (a) {
       const rawHref = a.getAttribute('href') || '';
       if (!rawHref || rawHref.startsWith('javascript:')) return;
-      const guid = rawHref.match(/chapterguid\(([^)]+)\)/);
+      const guid = rawHref.match(/chapterguid\(([^)]+)\)(?:#(.*))?/);
       if (guid && spineGuid[guid[1]] != null) {
         ev.preventDefault();
         typeof pushNavStack === "function" && pushNavStack();
-        loadChapter(spineGuid[guid[1]]);
+        // iBooks puts chapterguid(...) after its own URL hash delimiter.
+        // Only a fragment following the closing parenthesis is a passage.
+        const fragment = guid[2] || '';
+        loadChapter(spineGuid[guid[1]], fragment ? { fragment } : 'start');
         return;
       }
       let url;
@@ -2466,7 +2472,12 @@ function wireLinks(doc) {
         })();
         return;
       } else if (isSameDoc) {
-        if (!fragment) return;
+        if (!fragment) {
+          ev.preventDefault();
+          typeof pushNavStack === "function" && pushNavStack();
+          loadChapter(current, 'start');
+          return;
+        }
         const targetEl = doc.getElementById(decodedFrag) || doc.querySelector(`[name="${CSS.escape(decodedFrag)}"]`);
         if (targetEl) {
           ev.preventDefault();
@@ -2486,7 +2497,7 @@ function wireLinks(doc) {
         if (index >= 0) {
           ev.preventDefault();
           typeof pushNavStack === "function" && pushNavStack();
-          loadChapter(index, fragment ? { fragment } : null);
+          loadChapter(index, fragment ? { fragment } : 'start');
           return;
         }
         // Non-spine internal document
@@ -3107,7 +3118,7 @@ async function routeFootnoteLink(href, baseUrl) {
       }
     } else {
       typeof pushNavStack === "function" && pushNavStack();
-      curDoc.defaultView.scrollTo(0, 0);
+      loadChapter(current, 'start');
       return;
     }
   }
@@ -3119,7 +3130,7 @@ async function routeFootnoteLink(href, baseUrl) {
   });
   if (index >= 0) {
     typeof pushNavStack === "function" && pushNavStack();
-    loadChapter(index, fragment ? { fragment } : null);
+    loadChapter(index, fragment ? { fragment } : 'start');
     return;
   }
 
@@ -3205,7 +3216,7 @@ function buildToc() {
       closeDrawer();
       // Defer one frame so drawer close doesn't swallow the navigation.
       requestAnimationFrame(() => {
-        try { loadChapter(index,entry.fragment ? {fragment:entry.fragment} : null); }
+        try { loadChapter(index,entry.fragment ? {fragment:entry.fragment} : 'start'); }
         catch (err) { console.warn("TOC nav failed", err); }
       });
     });
@@ -6313,8 +6324,10 @@ function applyTheme() {
 
 window.addEventListener("hashchange", () => {
   const i = parseInt(location.hash.slice(1), 10);
-  if (Number.isInteger(i) && i !== current && i >= 0 && i < spine.length)
-    loadChapter(i);
+  if (Number.isInteger(i) && i >= 0 && i < spine.length) {
+    pushNavStack();
+    loadChapter(i, 'start');
+  }
 });
 
 window.addEventListener("keydown", (e) => {
