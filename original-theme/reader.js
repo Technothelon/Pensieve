@@ -3766,14 +3766,15 @@ function refreshHighlightUi(mode = barMode) {
   if (remove) remove.hidden = false;
   try { measureSelBar(); } catch (_) {}
 }
-function commitPendingSelection(doc) {
+function commitPendingSelection(doc, keepToolbar = false) {
   if (!pendingSel) return;
   const s = pendingSel;
   pendingSel = null;
   activeHlId = null;
+  selectedHlId = null;
   autoAppliedHlId = null;
   barMode = null;
-  selBar.hidden = true;
+  if (!keepToolbar) selBar.hidden = true;
 
   if (!s.text?.trim() || s.end <= s.start) return;
 
@@ -3792,12 +3793,23 @@ function commitPendingSelection(doc) {
   highlights.push(h);
   saveHighlights();
   if (d) {
-    if (s.range) {
+    if (keepToolbar && s.pid === 'document') {
+      paintTextHighlight(d, h);
+    } else if (s.range) {
       wrapLiveRange(d, h, s.range);
     } else {
       paintTextHighlight(d, h);
     }
-    d.getSelection()?.removeAllRanges();
+    if (!keepToolbar) d.getSelection()?.removeAllRanges();
+  }
+  if (keepToolbar && d) {
+    activeHlId = nid;
+    selectedHlId = nid;
+    barMode = "hl";
+    // Keep the chosen side when a live selection becomes a saved highlight.
+    if (selBarPlacement) selBarPlacement.key = "hl:" + nid;
+    restoreToolbarSelection(d);
+    refreshHighlightUi("hl");
   }
 }
 
@@ -3810,6 +3822,7 @@ function finalizeSelection(action = 'commit') {
     }
     pendingSel = null;
     activeHlId = null;
+    selectedHlId = null;
     autoAppliedHlId = null;
     barMode = null;
     if (typeof selBar !== "undefined" && selBar) selBar.hidden = true;
@@ -3820,6 +3833,7 @@ function finalizeSelection(action = 'commit') {
     commitPendingSelection(curFrame()?.contentDocument);
   } else if (activeHlId) {
     activeHlId = null;
+    selectedHlId = null;
     autoAppliedHlId = null;
     barMode = null;
     if (typeof selBar !== "undefined" && selBar) selBar.hidden = true;
@@ -4012,10 +4026,10 @@ function getHighlightVisibleRect(doc, id) {
   if (!allRects.length) return spans[0].getBoundingClientRect();
 
   const visibleRects = allRects.filter(r => r.bottom > 0 && r.top < viewH && r.right > 0 && r.left < viewW);
-  const targetRects = visibleRects.length > 0 ? visibleRects : allRects;
-
   let top = Infinity, left = Infinity, right = -Infinity, bottom = -Infinity;
-  for (const r of targetRects) {
+  // Keep one anchor for the whole passage. Filtering its bounds to visible
+  // lines made the menu jump sideways as each line crossed the viewport edge.
+  for (const r of allRects) {
     top = Math.min(top, r.top);
     left = Math.min(left, r.left);
     right = Math.max(right, r.right);
@@ -4032,16 +4046,18 @@ function getHighlightVisibleRect(doc, id) {
   };
 }
 
+let selBarPlacement = null;
 function positionSelBar(r, mode = barMode) {
   if (!r) return;
-  if (r.isOffscreen) {
+  const fr = curFrame();
+  if (!fr || !fr.contentWindow) return;
+  const w = fr.contentWindow;
+  if (r.isOffscreen || r.bottom <= 0 || r.top >= w.innerHeight || r.right <= 0 || r.left >= w.innerWidth) {
     selBar.style.visibility = "hidden";
     return;
   }
   selBar.style.visibility = "visible";
 
-  const fr = curFrame();
-  if (!fr || !fr.contentWindow) return;
   const vr = fr.getBoundingClientRect();
   const scale = vr.width / fr.contentWindow.innerWidth;
   const yScale = vr.height / fr.contentWindow.innerHeight;
@@ -4052,27 +4068,30 @@ function positionSelBar(r, mode = barMode) {
 
   // Cached bar size (see measureSelBar) — reading offsetWidth/offsetHeight
   // here forced a reflow on every scroll frame and stuttered the menu.
+  if (!__selBarW || !__selBarH) measureSelBar();
   const barW = __selBarW || selBar.offsetWidth;
   const barH = __selBarH || selBar.offsetHeight;
 
-  let y;
-  if (mode === "sel") {
-    const below = r.bottom * yScale + vr.top + 12;
-    const above = r.top * yScale + vr.top - barH - 12;
-    y = below;
-    if (below > window.innerHeight - barH - 16) y = above;
-  } else {
-    const above = r.top * yScale + vr.top - barH - 12;
-    const below = r.bottom * yScale + vr.top + 12;
-    y = above < minTop ? below : above;
+  const above = r.top * yScale + vr.top - barH - 12;
+  const below = r.bottom * yScale + vr.top + 12;
+  const key = mode === "hl" ? "hl:" + activeHlId :
+    "sel:" + pendingSel?.ch + ":" + pendingSel?.start + ":" + pendingSel?.end;
+  if (!selBarPlacement || selBarPlacement.key !== key ||
+      selBarPlacement.doc !== fr.contentDocument || selBarPlacement.width !== window.innerWidth) {
+    // Choose a side when opening/changing the selection. During scrolling,
+    // clamp that same side instead of flipping across the text at a threshold.
+    const side = mode === "sel" ? (below <= window.innerHeight - barH - 16 ? "below" : "above") :
+      (above >= minTop ? "above" : "below");
+    selBarPlacement = { key, doc: fr.contentDocument, width: window.innerWidth, side };
   }
-
-  selBar.style.left = Math.max(8, Math.min(window.innerWidth - barW - 8,
-    x - barW / 2)) + "px";
-  selBar.style.top = Math.max(minTop, Math.min(window.innerHeight - barH - 8, y)) + "px";
+  const y = selBarPlacement.side === "above" ? above : below;
+  const pixel = value => Math.round(value * devicePixelRatio) / devicePixelRatio;
+  selBar.style.left = pixel(Math.max(8, Math.min(window.innerWidth - barW - 8, x - barW / 2))) + "px";
+  selBar.style.top = pixel(Math.max(minTop, Math.min(window.innerHeight - barH - 8, y))) + "px";
 }
 
 function showSelBar(r, mode = barMode) {
+  if (selBar.hidden) selBarPlacement = null;
   refreshHighlightUi(mode);
   selBar.hidden = false;
   selBar.style.visibility = "visible";
@@ -4081,10 +4100,16 @@ function showSelBar(r, mode = barMode) {
 }
 
 let activeHlId = null;
+let selectedHlId = null;         // saved highlight still owning native handles
 let autoAppliedHlId = null;
 let pendingSel = null;
 let barMode = null;              // 'sel' | 'hl'
 
+// A touch/mouse color choice must not collapse the chapter's native selection
+// before its click handler runs. Keyboard focus remains available normally.
+selBar.addEventListener("pointerdown", e => {
+  if ((pendingSel || (activeHlId && selectedHlId === activeHlId)) && e.target.closest("button")) e.preventDefault();
+});
 selBar.addEventListener("click", (e) => {
   let act = e.target.closest("button") && e.target.closest("button").dataset.selact;
   if (!act) return;
@@ -4175,9 +4200,10 @@ selBar.addEventListener("click", (e) => {
     if (!editingNote) return;
     autoAppliedHlId = null;                   // user added/edited note: highlight is permanent
     noteText.value = editingNote.note || "";
+    selBar.hidden = true;
     noteOverlay.hidden = false;
     setTimeout(() => noteText.focus(), 50);
-    return;                                   // bar stays until overlay closes
+    return;
   } else if (act && act.startsWith("hl-")) {
     lastHighlightColor = act;
     localStorage.setItem(HIGHLIGHT_COLOR_KEY, act);
@@ -4191,17 +4217,26 @@ selBar.addEventListener("click", (e) => {
         saveHighlights();
         restyleHl(h);
       }
-      selBar.hidden = true;
-      activeHlId = null;
-      barMode = null;
     } else if (pendingSel) {
       pendingSel.color = act;
-      commitPendingSelection(curFrame()?.contentDocument);
+      commitPendingSelection(curFrame()?.contentDocument, true);
     }
+    restoreToolbarSelection(curFrame()?.contentDocument);
+    refreshHighlightUi();
     return;
   }
   finalizeSelection('commit');
 });
+
+function restoreToolbarSelection(doc) {
+  const selection = doc?.getSelection();
+  if (!selection) return;
+  const h = activeHlId && selectedHlId === activeHlId ? highlights.find(h => h.id === activeHlId) : null;
+  const wanted = pendingSel?.text || h?.text;
+  if (!wanted || (!selection.isCollapsed && selection.toString().trim() === wanted.trim())) return;
+  const range = pendingSel?.range?.cloneRange() || (h && ReadingLayout.rangeAt(doc, h.start, h.end - h.start));
+  if (range) selection.setBaseAndExtent(range.startContainer, range.startOffset, range.endContainer, range.endOffset);
+}
 
 let editingNote = null;
 function closeNoteEditor(saved = false) {
@@ -4361,10 +4396,11 @@ function wireHighlightTaps(doc) {
         return;
       }
       activeHlId = hit.highlight.id;
+      selectedHlId = null;
       autoAppliedHlId = null;
       pendingSel = null;
       barMode = "hl";
-      showSelBar(hit.rect, "hl");
+      showSelBar(getHighlightVisibleRect(doc, activeHlId) || hit.rect, "hl");
     } else if (!selBar.hidden) {
       if (selBar.contains(ev.target)) return;
       finalizeSelection('commit');
@@ -4398,10 +4434,15 @@ function wireSelection(doc) {
       if (isPointerDown) return;
       const s = captureSelection();
       if (s) {
+        const h = activeHlId && selectedHlId === activeHlId ? highlights.find(h => h.id === activeHlId) : null;
+        // Recoloring/focus restoration keeps the same saved highlight selected;
+        // its queued selectionchange must not open a second pending selection.
+        if (h && h.ch === s.ch && h.start === s.start && h.end === s.end) return;
         pendingSel = s;
         pendingSel.color = lastHighlightColor;
         barMode = "sel";
         activeHlId = null;
+        selectedHlId = null;
         autoAppliedHlId = null;
         const rect = s.range.getBoundingClientRect();
         showSelBar(rect, "sel");
@@ -4419,11 +4460,11 @@ function wireSelection(doc) {
 
   let scrollRaf = null;
   function handleScroll() {
-    if (selBar.hidden) return;
+    if (selBar.hidden || doc !== curFrame()?.contentDocument) return;
     if (scrollRaf) return;
     scrollRaf = requestAnimationFrame(() => {
       scrollRaf = null;
-      if (selBar.hidden) return;
+      if (selBar.hidden || doc !== curFrame()?.contentDocument) return;
       if (activeHlId) {
         const r = getHighlightVisibleRect(doc, activeHlId);
         if (r) positionSelBar(r, barMode || "hl");

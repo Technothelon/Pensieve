@@ -335,16 +335,24 @@ const { chromium } = require('/home/technothelon/.cache/ms-playwright-go/1.57.0/
         Object.defineProperty(a1, 'paused', { get: () => paused1 });
         Object.defineProperty(a2, 'paused', { get: () => paused2 });
 
-        pauseAllMedia();
-        a1.remove();
-        a2.remove();
+        // Native resolution retains the document's original pause entry point.
+        const nativePause = doc.__readerNativePause;
+        doc.__readerNativePause = function (...args) {
+          if (this === a1) paused1 = true;
+          else nativePause.apply(this, args);
+        };
+        try { pauseAllMedia(); }
+        finally {
+          doc.__readerNativePause = nativePause;
+          a1.remove(); a2.remove();
+        }
 
         return {
-          docMediaPaused: paused1 && a1.__autoPaused,
-          topMediaPaused: paused2 && a2.__autoPaused
+          docMediaPaused: paused1 && a1.__readerResumeWanted,
+          topMediaPaused: paused2 && a2.__readerResumeWanted
         };
       });
-      test(area7.docMediaPaused, `${theme}: pauseAllMedia pauses chapter document media and sets __autoPaused`);
+      test(area7.docMediaPaused, `${theme}: pauseAllMedia pauses chapter document media and retains resume intent`);
       test(area7.topMediaPaused, `${theme}: pauseAllMedia pauses host document media`);
 
       // ----------------------------------------------------------------------
