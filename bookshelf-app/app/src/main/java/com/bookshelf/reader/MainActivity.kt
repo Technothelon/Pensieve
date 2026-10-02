@@ -1,168 +1,632 @@
 package com.bookshelf.reader
 
+import android.animation.ValueAnimator
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Rect
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.content.res.ColorStateList
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
-import android.util.TypedValue
-import android.view.View
-import android.widget.EditText
-import android.widget.ImageView
-import android.widget.TextView
-import android.widget.Toast
-import android.widget.HorizontalScrollView
-import android.widget.LinearLayout
+import android.text.TextUtils
+import android.util.LruCache
 import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
+import android.widget.*
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.floatingactionbutton.FloatingActionButton
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import java.io.File
 
+/** Native launch dashboard and a separate, cover-led library. */
 class MainActivity : AppCompatActivity() {
-
-    private lateinit var repo: BookRepository
-    private lateinit var shelf: RecyclerView
-    private lateinit var adapter: ShelfAdapter
-    private lateinit var sortButton: TextView
-    private lateinit var searchInput: EditText
+    private val ink = Color.rgb(20, 21, 29)
+    private val paper = Color.rgb(248, 241, 232)
+    private val muted = Color.rgb(169, 172, 195)
+    private val coral = Color.rgb(255, 148, 120)
+    private val teal = Color.rgb(147, 213, 213)
+    private val palette = intArrayOf(0xff292447.toInt(), 0xff352329.toInt(), 0xff302a20.toInt(), 0xff25313b.toInt())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var refreshJob: Job? = null
     private val importMutex = Mutex()
-
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private val coverCache = HashMap<String, Bitmap>()
-    private var sortOrder = "recent"   // recent | title | author
+    private val covers = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
+    private lateinit var repo: BookRepository
     private lateinit var shelfStore: ShelfStore
+    private lateinit var recency: BookRecency
     private var shelves: MutableList<Shelf> = mutableListOf()
-    private var activeShelf: String? = null   // null = All books
-    private var allBooks: List<BookMeta> = emptyList()
-    private lateinit var chipsRow: LinearLayout
-
-    private val pickEpub =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) doImport(uri)
-        }
+    private var books: List<LibraryBook> = emptyList()
+    private var dataLoaded = false
+    private var shown: List<LibraryBook> = emptyList()
+    private var activeShelf: String? = null
+    private var status = "all"
+    private var sortOrder = "recent"
+    private var page = "home"
+    private var selectedId: String? = null
+    private var searchVisible = false
+    private lateinit var host: FrameLayout
+    private lateinit var heading: TextView
+    private lateinit var home: ScrollView
+    private lateinit var homeContent: LinearLayout
+    private lateinit var galleryPage: LinearLayout
+    private lateinit var collections: ScrollView
+    private lateinit var collectionContent: LinearLayout
+    private lateinit var searchInput: EditText
+    private lateinit var chips: LinearLayout
+    private lateinit var sortButton: TextView
+    private lateinit var carousel: RecyclerView
+    private lateinit var galleryAdapter: CoverAdapter
+    private lateinit var galleryTitle: TextView
+    private lateinit var galleryAuthor: TextView
+    private lateinit var galleryLocation: TextView
+    private lateinit var galleryProgress: ProgressBar
+    private lateinit var galleryIndex: TextView
+    private lateinit var galleryEmpty: LinearLayout
+    private lateinit var galleryDetails: LinearLayout
+    private lateinit var readButton: TextView
+    private val nav = mutableMapOf<String, LinearLayout>()
+    private val navIcons = mutableMapOf<String, ImageView>()
+    private val snap = PagerSnapHelper()
+    private var itemWidth = 0
+    private var resumeCover: ImageView? = null
+    private var coverTransition: ValueAnimator? = null
+    private var transitionOverlay: ImageView? = null
+    private var transitionTarget: ImageView? = null
+    private var transitionGeneration = 0
+    private val pickEpub = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) doImport(uri)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
-
-        sortOrder = getSharedPreferences("shelf", MODE_PRIVATE).getString("sort", "recent") ?: "recent"
-
         repo = BookRepository(this)
         shelfStore = ShelfStore(this)
-        chipsRow = findViewById(R.id.shelf_chips)
-        shelf = findViewById(R.id.shelf)
-        shelf.layoutManager = GridLayoutManager(this, 3)
-        adapter = ShelfAdapter(
-            onClick = { openBook(it) },
-            onLongClick = { bookActions(it) },
-            coverLoader = ::loadCover,
-        )
-        shelf.adapter = adapter
-
-        sortButton = findViewById(R.id.sort_button)
-        sortButton.setOnClickListener { cycleSort() }
-        updateSortLabel()
-        searchInput = findViewById(R.id.search_input)
-        searchInput.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(s: Editable?) { adapter.filter(s?.toString() ?: "") }
-            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-        })
-
-        findViewById<FloatingActionButton>(R.id.fab_import).setOnClickListener {
-            pickEpub.launch(arrayOf("application/epub+zip", "application/octet-stream", "application/zip"))
-        }
-
-        // opened via file manager (VIEW epub) - consume once only on fresh launch
-        if (savedInstanceState == null) {
-            intent?.data?.let { uri ->
-                intent?.data = null
-                doImport(uri)
+        recency = BookRecency(this)
+        sortOrder = getSharedPreferences("shelf", MODE_PRIVATE).getString("sort", "recent") ?: "recent"
+        page = savedInstanceState?.getString("page") ?: "home"
+        activeShelf = savedInstanceState?.getString("shelf")
+        status = savedInstanceState?.getString("status") ?: "all"
+        selectedId = savedInstanceState?.getString("selected")
+        searchVisible = savedInstanceState?.getBoolean("searchVisible") ?: false
+        buildUi()
+        searchInput.setText(savedInstanceState?.getString("query") ?: "")
+        showPage(page, false)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when {
+                    page == "library" && (searchVisible || searchInput.text.isNotEmpty()) -> {
+                        searchInput.setText(""); searchVisible = false; updateSearch(); hideKeyboard()
+                    }
+                    page != "home" -> showPage("home")
+                    else -> { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
+                }
             }
-        }
+        })
+        if (savedInstanceState == null) intent?.data?.let { intent.data = null; doImport(it) }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("page", page)
+        outState.putString("shelf", activeShelf)
+        outState.putString("status", status)
+        outState.putString("selected", selectedId)
+        outState.putString("query", searchInput.text.toString())
+        outState.putBoolean("searchVisible", searchVisible)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onNewIntent(intent: Intent?) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        intent?.data?.let { uri ->
-            intent.data = null
-            doImport(uri)
+        super.onNewIntent(intent); setIntent(intent)
+        intent?.data?.let { intent.data = null; doImport(it) }
+    }
+    override fun onResume() { super.onResume(); refresh() }
+    override fun onDestroy() { cancelTransition(); scope.cancel(); super.onDestroy() }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density + .5f).toInt()
+    private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    private fun row() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    private fun text(value: String, size: Float = 14f, color: Int = paper, serif: Boolean = false) = TextView(this).apply {
+        text = value; textSize = size; setTextColor(color)
+        if (serif) typeface = Typeface.create("serif", Typeface.NORMAL)
+    }
+    private fun shape(color: Int, radius: Int = 24, border: Int? = null) = GradientDrawable().apply {
+        setColor(color); cornerRadius = dp(radius).toFloat()
+        if (border != null) setStroke(dp(1), border)
+    }
+    private fun clickable(view: View, color: Int, radius: Int = 24, action: () -> Unit) {
+        view.background = RippleDrawable(ColorStateList.valueOf(0x24ffffff), shape(color, radius), shape(Color.WHITE, radius))
+        view.isFocusable = true; view.setOnClickListener { action() }
+    }
+    private fun lp(w: Int = -1, h: Int = -2, gap: Int = 0) = LinearLayout.LayoutParams(w, h).apply { bottomMargin = dp(gap) }
+    private fun button(label: String, color: Int = coral, action: () -> Unit) = text(label, 14f, ink).apply {
+        gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(18), dp(8), dp(18), dp(8))
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        clickable(this, color, 24, action)
+    }
+    private fun icon(drawable: Int, description: String, action: () -> Unit) = ImageView(this).apply {
+        setImageResource(drawable); imageTintList = ColorStateList.valueOf(muted)
+        contentDescription = description; setPadding(dp(12), dp(12), dp(12), dp(12))
+        clickable(this, ink, 24, action)
+    }
+    private fun progress(color: Int = teal) = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+        max = 1000; progressTintList = ColorStateList.valueOf(color)
+        progressBackgroundTintList = ColorStateList.valueOf(0x36ffffff)
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    private fun cover(book: LibraryBook, w: Int, h: Int): ImageView = ImageView(this).apply {
+        layoutParams = lp(dp(w), dp(h)); scaleType = ImageView.ScaleType.FIT_CENTER
+        background = shape(0x24ffffff, 6); clipToOutline = true
+        contentDescription = "Cover of ${book.meta.title}"
+        bindCover(this, book)
+    }
+    private fun bindCover(view: ImageView, book: LibraryBook) {
+        view.tag = book.meta.id
+        view.setImageResource(R.drawable.ic_library)
+        view.imageTintList = ColorStateList.valueOf(muted)
+        val file = book.meta.cover ?: return
+        val cached = covers.get(file.absolutePath)
+        if (cached != null) { view.imageTintList = null; view.setImageBitmap(cached); return }
+        scope.launch {
+            val bmp = withContext(Dispatchers.IO) {
+                try {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(file.absolutePath, bounds)
+                    var sample = 1
+                    while (bounds.outWidth / (sample * 2) >= 480 && bounds.outHeight / (sample * 2) >= 720) sample *= 2
+                    BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+                } catch (_: Exception) { null }
+            }
+            if (bmp != null) covers.put(file.absolutePath, bmp)
+            if (view.tag == book.meta.id && bmp != null) { view.imageTintList = null; view.setImageBitmap(bmp) }
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        refresh()
+    private fun buildUi() {
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val root = LinearLayout(this).apply {
+            orientation = if (landscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            setBackgroundColor(ink)
+        }
+        val content = column()
+        root.addView(content, if (landscape) LinearLayout.LayoutParams(0, -1, 1f) else LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
+        val header = row().apply { setPadding(dp(22), dp(if(landscape) 4 else 12), dp(12), dp(if(landscape) 4 else 10)) }
+        val titles = column()
+        if (!landscape) titles.addView(text("PENSIEVE", 10f, muted).apply { letterSpacing = .18f })
+        heading = text("Home", if(landscape) 24f else 28f).apply { id = R.id.page_heading }
+        titles.addView(heading)
+        header.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(icon(R.drawable.ic_search, "Search books") {
+            showLibrary(); searchVisible = !searchVisible; updateSearch()
+            if (searchVisible) {
+                searchInput.requestFocus()
+                (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT)
+            } else hideKeyboard()
+        }.apply { id = R.id.search_button }, lp(dp(48), dp(48)))
+        header.addView(icon(R.drawable.ic_add, "Import EPUB") { importBook() }.apply { id = R.id.import_button }, lp(dp(48), dp(48)))
+        content.addView(header)
+        host = FrameLayout(this).apply { id = R.id.library_host }
+        content.addView(host, LinearLayout.LayoutParams(-1, 0, 1f))
+        homeContent = column().apply { setPadding(dp(18), dp(4), dp(18), dp(12)) }
+        home = ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(homeContent) }
+        host.addView(home, FrameLayout.LayoutParams(-1, -1))
+        buildGallery()
+        collectionContent = column().apply { setPadding(dp(18), dp(4), dp(18), dp(12)) }
+        collections = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(collectionContent) }
+        host.addView(collections, FrameLayout.LayoutParams(-1, -1))
+        val navigation = LinearLayout(this).apply {
+            orientation = if (landscape) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER; background = shape(0xff252738.toInt(), 40)
+            setPadding(dp(8), dp(6), dp(8), dp(6)); elevation = dp(6).toFloat()
+        }
+        val destinations = listOf(Triple("home", "Home", R.drawable.ic_home), Triple("library", "Library", R.drawable.ic_library), Triple("shelves", "Shelves", R.drawable.ic_shelves))
+        for ((key, label, drawable) in destinations) {
+            val tab = column().apply {
+                gravity = Gravity.CENTER; minimumWidth = dp(78); setPadding(dp(10), 0, dp(10), 0)
+                contentDescription = label; isFocusable = true
+                id = when(key) { "home" -> R.id.nav_home; "library" -> R.id.nav_library; else -> R.id.nav_shelves }
+                setOnClickListener { if (key == "library") showLibrary() else showPage(key) }
+            }
+            val image = ImageView(this).apply { setImageResource(drawable); setPadding(dp(10), dp(10), dp(10), dp(10)) }
+            tab.addView(image, lp(dp(42), dp(42)))
+            tab.addView(text(label, 10f, muted).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO })
+            nav[key] = tab; navIcons[key] = image
+            navigation.addView(tab)
+        }
+        root.addView(navigation, LinearLayout.LayoutParams(-2, -2).apply {
+            gravity = Gravity.CENTER
+            if (landscape) { marginEnd = dp(12); marginStart = dp(8) }
+            else { topMargin = dp(8); bottomMargin = dp(12) }
+        })
+    }
+
+    private fun buildGallery() {
+        galleryPage = column()
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        searchInput = EditText(this).apply {
+            id = R.id.search_input; hint = "Search title or author"; setSingleLine(); textSize = 15f
+            setTextColor(paper); setHintTextColor(muted); setPadding(dp(18), 0, dp(18), 0)
+            background = shape(0xff252738.toInt(), 24)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            setOnEditorActionListener { _, _, _ -> hideKeyboard(); clearFocus(); true }
+        }
+        galleryPage.addView(searchInput, lp(-1, dp(48), 8).apply { marginStart = dp(18); marginEnd = dp(18) })
+        searchInput.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(s: Editable?) { if (::galleryAdapter.isInitialized && dataLoaded) updateGallery() }
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+        })
+        chips = row().apply { setPadding(dp(18), 0, dp(18), 0) }
+        val scroller = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(chips) }
+        if (!landscape) galleryPage.addView(scroller, lp(-1, dp(42), 4))
+        val sortRow = row().apply { setPadding(dp(22), 0, dp(18), 0) }
+        galleryIndex = text("", 12f, muted).apply { id = R.id.gallery_index }
+        sortRow.addView(galleryIndex, LinearLayout.LayoutParams(0, -2, 1f))
+        sortButton = text("Recent ↓", 12f, teal).apply {
+            id = R.id.sort_button; gravity = Gravity.CENTER; setPadding(dp(12), 0, dp(12), 0)
+            clickable(this, ink) { chooseSort() }
+        }
+        sortRow.addView(sortButton, lp(-2, dp(44)))
+        if (landscape) {
+            val controls = row()
+            controls.addView(scroller, LinearLayout.LayoutParams(0, dp(42), 1f))
+            controls.addView(sortRow, lp(dp(170), dp(44)))
+            galleryPage.addView(controls)
+        } else galleryPage.addView(sortRow)
+        val stage = LinearLayout(this).apply { orientation = if (landscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
+        galleryPage.addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
+        val coverHost = FrameLayout(this)
+        stage.addView(coverHost, if (landscape) LinearLayout.LayoutParams(0, -1, 1f) else LinearLayout.LayoutParams(-1, 0, 1f))
+        carousel = object : RecyclerView(this) {
+            override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+                super.onSizeChanged(w, h, oldw, oldh)
+                val width = (w * .68f).toInt().coerceAtMost(dp(360))
+                if (w > 0 && width != itemWidth) {
+                    itemWidth = width
+                    setPadding((w - width) / 2, dp(4), (w - width) / 2, dp(8))
+                    // Use the actual viewport, not intermediate weighted-layout measures.
+                    post { galleryAdapter.notifyDataSetChanged(); positionGallery() }
+                }
+            }
+        }.apply {
+            id = R.id.cover_gallery; layoutManager = LinearLayoutManager(this@MainActivity, RecyclerView.HORIZONTAL, false)
+            clipToPadding = false; overScrollMode = View.OVER_SCROLL_NEVER; itemAnimator = null
+            setPadding(0, dp(4), 0, dp(8))
+        }
+        galleryAdapter = CoverAdapter(); carousel.adapter = galleryAdapter; snap.attachToRecyclerView(carousel)
+        coverHost.addView(carousel, FrameLayout.LayoutParams(-1, -1))
+        galleryEmpty = column().apply { gravity = Gravity.CENTER; setPadding(dp(30), dp(24), dp(30), dp(24)) }
+        coverHost.addView(galleryEmpty, FrameLayout.LayoutParams(-1, -1))
+        carousel.setOnTouchListener { _, event ->
+            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) cancelTransition()
+            false
+        }
+        carousel.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(view: RecyclerView, dx: Int, dy: Int) { scaleCovers() }
+            override fun onScrollStateChanged(view: RecyclerView, state: Int) {
+                if (state == RecyclerView.SCROLL_STATE_IDLE) {
+                    val center = snap.findSnapView(carousel.layoutManager) ?: return
+                    val index = carousel.getChildAdapterPosition(center)
+                    shown.getOrNull(index)?.let { selectedId = it.meta.id; updateDetails(it, index) }
+                }
+            }
+        })
+        galleryDetails = column().apply { gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(26), dp(10), dp(26), dp(4)) }
+        if (landscape) {
+            stage.addView(ScrollView(this).apply { isFillViewport = true; addView(galleryDetails) }, LinearLayout.LayoutParams(0, -1, 1f))
+        } else stage.addView(galleryDetails, lp())
+        galleryTitle = text("", 22f, paper, true).apply { id = R.id.book_title; gravity = Gravity.CENTER; maxLines = 3; ellipsize = TextUtils.TruncateAt.END }
+        galleryAuthor = text("", 13f, muted).apply { gravity = Gravity.CENTER; maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
+        galleryLocation = text("", 12f, teal).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER }
+        galleryProgress = progress()
+        galleryDetails.addView(galleryTitle, lp(-1, -2, 5)); galleryDetails.addView(galleryAuthor, lp(-1, -2, 12))
+        galleryDetails.addView(galleryLocation, lp(-1, -2, 5)); galleryDetails.addView(galleryProgress, lp(dp(160), dp(4), 16))
+        val actions = row().apply { gravity = Gravity.CENTER }
+        readButton = button("Read") { currentBook()?.let { openBook(it.meta) } }.apply { id = R.id.read_book }
+        actions.addView(readButton, lp(dp(160), dp(48)))
+        actions.addView(icon(R.drawable.ic_more, "Book options") { currentBook()?.let { bookActions(it.meta) } }
+            .apply { id = R.id.book_options }, lp(dp(48), dp(48)).apply { marginStart = dp(10) })
+        galleryDetails.addView(actions)
+        host.addView(galleryPage, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    private fun currentBook() = shown.firstOrNull { it.meta.id == selectedId }
+    private fun hideKeyboard() {
+        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(searchInput.windowToken, 0)
+        searchInput.clearFocus()
+    }
+    private fun updateSearch() { searchInput.visibility = if (searchVisible) View.VISIBLE else View.GONE }
+    private fun showLibrary(focusId: String? = null, shelfId: String? = null, filter: String = "all") {
+        activeShelf = shelfId; status = filter
+        if (page != "library") searchVisible = false
+        if (page != "library" || focusId != null || shelfId != null || filter != "all") searchInput.setText("")
+        if (focusId != null) selectedId = focusId
+        if (page != "library" && focusId == null) selectedId = LibraryCatalog.resume(books)?.meta?.id ?: selectedId
+        updateGallery(); showPage("library")
+    }
+    private fun showPage(destination: String, animate: Boolean = true) {
+        home.animate().cancel(); galleryPage.animate().cancel(); collections.animate().cancel()
+        home.alpha = 1f; galleryPage.alpha = 1f; collections.alpha = 1f
+        val old = page
+        val from = Rect()
+        val canExpand = old == "home" && destination == "library" && resumeCover?.getGlobalVisibleRect(from) == true
+        cancelTransition(); hideKeyboard(); page = destination
+        heading.text = when(page) { "library" -> "Library"; "shelves" -> "Shelves"; else -> "Home" }
+        home.visibility = if (page == "home") View.VISIBLE else View.GONE
+        galleryPage.visibility = if (page == "library") View.VISIBLE else View.GONE
+        collections.visibility = if (page == "shelves") View.VISIBLE else View.GONE
+        updateSearch()
+        for ((key, tab) in nav) {
+            val selected = key == page; tab.isSelected = selected
+            val image = navIcons.getValue(key)
+            image.background = shape(if (selected) coral else Color.TRANSPARENT, 30)
+            image.imageTintList = ColorStateList.valueOf(if (selected) ink else muted)
+            (tab.getChildAt(1) as TextView).setTextColor(if (selected) paper else muted)
+        }
+        if (animate && old != page) {
+            val target: View = when(page) { "library" -> galleryPage; "shelves" -> collections; else -> home }
+            target.alpha = 0f; target.animate().alpha(1f).setDuration(180).start()
+            if (canExpand && selectedId == LibraryCatalog.resume(books)?.meta?.id) expandResumeCover(from)
+        }
     }
 
     private fun refresh() {
-        CoroutineScope(Dispatchers.IO).launch {
-            val books = repo.all()
-            allBooks = books
-            shelves = shelfStore.all()
-            val visible = if (activeShelf == null) books
-                else books.filter { shelves.find { s -> s.id == activeShelf }?.books?.contains(it.id) == true }
-            val sorted = sortBooks(visible)
-            withContext(Dispatchers.Main) {
-                adapter.submit(sorted)
-                rebuildChips()
+        refreshJob?.cancel()
+        refreshJob = scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val items = repo.all().map { LibraryCatalog.read(it, recency.time(it.id)) }
+                items to shelfStore.all()
             }
+            books = result.first; shelves = result.second; dataLoaded = true
+            if (activeShelf != null && shelves.none { it.id == activeShelf }) activeShelf = null
+            buildHome(); buildCollections(); updateGallery()
         }
     }
+    private fun section(label: String, action: (() -> Unit)? = null): LinearLayout = row().apply {
+        setPadding(dp(4), dp(6), dp(4), dp(10))
+        addView(text(label, 18f, paper, true), LinearLayout.LayoutParams(0, -2, 1f))
+        if (action != null) addView(text("View all →", 12f, teal).apply {
+            gravity = Gravity.CENTER; minHeight = dp(44); clickable(this, ink, action = action)
+        })
+    }
+    private fun buildHome() {
+        homeContent.removeAllViews(); resumeCover = null
+        if (books.isEmpty()) {
+            homeContent.addView(emptyState("Your next chapter starts here", "Import an EPUB to start your personal library.", "Import EPUB", ::importBook), lp(-1, dp(300), 12))
+            return
+        }
+        val resume = LibraryCatalog.resume(books) ?: LibraryCatalog.select(books).first()
+        val hero = row().apply { setPadding(dp(16), dp(18), dp(14), dp(18)); id = R.id.resume_card }
+        clickable(hero, 0xff183b3d.toInt()) { openBook(resume.meta) }
+        hero.setOnLongClickListener { bookActions(resume.meta); true }
+        val image = cover(resume, 70, 108); resumeCover = image
+        hero.addView(image)
+        val info = column().apply { setPadding(dp(14), 0, dp(8), 0) }
+        info.addView(text(if (resume.started) "Pick up where you left off" else "Your next read", 11f, teal), lp(-1, -2, 6))
+        info.addView(text(resume.meta.title, 19f, paper, true).apply { maxLines = 3; ellipsize = TextUtils.TruncateAt.END }, lp(-1, -2, 7))
+        info.addView(text(resume.locationLabel, 11f, teal).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, lp(-1, -2, 8))
+        info.addView(progress().apply { progress = resume.chapterProgress }, lp(-1, dp(4)))
+        hero.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+        hero.addView(icon(R.drawable.ic_arrow, "Continue ${resume.meta.title}") { openBook(resume.meta) }.apply {
+            imageTintList = ColorStateList.valueOf(ink); background = shape(teal, 24)
+        }, lp(dp(42), dp(42)))
+        homeContent.addView(hero, lp(-1, -2, 10))
+        val stats = row()
+        stats.addView(countTile(books.size.toString(), "books in your library", 0xff202e36.toInt()) { showLibrary() }, LinearLayout.LayoutParams(0, dp(76), 1f).apply { marginEnd = dp(8) })
+        stats.addView(countTile(books.count { it.started }.toString(), "books opened", 0xff302639.toInt()) { showLibrary(filter = "reading") }, LinearLayout.LayoutParams(0, dp(76), 1f))
+        homeContent.addView(stats, lp(-1, -2, 6))
+        homeContent.addView(section("On your bookshelf") { showLibrary() })
+        val picks = LibraryCatalog.select(books, sort = "recent").filter { it.meta.id != resume.meta.id }.take(3)
+        if (picks.isNotEmpty()) {
+            val bento = row().apply { gravity = Gravity.TOP }
+            bento.addView(featureTile(picks.first()), LinearLayout.LayoutParams(0, dp(256), 1f).apply { marginEnd = dp(8) })
+            val side = column()
+            picks.drop(1).forEachIndexed { i, b -> side.addView(compactTile(b, palette[i + 1]), lp(-1, dp(124), 8)) }
+            if (picks.size < 3) side.addView(countTile("Explore", "Browse every cover", palette[2]) { showLibrary() }, lp(-1, dp(124)))
+            bento.addView(side, LinearLayout.LayoutParams(0, -2, 1f)); homeContent.addView(bento, lp(-1, -2, 8))
+        }
+        homeContent.addView(section("Your shelves") { showPage("shelves") })
+        val shelfRow = row()
+        val unread = books.count { !it.started }
+        shelfRow.addView(countTile("Unread", "$unread ${if(unread == 1) "book" else "books"}", 0xff302a20.toInt()) { showLibrary(filter = "unread") }, LinearLayout.LayoutParams(0, dp(86), 1f).apply { marginEnd = dp(8) })
+        val firstShelf = shelves.firstOrNull()
+        shelfRow.addView(if (firstShelf != null) countTile(firstShelf.name, "${LibraryCatalog.shelfCount(books, firstShelf)} books", 0xff302639.toInt()) { showLibrary(shelfId = firstShelf.id) }
+            else countTile("Make a shelf", "Organize your books", 0xff302639.toInt()) { createShelfDialog() }, LinearLayout.LayoutParams(0, dp(86), 1f))
+        homeContent.addView(shelfRow, lp(-1, -2, 8))
+    }
+    private fun countTile(value: String, label: String, color: Int, action: () -> Unit) = column().apply {
+        gravity = Gravity.CENTER_VERTICAL; setPadding(dp(15), dp(8), dp(15), dp(8)); clickable(this, color, 22, action)
+        addView(text(value, 23f, paper, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        addView(text(label, 11f, muted).apply { maxLines = 2 })
+    }
+    private fun featureTile(book: LibraryBook) = column().apply {
+        setPadding(dp(14), dp(14), dp(14), dp(14)); clickable(this, palette[0]) { showLibrary(book.meta.id) }
+        setOnLongClickListener { bookActions(book.meta); true }
+        val image = cover(book, 90, 136)
+        addView(image, LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = dp(12) })
+        addView(text(book.meta.title, 16f, paper, true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
+        addView(text(book.meta.author, 11f, muted).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, lp(-1, -2, 4))
+        addView(text(book.locationLabel, 10f, teal).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+    }
+    private fun compactTile(book: LibraryBook, color: Int) = row().apply {
+        setPadding(dp(12), dp(12), dp(12), dp(12)); clickable(this, color, 22) { showLibrary(book.meta.id) }
+        setOnLongClickListener { bookActions(book.meta); true }
+        addView(cover(book, 36, 58))
+        val info = column().apply { setPadding(dp(10), 0, 0, 0) }
+        info.addView(text(book.meta.title, 13f).apply { maxLines = 3; ellipsize = TextUtils.TruncateAt.END })
+        info.addView(text(if(book.started) "Continue reading" else "Not started", 10f, muted), lp(-1, -2))
+        addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+    }
+    private fun buildCollections() {
+        collectionContent.removeAllViews()
+        collectionContent.addView(text("Give your books a place", 22f, paper, true), lp(-1, -2, 8))
+        collectionContent.addView(text("Your shelves appear here and on Home.", 13f, muted), lp(-1, -2, 20))
+        collectionContent.addView(button("＋ New shelf") { createShelfDialog() }.apply { id = R.id.new_shelf }, lp(-1, dp(48), 18))
+        shelves.forEachIndexed { index, sh ->
+            val tile = row().apply { setPadding(dp(18), dp(14), dp(12), dp(14)) }
+            clickable(tile, palette[index % palette.size]) { showLibrary(shelfId = sh.id) }
+            tile.setOnLongClickListener { manageShelf(sh); true }
+            val info = column(); info.addView(text(sh.name, 23f, paper, true)); info.addView(text("${LibraryCatalog.shelfCount(books, sh)} books", 12f, muted))
+            tile.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+            tile.addView(icon(R.drawable.ic_more, "Manage shelf ${sh.name}") { manageShelf(sh) }.apply { background = null }, lp(dp(48), dp(48)))
+            collectionContent.addView(tile, lp(-1, -2, 10))
+        }
+        if (shelves.isEmpty()) collectionContent.addView(text("Create shelves for any genre, series or reading list you like.", 14f, muted).apply { setPadding(dp(8), dp(24), dp(8), 0) })
+    }
 
-    /* horizontal shelf chips: [All] [user shelves…] [+ New shelf] */
     private fun rebuildChips() {
-        chipsRow.removeAllViews()
-        fun chip(label: String, active: Boolean, tag: String?, longPress: (() -> Unit)? = null): android.widget.TextView {
-            val t = android.widget.TextView(this)
-            t.text = label
-            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            t.setPadding(36, 16, 36, 16)
-            t.minHeight = 72
-            t.gravity = Gravity.CENTER
-            t.setTextColor(if (active) 0xff17130e.toInt() else 0xffb8a888.toInt())
-            t.background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = 40f
-                setColor(if (active) 0xffc9973f.toInt() else 0xff2a2118.toInt())
-                setStroke(2, if (active) 0xffc9973f.toInt() else 0xff4a3a26.toInt())
+        chips.removeAllViews()
+        fun chip(label: String, selected: Boolean, action: () -> Unit) {
+            val t = text(label, 12f, if(selected) ink else muted).apply {
+                gravity = Gravity.CENTER; setPadding(dp(16), 0, dp(16), 0)
+                isSelected = selected; clickable(this, if(selected) teal else 0xff252738.toInt(), 24, action)
             }
-            t.setOnClickListener { activeShelf = tag; refresh() }
-            if (longPress != null) t.setOnLongClickListener { longPress(); true }
-            return t
+            chips.addView(t, lp(-2, dp(38)).apply { marginEnd = dp(8) })
         }
-        val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = 20; gravity = Gravity.CENTER_VERTICAL }
-        chipsRow.addView(chip("All", activeShelf == null, null), lp)
-        for (sh in shelves) {
-            chipsRow.addView(chip(sh.name, activeShelf == sh.id, sh.id) { manageShelf(sh) },
-                LinearLayout.LayoutParams(lp).apply { marginEnd = 20 })
+        chip("All books", activeShelf == null && status == "all") { activeShelf = null; status = "all"; updateGallery() }
+        chip("Unread", activeShelf == null && status == "unread") { activeShelf = null; status = "unread"; updateGallery() }
+        chip("Opened", activeShelf == null && status == "reading") { activeShelf = null; status = "reading"; updateGallery() }
+        shelves.forEach { sh -> chip(sh.name, activeShelf == sh.id) { activeShelf = sh.id; status = "all"; updateGallery() } }
+    }
+    private fun updateGallery() {
+        cancelTransition()
+        shown = LibraryCatalog.select(books, searchInput.text.toString(), status, shelves.find { it.id == activeShelf }, sortOrder)
+        if (dataLoaded && shown.none { it.meta.id == selectedId }) selectedId = shown.firstOrNull()?.meta?.id
+        sortButton.text = when(sortOrder) { "title" -> "Title ↓"; "author" -> "Author ↓"; else -> "Recent ↓" }
+        rebuildChips(); galleryAdapter.notifyDataSetChanged()
+        val empty = shown.isEmpty()
+        carousel.visibility = if(empty) View.GONE else View.VISIBLE
+        galleryDetails.visibility = if(empty) View.GONE else View.VISIBLE
+        galleryEmpty.visibility = if(empty) View.VISIBLE else View.GONE
+        if (empty) {
+            galleryIndex.text = "0 books"
+            galleryEmpty.removeAllViews()
+            val libraryEmpty = books.isEmpty()
+            val noQuery = searchInput.text.isBlank()
+            galleryEmpty.addView(emptyState(if(libraryEmpty) "A shelf waiting for stories" else if(noQuery) "No books here yet" else "No matching books",
+                if(libraryEmpty) "Import your first EPUB." else if(noQuery) "Try another shelf or add a book to this one." else "Try a different title or author.",
+                if(libraryEmpty) "Import EPUB" else "Show all books") {
+                if(libraryEmpty) importBook() else { activeShelf = null; status = "all"; searchInput.setText(""); updateGallery() }
+            })
+        } else positionGallery()
+    }
+    private fun positionGallery() {
+        val index = shown.indexOfFirst { it.meta.id == selectedId }.coerceAtLeast(0)
+        (carousel.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(index, 0)
+        shown.getOrNull(index)?.let { updateDetails(it, index) }
+        carousel.post { scaleCovers() }
+    }
+    private fun scaleCovers() {
+        val center = carousel.width / 2f
+        for (i in 0 until carousel.childCount) {
+            val child = carousel.getChildAt(i)
+            val distance = kotlin.math.abs((child.left + child.right) / 2f - center)
+            val scale = 1f - .13f * (distance / itemWidth.coerceAtLeast(1)).coerceAtMost(1f)
+            child.scaleX = scale; child.scaleY = scale; child.alpha = if(scale > .98f) 1f else .75f
         }
-        val add = android.widget.TextView(this)
-        add.text = "＋ Shelf"
-        add.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        add.setPadding(36, 16, 36, 16)
-        add.setTextColor(0xffc9973f.toInt())
-        add.background = android.graphics.drawable.GradientDrawable().apply {
-            cornerRadius = 40f; setColor(0x00000000)
-            setStroke(2, 0xff6d5842.toInt())
+    }
+    private fun updateDetails(book: LibraryBook, index: Int) {
+        galleryTitle.text = book.meta.title; galleryAuthor.text = book.meta.author
+        galleryLocation.text = book.locationLabel; galleryProgress.progress = book.chapterProgress
+        galleryIndex.text = "${index + 1} of ${shown.size}"; readButton.text = if(book.started) "Continue reading" else "Start reading"
+    }
+    private fun chooseSort() {
+        val keys = arrayOf("recent", "title", "author")
+        AlertDialog.Builder(this).setTitle("Sort books").setSingleChoiceItems(arrayOf("Recently opened", "Title", "Author"), keys.indexOf(sortOrder)) { dialog, which ->
+            sortOrder = keys[which]; getSharedPreferences("shelf", MODE_PRIVATE).edit().putString("sort", sortOrder).apply()
+            dialog.dismiss(); updateGallery()
+        }.setNegativeButton("Cancel", null).show()
+    }
+    private fun emptyState(title: String, detail: String, action: String, onAction: () -> Unit) = column().apply {
+        gravity = Gravity.CENTER; setPadding(dp(18), dp(24), dp(18), dp(24))
+        addView(text(title, 24f, paper, true).apply { gravity = Gravity.CENTER }, lp(-1, -2, 12))
+        addView(text(detail, 14f, muted).apply { gravity = Gravity.CENTER }, lp(-1, -2, 24))
+        addView(button(action, action = onAction))
+    }
+    private fun importBook() { pickEpub.launch(arrayOf("application/epub+zip", "application/octet-stream", "application/zip")) }
+
+    private fun cancelTransition() {
+        transitionGeneration++; coverTransition?.cancel(); coverTransition = null
+        transitionTarget?.alpha = 1f; transitionTarget = null
+        transitionOverlay?.let { host.removeView(it) }; transitionOverlay = null
+    }
+    private fun expandResumeCover(from: Rect) {
+        val source = resumeCover ?: return
+        if (source.drawable == null || source.width == 0) return
+        val origin = IntArray(2); host.getLocationOnScreen(origin); from.offset(-origin[0], -origin[1])
+        val drawable = source.drawable
+        val generation = transitionGeneration
+        carousel.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                carousel.viewTreeObserver.removeOnPreDrawListener(this)
+                if (generation != transitionGeneration || page != "library") return true
+                val index = shown.indexOfFirst { it.meta.id == selectedId }
+                val target = (carousel.findViewHolderForAdapterPosition(index) as? CoverAdapter.Holder)?.image ?: return true
+                val to = Rect(); if (!target.getGlobalVisibleRect(to)) return true
+                to.offset(-origin[0], -origin[1])
+                val overlay = ImageView(this@MainActivity).apply { setImageDrawable(drawable); scaleType = ImageView.ScaleType.FIT_CENTER }
+                transitionOverlay = overlay; transitionTarget = target; target.alpha = 0f
+                host.addView(overlay, FrameLayout.LayoutParams(from.width(), from.height()).apply { leftMargin = from.left; topMargin = from.top })
+                coverTransition = ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = 280
+                    addUpdateListener { animator ->
+                        val f = animator.animatedValue as Float
+                        fun between(a: Int, b: Int) = (a + (b - a) * f).toInt()
+                        overlay.layoutParams = FrameLayout.LayoutParams(between(from.width(), to.width()), between(from.height(), to.height())).apply {
+                            leftMargin = between(from.left, to.left); topMargin = between(from.top, to.top)
+                        }
+                        if (f >= 1f) { target.alpha = 1f; host.removeView(overlay); transitionOverlay = null; transitionTarget = null }
+                    }
+                    start()
+                }
+                return true
+            }
+        })
+    }
+
+    private fun openBook(meta: BookMeta) {
+        cancelTransition(); hideKeyboard()
+        startActivity(Intent(this, ReaderActivity::class.java).putExtra("book", meta.id))
+    }
+
+    private inner class CoverAdapter : RecyclerView.Adapter<CoverAdapter.Holder>() {
+        override fun getItemCount() = shown.size
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+            val frame = FrameLayout(this@MainActivity).apply { setPadding(dp(8), 0, dp(8), 0) }
+            val image = ImageView(this@MainActivity).apply {
+                id = R.id.gallery_cover; scaleType = ImageView.ScaleType.FIT_CENTER
+                background = shape(0xff20212c.toInt(), 10); clipToOutline = true
+            }
+            frame.addView(image, FrameLayout.LayoutParams(-1, -1)); return Holder(frame, image)
         }
-        add.setOnClickListener { createShelfDialog() }
-        chipsRow.addView(add, LinearLayout.LayoutParams(lp))
+        override fun onBindViewHolder(holder: Holder, position: Int) {
+            val book = shown[position]
+            holder.itemView.layoutParams = RecyclerView.LayoutParams(itemWidth.coerceAtLeast(dp(200)), -1)
+            holder.image.alpha = 1f
+            holder.image.contentDescription = "Cover of ${book.meta.title}"; bindCover(holder.image, book)
+            holder.itemView.setOnClickListener {
+                val index = holder.bindingAdapterPosition
+                if (index == RecyclerView.NO_POSITION) return@setOnClickListener
+                if (selectedId == book.meta.id) openBook(book.meta) else carousel.smoothScrollToPosition(index)
+            }
+            holder.itemView.setOnLongClickListener { bookActions(book.meta); true }
+        }
+        inner class Holder(view: View, val image: ImageView) : RecyclerView.ViewHolder(view)
     }
 
     private fun createShelfDialog() {
@@ -233,36 +697,6 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun sortBooks(books: List<BookMeta>): List<BookMeta> = when (sortOrder) {
-        "title" -> books.sortedBy { it.title.lowercase() }
-        "author" -> books.sortedBy { it.author.lowercase() }
-        else -> books.sortedByDescending { progressOf(it) }  // recent/progress first
-    }
-
-    private fun progressOf(b: BookMeta): Double = try {
-        val f = File(b.dir, "progress.json")
-        if (f.isFile) JSONObject(f.readText()).optDouble("frac", 0.0) else 0.0
-    } catch (_: Exception) { 0.0 }
-
-    private fun cycleSort() {
-        sortOrder = when (sortOrder) {
-            "recent" -> "title"
-            "title" -> "author"
-            else -> "recent"
-        }
-        getSharedPreferences("shelf", MODE_PRIVATE).edit().putString("sort", sortOrder).apply()
-        updateSortLabel()
-        refresh()
-    }
-
-    private fun updateSortLabel() {
-        sortButton.text = when (sortOrder) {
-            "title" -> "A–Z"
-            "author" -> "Author"
-            else -> "Recent"
-        }
-    }
-
     private fun confirmDelete(meta: BookMeta) {
         AlertDialog.Builder(this)
             .setTitle("Remove book")
@@ -272,6 +706,8 @@ class MainActivity : AppCompatActivity() {
                     val ok = repo.delete(meta.id)
                     withContext(Dispatchers.Main) {
                         if (ok) {
+                            recency.remove(meta.id)
+                            shelves.forEach { it.books.remove(meta.id) }; shelfStore.save(shelves)
                             Toast.makeText(this@MainActivity, "Removed", Toast.LENGTH_SHORT).show()
                             refresh()
                         } else {
@@ -282,26 +718,6 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("Cancel", null)
             .show()
-    }
-
-    /* decode covers off-thread, downsampled to roughly thumbnail size —
-     * full-size decodes on the UI thread dominated cold start (~1s) */
-    private fun decodeSampled(path: String, reqW: Int, reqH: Int): Bitmap? {
-        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(path, opts)
-        var sample = 1
-        while (opts.outWidth / (sample * 2) >= reqW && opts.outHeight / (sample * 2) >= reqH) sample *= 2
-        return BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
-    }
-
-    @Synchronized
-    private fun loadCover(path: String, into: (Bitmap?) -> Unit) {
-        coverCache[path]?.let { into(it); return }
-        CoroutineScope(Dispatchers.IO).launch {
-            val bmp = try { decodeSampled(path, 256, 384) } catch (e: Exception) { null }
-            if (bmp != null) synchronized(this@MainActivity) { coverCache[path] = bmp }
-            mainHandler.post { into(bmp) }
-        }
     }
 
     private fun doImport(uri: android.net.Uri) {
@@ -316,6 +732,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             withContext(Dispatchers.Main) {
+                if (isDestroyed || isFinishing) return@withContext
                 if (id != null) {
                     Toast.makeText(this@MainActivity, R.string.imported, Toast.LENGTH_SHORT).show()
                     refresh()
@@ -326,90 +743,4 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun openBook(meta: BookMeta) {
-        val i = Intent(this, ReaderActivity::class.java)
-        i.putExtra("book", meta.id)
-        startActivity(i)
-    }
-
-    inner class ShelfAdapter(
-        private val onClick: (BookMeta) -> Unit,
-        private val onLongClick: (BookMeta) -> Unit,
-        private val coverLoader: (String, (Bitmap?) -> Unit) -> Unit,
-    ) : RecyclerView.Adapter<ShelfAdapter.VH>() {
-
-        private var items: List<BookMeta> = emptyList()
-        private var shown: List<BookMeta> = emptyList()
-        private val progressCache = mutableMapOf<String, JSONObject?>()
-
-        fun submit(list: List<BookMeta>) {
-            items = list
-            progressCache.clear()
-            applyFilter()
-        }
-
-        fun filter(q: String) { applyFilter(q) }
-
-        private fun applyFilter(q: String? = null) {
-            val query = (q ?: searchInput.text.toString()).trim().lowercase()
-            shown = if (query.isEmpty()) items
-            else items.filter {
-                it.title.lowercase().contains(query) || it.author.lowercase().contains(query)
-            }
-            notifyDataSetChanged()
-        }
-
-        override fun getItemCount() = shown.size
-
-        override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): VH {
-            val v = layoutInflater.inflate(R.layout.item_book, parent, false)
-            return VH(v)
-        }
-
-        override fun onBindViewHolder(holder: VH, position: Int) {
-            val b = shown[position]
-            holder.title.text = b.title
-            holder.author.text = b.author
-            val coverFile = b.cover
-            holder.boundBookId = b.id
-            holder.cover.setImageResource(android.R.color.darker_gray)
-            if (coverFile != null && coverFile.isFile) {
-                coverLoader(coverFile.absolutePath) { bmp ->
-                    if (holder.boundBookId == b.id && holder.bindingAdapterPosition != RecyclerView.NO_POSITION) {
-                        if (bmp == null) holder.cover.setImageResource(android.R.color.darker_gray)
-                        else holder.cover.setImageBitmap(bmp)
-                    }
-                }
-            }
-            /* reading-progress badge from the reader's last onPause snapshot */
-            val prog = progressCache.getOrPut(b.id) { readProgress(b) }
-            if (prog != null && prog.optDouble("frac", 0.0) > 0.005) {
-                val frac = prog.optDouble("frac", 0.0)
-                val pct = (frac * 100).toInt().coerceIn(1, 100)
-                holder.progressWrap.visibility = View.VISIBLE
-                holder.progressLabel.text = String.format("%d%% · %s", pct,
-                    prog.optString("title", ""))
-                holder.progressBar.progress = pct
-            } else {
-                holder.progressWrap.visibility = View.GONE
-            }
-            holder.itemView.setOnClickListener { onClick(b) }
-            holder.itemView.setOnLongClickListener { onLongClick(b); true }
-        }
-
-        private fun readProgress(b: BookMeta): JSONObject? = try {
-            val f = File(b.dir, "progress.json")
-            if (f.isFile) JSONObject(f.readText()) else null
-        } catch (_: Exception) { null }
-
-        inner class VH(v: View) : RecyclerView.ViewHolder(v) {
-            var boundBookId: String? = null
-            val cover: ImageView = v.findViewById(R.id.cover)
-            val title: TextView = v.findViewById(R.id.book_title)
-            val author: TextView = v.findViewById(R.id.book_author)
-            val progressWrap: View = v.findViewById(R.id.progress_wrap)
-            val progressLabel: TextView = v.findViewById(R.id.progress_label)
-            val progressBar: android.widget.ProgressBar = v.findViewById(R.id.progress_bar)
-        }
-    }
 }

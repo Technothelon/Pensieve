@@ -7,4 +7,11 @@
         <item name="android:navigationBarColor">#1C3254</item>
         <item name="colorPrimary">#1C3254</item>
     </style>
+    <style name="Theme.Bookshelf.Library" parent="Theme.Bookshelf">
+        <item name="android:windowBackground">#14151D</item>
+        <item name="android:statusBarColor">#14151D</item>
+        <item name="android:navigationBarColor">#14151D</item>
+        <item name="colorPrimary">#FF9478</item>
+        <item name="colorSecondary">#93D5D5</item>
+    </style>
 </resources>

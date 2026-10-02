@@ -161,6 +161,7 @@ class ReaderActivity : AppCompatActivity() {
         bookId = intent.getStringExtra("book") ?: run { finish(); return }
         loadManifestMimes(bookId)
         repo = BookRepository(this)
+        if (File(File(filesDir, "books"), "$bookId/meta.json").isFile) BookRecency(this).opened(bookId)
 
         web = object : WebView(this) {
             override fun startActionMode(callback: ActionMode.Callback?, type: Int): ActionMode? {

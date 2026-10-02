@@ -1,0 +1,16 @@
+<resources>
+    <item name="page_heading" type="id" />
+    <item name="library_host" type="id" />
+    <item name="resume_card" type="id" />
+    <item name="nav_home" type="id" />
+    <item name="nav_library" type="id" />
+    <item name="nav_shelves" type="id" />
+    <item name="search_button" type="id" />
+    <item name="import_button" type="id" />
+    <item name="cover_gallery" type="id" />
+    <item name="gallery_cover" type="id" />
+    <item name="gallery_index" type="id" />
+    <item name="read_book" type="id" />
+    <item name="book_options" type="id" />
+    <item name="new_shelf" type="id" />
+</resources>
