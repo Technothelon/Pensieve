@@ -3799,7 +3799,6 @@ function commitPendingSelection(doc) {
     }
     d.getSelection()?.removeAllRanges();
   }
-  hint('Highlight saved');
 }
 
 function finalizeSelection(action = 'commit') {
@@ -4094,7 +4093,6 @@ selBar.addEventListener("click", (e) => {
       highlights = highlights.filter(h => h.id !== activeHlId);
       saveHighlights();
       removeHlSpan(activeHlId);          // unwrap in place — no reload flicker
-      hint("Highlight deleted");
     }
     finalizeSelection('discard');
     return;
@@ -4192,7 +4190,6 @@ selBar.addEventListener("click", (e) => {
         h.color = act;
         saveHighlights();
         restyleHl(h);
-        hint("Highlight saved");
       }
       selBar.hidden = true;
       activeHlId = null;
