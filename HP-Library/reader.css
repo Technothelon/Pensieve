@@ -1521,7 +1521,7 @@ fieldset.setting-fieldset {
   border-radius: 14px;
   background: var(--surface);
   color: var(--ink);
-  box-shadow: var(--shadow);
+  box-shadow: none;
   gap: 4px;
 }
 #sel-bar > .selection-action {
