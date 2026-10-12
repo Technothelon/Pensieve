@@ -169,6 +169,7 @@
           <ol id="bm-list" class="drawer-slide" data-slide="bookmarks"></ol>
         </div>
       </div>
+<div class="annotation-actions"><button id="annotations-import" type="button">Import annotations</button><button id="annotations-export" type="button">Export annotations</button></div>
     </aside>
 
     <div id="sel-bar" role="toolbar" aria-label="Text selection actions" hidden>
@@ -204,6 +205,7 @@
       >
         <span class="swatch hl-p" aria-hidden="true"></span>
       </button>
+      <button class="selection-action" type="button" data-selact="underline" aria-label="Underline" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3v8a6 6 0 0 0 12 0V3M4 22h16"/></svg></button>
       <div class="selection-divider" aria-hidden="true"></div>
       <button
         class="selection-action"
@@ -594,8 +596,10 @@
       >
     </div>
 
+    <script src="annotation-tools.js"></script>
     <script src="reading-layout.js"></script>
     <script src="reader.js"></script>
+    <script src="annotation-ui.js"></script>
     <script src="reader-ui.js"></script>
   </body>
 </html>

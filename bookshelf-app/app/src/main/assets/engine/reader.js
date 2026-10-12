@@ -11,6 +11,7 @@ const BOOK = new URLSearchParams(location.search).get("book") || "";
 // never re-hashed at startup; a fresh import id is the revision.
 const BOOK_REV = new URLSearchParams(location.search).get("rev") || "";
 let BOOK_TITLE = BOOK ? BOOK.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase()) : "";
+let BOOK_AUTHOR = '', BOOK_IDENTIFIER = '';
 const ROOT = new URL(
   (new URLSearchParams(location.search).get("root") || "../books/") + BOOK + "/",
   location.href).href;
@@ -464,6 +465,8 @@ async function parseSpine() {
   /* real book title from OPF metadata (for the drawer header) */
   const dcTitle = opf.querySelector("metadata > title, title");
   if (dcTitle && dcTitle.textContent.trim()) BOOK_TITLE = dcTitle.textContent.trim();
+  BOOK_AUTHOR = opf.querySelector('metadata > creator, creator')?.textContent.trim() || '';
+  BOOK_IDENTIFIER = opf.querySelector('metadata > identifier, identifier')?.textContent.trim() || '';
   bookLanguage = opf.querySelector("metadata > language, language")?.textContent.trim() || "";
   bookDirection = opf.querySelector("spine")?.getAttribute("page-progression-direction") || "ltr";
   const flowMeta = [...opf.querySelectorAll('metadata meta')].find(m=>m.getAttribute('property')==='rendition:flow')?.textContent.trim() || '';
@@ -3458,12 +3461,32 @@ function getHighlightText(h) {
   return text;
 }
 
-const HL_COLORS = { "hl-y": "#ffe9a8", "hl-g": "#c8f0c8", "hl-b": "#c9e4ff", "hl-p": "#ffd7e8" };
-const HL_UI_COLORS = { "hl-y": "#F59E0B", "hl-g": "#10B981", "hl-b": "#38BDF8", "hl-p": "#F472B6" };
+let annotationPalette;
+try { annotationPalette = AnnotationTools.palette(NATIVE?.getAnnotationPalette?.() || localStorage.getItem('reader:annotation-palette')); }
+catch (_) { annotationPalette = AnnotationTools.palette(); }
+try { AnnotationTools.migrateStorage(localStorage, annotationPalette); } catch (_) { /* Retry on foreground; never clear malformed storage. */ }
+const HL_COLORS = {}, HL_UI_COLORS = {};
+function updateAnnotationColours() {
+  for(const key of Object.keys(HL_COLORS)) delete HL_COLORS[key];
+  for(const key of Object.keys(HL_UI_COLORS)) delete HL_UI_COLORS[key];
+  for(const c of annotationPalette.colors) { HL_UI_COLORS[c.id]=c.hex; HL_COLORS[c.id]=c.hex+'4d'; }
+}
+updateAnnotationColours();
+function annotationHex(h) { return HL_UI_COLORS[h.color] || AnnotationTools.hex(h.colorHex) || annotationPalette.colors[0].hex; }
+function styleAnnotationSpan(span,h) {
+  const underline=h.style==='underline', color=annotationHex(h);
+  span.className='hp-hl'+(h.note?' hp-note':'');
+  span.style.background=underline?'transparent':color+'4d';
+  span.style.textDecoration=underline?'underline':'';
+  span.style.textDecorationColor=underline?color:'';
+  span.style.textDecorationThickness=underline?'2px':'';
+  span.style.textUnderlineOffset=underline?'0.12em':'';
+  span.style.borderBottom=h.note&&!underline?'2px solid #8a6d3b':'';
+}
 
 function renderNotesList() {
   notesList.innerHTML = "";
-  const withNotes = [...highlights].sort((a,b)=>a.ch-b.ch || a.start-b.start);
+  const withNotes = [...highlights].sort((a,b)=>Number(!!a.unplaced)-Number(!!b.unplaced) || a.ch-b.ch || a.start-b.start);
   if (!withNotes.length) {
     const li = document.createElement("li");
     li.textContent = "No highlights yet. Select text to highlight or add a note.";
@@ -3480,11 +3503,12 @@ function renderNotesList() {
     q.textContent = "\u201C" + quote + "\u201D";
     const n = document.createElement("div");
     n.className = "nl-note";
-    n.textContent = h.note || tocTitles[spine[h.ch]] || "Highlight";
-    q.style.borderLeft = "3.5px solid " + (HL_UI_COLORS[h.color] || HL_COLORS[h.color] || "#F59E0B");
+    n.textContent = (h.unplaced?"Unplaced · ":"") + (h.note || tocTitles[spine[h.ch]] || (h.style==="underline"?"Underline":"Highlight"));
+    q.style.borderLeft = "3.5px solid " + annotationHex(h);
     q.style.paddingLeft = "10px";
     li.appendChild(q); li.appendChild(n);
     li.addEventListener("click", () => {
+      if(h.unplaced) { window.PensieveAnnotations?.showUnplaced(h); return; }
       typeof pushNavStack === "function" && pushNavStack();
       closeDrawer();
       loadChapter(h.ch, h.pid === "document" ? {offset:h.start,length:h.end-h.start} : h.pid ? parseInt(h.pid.slice(1),10) : null);
@@ -3749,7 +3773,8 @@ function applyBrightness() {
 
 const HIGHLIGHT_COLOR_KEY = 'reader:highlight-color';
 let lastHighlightColor = localStorage.getItem(HIGHLIGHT_COLOR_KEY) || 'hl-y';
-if (!HL_COLORS[lastHighlightColor]) lastHighlightColor = 'hl-y';
+if (!HL_COLORS[lastHighlightColor]) lastHighlightColor = annotationPalette.colors[0].id;
+let lastAnnotationStyle = localStorage.getItem('reader:annotation-style') === 'underline' ? 'underline' : 'highlight';
 function applySelectionColor(doc, colorKey) {
   if (!doc) return;
   const key = colorKey || lastHighlightColor || "hl-y";
@@ -3783,6 +3808,9 @@ function refreshHighlightUi(mode = barMode) {
   });
   const remove = selBar.querySelector('[data-selact="del"]');
   if (remove) remove.hidden = false;
+  const underline = selBar.querySelector('[data-selact="underline"]');
+  const selected = activeHlId && highlights.find(h=>h.id===activeHlId);
+  if(underline) underline.setAttribute('aria-pressed',String((selected?.style||pendingSel?.style||lastAnnotationStyle)==='underline'));
   try { measureSelBar(); } catch (_) {}
 }
 function commitPendingSelection(doc, keepToolbar = false) {
@@ -3808,7 +3836,8 @@ function commitPendingSelection(doc, keepToolbar = false) {
     start: s.start,
     end: s.end,
     text: (s.text || '').trim(),
-    color: color
+    color: color,
+    style: s.style || lastAnnotationStyle
   };
   highlights.push(h);
   saveHighlights();
@@ -3961,7 +3990,7 @@ function captureSelection() {
   if (!text.trim()) return null;
   const { start, end } = getRangeOffsets(doc, range);
   if (end <= start) return null;
-  return { ch: current, pid: 'document', start, end, text, range: range.cloneRange() };
+  return { ch: current, pid: 'document', start, end, text, style:lastAnnotationStyle, range: range.cloneRange() };
 }
 function paintTextHighlight(doc,h) {
   let offset=0;
@@ -3971,8 +4000,7 @@ function paintTextHighlight(doc,h) {
     if(end<=start) continue;
     const range=doc.createRange();range.setStart(node,start);range.setEnd(node,end);
     const span=doc.createElement('span');span.className='hp-hl'+(h.note?' hp-note':'');span.dataset.hnId=h.id;
-    span.style.background=HL_COLORS[h.color]||HL_COLORS['hl-y'];
-    if(h.note)span.style.borderBottom='2px solid #8a6d3b';
+    styleAnnotationSpan(span,h);
     range.surroundContents(span);
   }
 }
@@ -3992,8 +4020,7 @@ function paintHighlight(doc, h) {
   const span = doc.createElement("span");
   span.className = "hp-hl" + (h.note ? " hp-note" : "");
   span.dataset.hnId = h.id;
-  span.style.background = HL_COLORS[h.color] || HL_COLORS["hl-y"];
-  if (h.note) span.style.borderBottom = "2px solid #8a6d3b";
+  styleAnnotationSpan(span,h);
   try { r.surroundContents(span); } catch (e) {
     /* multi-node ranges: fall back to highlight wrapper */
     try {
@@ -4010,7 +4037,15 @@ function renderHighlights(targetDoc) {
    * slides, leaving ghost spans). The caller knows which chapter this doc is. */
   const doc = targetDoc || curFrame().contentDocument;
   if (!doc || !doc.body) return;
-  for (const h of highlights.filter(x => x.ch === spine.indexOf(doc.defaultView.frameElement?.dataset.href))) {
+  for (const h of highlights.filter(x => !x.unplaced && x.ch === spine.indexOf(doc.defaultView.frameElement?.dataset.href))) {
+    if(h.anchorQuote && h.pid==='document') {
+      const text=ReadingLayout.textNodes(doc).map(n=>n.textContent).join('');
+      if(AnnotationTools.normalize(text.slice(h.start,h.end)).text.trim() !== AnnotationTools.normalize(h.anchorQuote).text.trim()) {
+        const matches=AnnotationTools.matches(text,h.anchorQuote);
+        if(matches.length===1) {h.start=matches[0].start;h.end=matches[0].end;saveHighlights();}
+        else {h.unplaced=true;saveHighlights();continue;}
+      }
+    }
     try { paintHighlight(doc, h); } catch (e) {}
   }
 }
@@ -4132,7 +4167,14 @@ selBar.addEventListener("pointerdown", e => {
 selBar.addEventListener("click", (e) => {
   let act = e.target.closest("button") && e.target.closest("button").dataset.selact;
   if (!act) return;
-  if (act === "del") {
+  if (act === "underline") {
+    const h=activeHlId&&highlights.find(h=>h.id===activeHlId);
+    lastAnnotationStyle=(h?.style||pendingSel?.style||lastAnnotationStyle)==='underline'?'highlight':'underline';
+    localStorage.setItem('reader:annotation-style',lastAnnotationStyle);
+    if(h) {h.style=lastAnnotationStyle;saveHighlights();restyleHl(h);}
+    else if(pendingSel) {pendingSel.style=lastAnnotationStyle;commitPendingSelection(curFrame()?.contentDocument,true);}
+    restoreToolbarSelection(curFrame()?.contentDocument);refreshHighlightUi();return;
+  } else if (act === "del") {
     if (activeHlId) {
       highlights = highlights.filter(h => h.id !== activeHlId);
       saveHighlights();
@@ -4205,7 +4247,8 @@ selBar.addEventListener("click", (e) => {
         start: s.start,
         end: s.end,
         text: (s.text || "").trim(),
-        color: color
+        color: color,
+    style: s.style || lastAnnotationStyle
       };
       highlights.push(h);
       saveHighlights();
@@ -4283,8 +4326,7 @@ function wrapLiveRange(doc, h, range) {
     const span = doc.createElement("span");
     span.className = "hp-hl" + (h.note ? " hp-note" : "");
     span.dataset.hnId = h.id;
-    span.style.background = HL_COLORS[h.color] || HL_COLORS["hl-y"];
-    if (h.note) span.style.borderBottom = "2px solid #8a6d3b";
+    styleAnnotationSpan(span,h);
     try { range.surroundContents(span); }
     catch (e) {
       const frag = range.extractContents();
@@ -4298,7 +4340,7 @@ function findHlSpan(id) {
 }
 function restyleHl(h) {
   for(const span of curFrame().contentDocument.querySelectorAll('[data-hn-id="'+h.id+'"]')) {
-    span.className='hp-hl'+(h.note?' hp-note':'');span.style.background=HL_COLORS[h.color]||HL_COLORS['hl-y'];span.style.borderBottom=h.note?'2px solid #8a6d3b':'';
+    styleAnnotationSpan(span,h);
   }
 }
 function removeHlSpan(id) {
@@ -4455,6 +4497,7 @@ function wireSelection(doc) {
   function settleSelection() {
     if (isPointerDown || isSelBarScrolling(doc) || doc !== curFrame()?.contentDocument) return;
     const s = captureSelection();
+    if(s && window.PensieveAnnotations?.attachSelection(s)) return;
     if (s) {
       const h = activeHlId && selectedHlId === activeHlId ? highlights.find(h => h.id === activeHlId) : null;
       // Recoloring/focus restoration keeps the same saved highlight selected;
@@ -5012,6 +5055,8 @@ window.__getNavStack = () => navBackStack;
 
 function closeAnyOverlay() {
   const chain = [
+    () => window.PensieveAnnotations?.close() || false,
+    () => window.PensieveAnnotations?.cancelAttach() || false,
     () => { const v = document.getElementById("img-viewer"); if (v && !v.hidden) { closeImageViewer(); return true; } return false; },
     () => { const s = document.getElementById("fs-stage"); if (fsReturn || (s && !s.hidden)) { closeWidgetFullscreen(); return true; } return false; },
     () => { const n = document.getElementById("note-overlay"); if (n && !n.hidden) { closeNoteEditor(false); return true; } return false; },

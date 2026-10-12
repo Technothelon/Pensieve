@@ -9,7 +9,15 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.*
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import androidx.webkit.WebViewAssetLoader
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import org.json.JSONObject
+import java.util.UUID
 import java.util.Locale
 
 /** App defaults, separate from each book's Appearance preferences. */
@@ -20,6 +28,9 @@ class SettingsActivity : AppCompatActivity() {
     private val teal = Color.rgb(147, 213, 213)
     private lateinit var settings: AppSettings
     private val choices = mutableMapOf<Boolean, LinearLayout>()
+    private lateinit var colourRows: LinearLayout
+    private lateinit var colourStore: WebView
+    private var colourStoreReady = false
     private fun dp(n: Int) = (n * resources.displayMetrics.density + .5f).toInt()
     private fun shape(color: Int, radius: Int = 22, border: Int? = null) = GradientDrawable().apply {
         setColor(color); cornerRadius = dp(radius).toFloat()
@@ -91,7 +102,33 @@ class SettingsActivity : AppCompatActivity() {
             background = RippleDrawable(ColorStateList.valueOf(0x24ffffff), shape(0xff343749.toInt()), shape(Color.WHITE))
             setOnClickListener { settings.defaultMargin = 5f; slider.progress = 10; label(5f) }
         })
-        body.addView(margin)
+        body.addView(margin, lp(gap = 18))
+        val colours = card()
+        colours.addView(text("Annotation colours", 21f), lp(gap = 8))
+        colours.addView(text("Lithium’s six default colours, plus Pink. Edit a colour to recolour all annotations using it across your books.", color = muted), lp(gap = 16))
+        colourRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        colours.addView(colourRows)
+        colours.addView(text("＋ Add colour", 16f, teal).apply {
+            gravity = Gravity.CENTER; minHeight = dp(48); isFocusable = true
+            setOnClickListener { editColour(null) }
+        })
+        body.addView(colours)
+        rebuildColours()
+        // Same private WebView origin as the reader; no external storage or book
+        // files are touched. This applies removals to every book immediately.
+        val assets = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
+        colourStore = WebView(this).apply {
+            settings.javaScriptEnabled = true; settings.domStorageEnabled = true
+            settings.allowFileAccess = false; settings.allowContentAccess = false
+            webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = assets.shouldInterceptRequest(request.url)
+                override fun onPageFinished(view: WebView, url: String?) { colourStoreReady = true }
+            }
+            loadUrl("https://appassets.androidplatform.net/assets/engine/annotation-store.html")
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            isFocusable = false
+        }
+        root.addView(colourStore, LinearLayout.LayoutParams(1, 1))
     }
     private fun readerChoice(original: Boolean, title: String, subtitle: String, bar: Int, accent: Int): LinearLayout {
         val option = LinearLayout(this).apply {
@@ -125,4 +162,91 @@ class SettingsActivity : AppCompatActivity() {
             (view.getChildAt(2) as TextView).text = if (selected) "✓" else "○"
         }
     }
+    private fun rebuildColours() {
+        colourRows.removeAllViews()
+        val colors = JSONObject(settings.annotationPalette).getJSONArray("colors")
+        repeat(colors.length()) { i ->
+            val c = colors.getJSONObject(i)
+            val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(56) }
+            row.addView(View(this).apply { background = shape(Color.parseColor(c.getString("hex")), 16) }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(12) })
+            row.addView(text(c.getString("name"), 16f).apply {
+                gravity = Gravity.CENTER_VERTICAL; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
+                isFocusable = true; setOnClickListener { editColour(c) }
+            }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            row.addView(text("Edit", 14f, teal).apply {
+                gravity = Gravity.CENTER; minWidth = dp(48); minHeight = dp(48); isFocusable = true
+                setOnClickListener { editColour(c) }
+            })
+            row.addView(text("Remove", 14f, muted).apply {
+                gravity = Gravity.CENTER; minWidth = dp(64); minHeight = dp(48); isFocusable = true
+                setOnClickListener { removeColour(c) }
+            })
+            colourRows.addView(row)
+        }
+    }
+    private fun editColour(existing: JSONObject?) {
+        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(12), dp(24), dp(12)) }
+        val name = EditText(this).apply { hint = "Colour name"; setText(existing?.getString("name") ?: ""); setSingleLine(); setTextColor(paper); setHintTextColor(muted); imeOptions=android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI }
+        val hex = EditText(this).apply { hint = "Hex colour, e.g. #44FFC7"; setText(existing?.getString("hex") ?: "#44ffc7"); setSingleLine(); setTextColor(paper); setHintTextColor(muted); imeOptions=android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI; filters = arrayOf(android.text.InputFilter.LengthFilter(7)) }
+        val preview = View(this).apply { background = shape(Color.parseColor(existing?.getString("hex") ?: "#44ffc7"), 12) }
+        form.addView(text("Name", color = muted)); form.addView(name)
+        form.addView(text("Choose a colour", color = muted))
+        val swatches = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        listOf("#f7ed7c", "#adf77c", "#44ffc7", "#7cc6f7", "#f77c7c", "#b699ff", "#5495ff", "#54fcff", "#f23535", "#f28c59", "#ff75b7").forEach { colour ->
+            swatches.addView(View(this).apply {
+                background = shape(Color.parseColor(colour), 18); contentDescription = "Choose $colour"; isFocusable = true
+                setOnClickListener { hex.setText(colour) }
+            }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(8) })
+        }
+        form.addView(HorizontalScrollView(this).apply { addView(swatches); isHorizontalScrollBarEnabled = false }, LinearLayout.LayoutParams(-1,dp(52)))
+        form.addView(text("Colour", color = muted)); form.addView(hex)
+        form.addView(preview, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(12) })
+        hex.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { try { preview.background = shape(Color.parseColor(s.toString()), 12) } catch (_: Exception) {} }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        val dialog = AlertDialog.Builder(this).setTitle(if(existing == null) "Add colour" else "Edit / swap colour").setView(ScrollView(this).apply { addView(form) }).setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
+        dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val value = hex.text.toString().trim().lowercase()
+            if (!value.matches(Regex("#[0-9a-f]{6}"))) { hex.error = "Use six hexadecimal digits after #"; return@setOnClickListener }
+            if (name.text.toString().trim().length !in 1..80) { name.error = "Enter a name (up to 80 characters)"; return@setOnClickListener }
+            val config = JSONObject(settings.annotationPalette); val colors = config.getJSONArray("colors")
+            if(existing == null && colors.length() >= 64) { name.error = "Maximum 64 colours"; return@setOnClickListener }
+            val entry = JSONObject().put("id", existing?.getString("id") ?: "hl-" + UUID.randomUUID()).put("name", name.text.toString().trim()).put("hex", value)
+            if(existing == null) colors.put(entry) else repeat(colors.length()) { if(colors.getJSONObject(it).getString("id") == existing.getString("id")) colors.put(it, entry) }
+            try { settings.annotationPalette = config.toString(); rebuildColours(); dialog.dismiss() }
+            catch (_: Exception) { Toast.makeText(this, "Could not save colours", Toast.LENGTH_LONG).show() }
+        } }
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(shape(0xff242637.toInt(), 28))
+        dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels-dp(40),dp(440)),-2)
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+        dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(paper)
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(teal)
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(paper)
+    }
+    private fun removeColour(c: JSONObject) {
+        val config = JSONObject(settings.annotationPalette); val colors = config.getJSONArray("colors")
+        if(colors.length() <= 1) { Toast.makeText(this, "Keep at least one colour", Toast.LENGTH_SHORT).show(); return }
+        val replacements = (0 until colors.length()).map { colors.getJSONObject(it) }.filter { it.getString("id") != c.getString("id") }
+        val labels = replacements.map { "Move annotations to ${it.getString("name")}" }.toMutableList().apply { add("Delete annotations using this colour") }
+        AlertDialog.Builder(this).setTitle("Remove ${c.getString("name")}").setItems(labels.toTypedArray()) { _, which ->
+            val replacement = replacements.getOrNull(which)
+            val message = if(replacement == null) "Delete every highlight, underline and note using ${c.getString("name")} across all books? This cannot be undone." else "Move all annotations using ${c.getString("name")} to ${replacement.getString("name")} across all books?"
+            AlertDialog.Builder(this).setTitle(if(replacement == null) "Delete annotations?" else "Replace colour?").setMessage(message).setNegativeButton("Cancel", null).setPositiveButton(if(replacement == null) "Delete" else "Replace") { _, _ ->
+                if(!colourStoreReady) { Toast.makeText(this, "Colour storage is loading; try again", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
+                try {
+                    val updated = AnnotationPalette.remove(settings.annotationPalette, c.getString("id"), replacement?.getString("id"))
+                    settings.annotationPalette = updated
+                    colourStore.evaluateJavascript("JSON.stringify((()=>{try{return {ok:true,changed:AnnotationTools.migrateStorage(localStorage,AnnotationTools.palette($updated))}}catch(e){return {ok:false}}})())") { result ->
+                        val parsed = try { JSONObject(org.json.JSONTokener(result).nextValue() as String) } catch (_: Exception) { null }
+                        if(parsed?.optBoolean("ok") != true) Toast.makeText(this, "Cleanup will retry when a book opens", Toast.LENGTH_LONG).show()
+                    }
+                    rebuildColours()
+                } catch (_: Exception) { Toast.makeText(this, "Could not remove colour", Toast.LENGTH_LONG).show() }
+            }.show()
+        }.setNegativeButton("Cancel", null).show()
+    }
+    override fun onDestroy() { if(::colourStore.isInitialized) colourStore.destroy(); super.onDestroy() }
 }

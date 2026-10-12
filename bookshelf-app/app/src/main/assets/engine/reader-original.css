@@ -1847,3 +1847,26 @@ fieldset.setting-fieldset {
   cursor: pointer;
   padding: 0 4px;
 }
+
+/* Annotation transfer and configurable selection colours. */
+.annotation-actions { display:flex; gap:8px; padding:12px 16px; border-top:1px solid var(--chrome-divider); }
+.annotation-actions button { flex:1; min-height:44px; border:1px solid var(--chrome-divider); border-radius:10px; background:var(--chrome-bg); color:var(--chrome-fg); font:inherit; font-size:12px; }
+.selection-colours { display:flex; flex:0 1 144px; min-width:36px; gap:4px; overflow-x:auto; scrollbar-width:none; padding:4px; }
+.selection-colours::-webkit-scrollbar { display:none; }
+.selection-colours > .selection-action { flex:none; width:32px; height:36px; padding:0; border:0; border-radius:10px; background:transparent; display:flex; align-items:center; justify-content:center; }
+.selection-colours .swatch { width:20px; height:20px; border-radius:50%; }
+.selection-colours .on .swatch { outline:2px solid var(--chrome-accent); outline-offset:3px; }
+#sel-bar > [data-selact="underline"][aria-pressed="true"] { background:var(--chrome-hover); color:var(--chrome-accent); }
+.annotation-overlay { position:fixed; inset:0; z-index:160; background:rgba(0,0,0,.4); display:flex; align-items:center; justify-content:center; padding:16px; }
+.annotation-dialog { width:min(100%,560px); max-height:calc(100dvh - 32px); overflow:auto; border:1px solid var(--chrome-divider); border-radius:18px; background:var(--chrome-bg); color:var(--chrome-fg); padding:20px; }
+.annotation-dialog h2 { margin:0 0 12px; font-size:21px; }
+.annotation-dialog p { font-size:14px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.annotation-dialog button { min-height:44px; padding:8px 14px; border:1px solid var(--chrome-divider); border-radius:10px; background:var(--chrome-hover); color:var(--chrome-fg); font:inherit; cursor:pointer; }
+.annotation-dialog button:disabled { opacity:.5; }
+.annotation-dialog .annotation-buttons { display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; }
+.annotation-review-row { border-top:1px solid var(--chrome-divider); padding:12px 0; }
+.annotation-review-row select { width:100%; min-height:44px; background:var(--chrome-bg); color:var(--chrome-fg); border:1px solid var(--chrome-divider); border-radius:8px; }
+.annotation-review-row blockquote { margin:8px 0; padding-left:10px; border-left:3px solid var(--chrome-accent); white-space:pre-wrap; overflow-wrap:anywhere; }
+
+.annotation-attach-banner { position:fixed; bottom:16px; left:16px; right:16px; z-index:100; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px; border:1px solid var(--chrome-divider); border-radius:12px; background:var(--chrome-bg); color:var(--chrome-fg); font-size:14px; }
+.annotation-attach-banner button { min-height:44px; border:0; background:transparent; color:inherit; font:inherit; }
