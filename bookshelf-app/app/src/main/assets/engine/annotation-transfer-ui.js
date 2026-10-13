@@ -63,8 +63,25 @@ window.AnnotationTransferUI = {create(host) {
   async function receiveImport(text) {
     const {card,buttons}=dialog('Import annotations');const progress=message(card,'Reading annotations…');
     const run=++generation;controller=new AbortController();const signal=controller.signal;
+    let data;
+    try {data=AnnotationTools.parseFile(text);} catch(e) {
+      if(e.code==='ANNOTATION_RECOVERY_REQUIRED') {
+        progress.textContent=e.message+' Recover only the passages still in this file? A unique quotation can recover its identity and location from the hidden metadata. Other passages are reviewed as new annotations. Existing annotations in this book are kept.';
+        const recover=addButton(buttons,'Review recovered entries',()=>{
+          if(run!==generation)return;
+          recover.remove();void reviewImport(e.recovery,card,buttons,progress,run,signal);
+        });
+      } else progress.textContent=e.message;
+      return;
+    }
+    await reviewImport(data,card,buttons,progress,run,signal);
+  }
+  async function reviewImport(data,card,buttons,progress,run,signal) {
     try {
-      const data=AnnotationTools.parseFile(text);
+      if(!data.annotations.length) {
+        progress.textContent='This file contains no visible annotations. Nothing will be imported; existing annotations in this book are unchanged.';
+        buttons.firstChild.textContent='Close';return;
+      }
       for(let waits=0;!host.spine.length&&waits<100;waits++){await new Promise(r=>setTimeout(r,50));if(run!==generation)return;}
       if(!host.spine.length)throw Error('Open a book before importing annotations.');
       const rows=data.annotations.map(a=>({a,needle:AnnotationTools.normalize(a.text).text.trim(),candidates:[],existing:null,status:'unplaced',action:'unplaced',truncated:false}));

@@ -395,3 +395,18 @@ Fresh targeted desktop cases now take about 188–195 ms with one full walk and 
 Validation: 48 targeted browser assertions, the existing 165 annotation-transfer / 80 selection / 18 swipe-prefetch / 96 readiness assertions, 15 data checks and 50 JVM tests passed. Fourteen Android assertions covered rendering; seven more verified restoration/build identity. All 14 packaged assets match source; copies, syntax and whitespace checks passed. Mirrored both shells and installed the final APK.
 
 Fresh backup/cold-reopen checks confirm all 400 original WebView values, all 1,333 original book files and native preference values are preserved. Removed the temporary book and annotations; no force-stop or reboot. Detailed implementation, measurements and limits: `verification/highlight-rendering-2026-10-13.md`.
+
+
+## 13 October 2026 — Import only surviving entries from edited annotation exports
+
+Request: deleting complete entries from Markdown/HTML exports must omit them from import, rather than resurrecting them from the hidden backup; stripped identifiers require explicit recovery; destination annotations must remain intact.
+
+Changed Standard Markdown, Obsidian Markdown and HTML parsing to construct the incoming array from surviving visible entries. Metadata supplies identities/locations only for those entries. Empty quote blocks cannot revive a backup entry. Removing all entries produces a no-op notice, with no matching scan or annotation/palette write. Pensieve JSON remains a complete backup, and import remains a merge rather than a deletion/synchronization operation.
+
+Added an explicit recovery prompt for missing/unrecognized identifiers. Recovery includes only surviving passages; a unique quotation in hidden metadata can recover its identity/location. Ambiguous, changed or metadata-free passages receive no guessed former identity/location and use placement review. Cancel/Android Back preserve storage; recovery still requires the normal final Import action. Synced both theme copies and packaged assets.
+
+Validation: 126 targeted browser assertions, 26 data checks and the existing 165 transfer assertions passed; offline Android build and 50 JVM tests pass. The new test against the previous parser reproduced 56 expected failures. All 14 source/bundled/APK assets match; syntax and whitespace checks pass. These counts represent assertions within workflows, not separate end-to-end scenarios.
+
+Installed the fix on the phone. Twenty-eight Android WebView assertions passed for all three visible formats, including persisted notes/identity, deletion of one/all entries, explicit recovery and real Back cancellation. Fixture text was passed to the native picker's shared JavaScript entry point through CDP, and review/import controls were clicked through the DOM. Native file-picker selection automation remained unreliable; that end-to-end coverage is incomplete and is recorded explicitly in the report. Browser file-picker workflows passed. Visually inspected the new phone dialogs.
+
+One setup and seven restoration/build checks also passed (36 Android assertions total). All 400 original WebView values, all 1,333 original book files, native preference values and shelves are preserved after cold reopening. Removed the disposable book and nine fixture input files/folder; left Library showing the nine original books with the final APK installed. No force-stop or reboot. Converter and Range-response findings remain unchanged. Detailed scope/evidence: `verification/edited-annotation-import-2026-10-13.md`.

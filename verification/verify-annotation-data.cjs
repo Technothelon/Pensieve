@@ -41,6 +41,29 @@ test('owned Markdown notes can be edited without changing the hidden location',(
  const file=A.exportFile(data,'markdown').content.replace('A note','An edited note');const decoded=A.parseFile(file);
  assert.ok(decoded.annotations[0].note.startsWith('An edited note'));assert.equal(decoded.annotations[0].location.start,10);
 });
+const two={...data,annotations:[{...data.annotations[0],chapter:'First'}, {...data.annotations[0],id:'two',text:'Another surviving passage.',note:'Keep this note',chapter:'Second',location:{href:'second.xhtml',pid:'document',start:5,end:31}}]};
+function keepMarkdown(text, ids) {
+ return text.replace(/<!-- pensieve-annotation:([A-Za-z0-9+/=]+) -->[\s\S]*?(?=<!-- pensieve-annotation:|<!-- pensieve-annotations-v1:)/g,(entry,code)=>ids.includes(JSON.parse(Buffer.from(code,'base64').toString()).id)?entry:'');
+}
+for(const format of ['markdown','obsidian']) {
+ for(const ids of [['one'],['two'],[]])test(`${format}: only surviving complete entries import (${ids.join(',')||'none'})`,()=>{
+  const parsed=A.parseFile(keepMarkdown(A.exportFile(two,format).content,ids));
+  assert.deepEqual(parsed.annotations,A.validate(two).annotations.filter(a=>ids.includes(a.id)));
+ });
+ test(`${format}: stripped identifiers require explicit recovery of surviving entries only`,()=>{
+  const file=keepMarkdown(A.exportFile(two,format).content,['two']).replace(/<!-- pensieve-annotation:[\s\S]*?-->/g,'');
+  assert.throws(()=>A.parseFile(file),e=>e.code==='ANNOTATION_RECOVERY_REQUIRED'&&e.count===1&&e.recovery.annotations.length===1&&e.recovery.annotations[0].id==='two'&&e.recovery.annotations[0].location.href==='second.xhtml');
+ });
+ test(`${format}: stripping all metadata offers visible-only recovery with no guessed identity`,()=>{
+  const file=keepMarkdown(A.exportFile(two,format).content,['two']).replace(/<!--[\s\S]*?-->/g,'');
+  assert.throws(()=>A.parseFile(file),e=>e.code==='ANNOTATION_RECOVERY_REQUIRED'&&e.recovery.annotations.length===1&&!e.recovery.annotations[0].id&&e.recovery.annotations[0].location===null&&e.recovery.annotations[0].note==='Keep this note');
+ });
+}
+test('recovery never guesses between identical quotations in hidden metadata',()=>{
+ const repeated={...two,annotations:two.annotations.map(a=>({...a,text:'Repeated quotation.'}))};
+ const file=keepMarkdown(A.exportFile(repeated,'markdown').content,['two']).replace(/<!-- pensieve-annotation:[\s\S]*?-->/g,'');
+ assert.throws(()=>A.parseFile(file),e=>e.code==='ANNOTATION_RECOVERY_REQUIRED'&&e.recovery.annotations.length===1&&!e.recovery.annotations[0].id&&e.recovery.annotations[0].location===null);
+});
 test('unknown versions and invalid offsets are rejected before import',()=>{
  assert.throws(()=>A.parseFile(JSON.stringify({...data,version:2})));
  const bad=structuredClone(data);bad.annotations[0].location.start=-1;assert.throws(()=>A.validate(bad));

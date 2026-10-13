@@ -124,39 +124,73 @@
     const colors=[...new Set(data.annotations.map(a=>a.color.hex))];
     return colors.map(c=>`.callout[data-callout="pensieve-${c.slice(1)}"] { --callout-color: ${[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)).join(', ')}; --callout-icon: lucide-highlighter; }`).join('\n')+'\n';
   }
+  function visibleAnnotations(data, entries) {
+    // The document selects entries; the backup only supplies identity/location.
+    const ids=new Map();let quotes=null;
+    for(const a of data.annotations) {
+      if(a.id)ids.set(a.id,ids.has(a.id)?null:a);
+    }
+    let missing=0;
+    const annotations=entries.map(entry=>{
+      let saved=entry.id&&ids.get(entry.id);
+      if(!saved) {
+        missing++;
+        if(!quotes) {quotes=new Map();for(const a of data.annotations){const key=normalize(a.text).text.trim();quotes.set(key,quotes.has(key)?null:a);}}
+        saved=quotes.get(normalize(entry.text).text.trim());
+      }
+      return {...(saved||{id:'',sourceId:'',location:null,source:'Pensieve recovered import'}),
+        text:entry.text,note:entry.note,chapter:entry.chapter==='Unplaced'&&saved&&!saved.chapter?'':entry.chapter||saved?.chapter||'',
+        color:entry.color?{...saved?.color,...entry.color}:saved?.color||{hex:'#f7ed7c',name:'Yellow'},
+        style:entry.style||saved?.style||'highlight'};
+    });
+    const result=validate({...data,annotations});
+    if(missing) {
+      const error=Error(`${missing} visible annotation${missing===1?'':'s'} lost restoration identifiers.`);
+      error.code='ANNOTATION_RECOVERY_REQUIRED';error.count=missing;error.recovery=result;
+      throw error;
+    }
+    return result;
+  }
   function parseFile(text, Parser=host.DOMParser) {
     if(typeof text!=='string' || text.length>8*1024*1024) throw Error('Annotation file exceeds 8 MB');
     text=text.replace(/^\ufeff/,'');
     if(text.trimStart().startsWith('{')) return validate(JSON.parse(text));
     const envelope=text.match(/<!--\s*pensieve-annotations-v1:([A-Za-z0-9+/=]+)\s*-->/);
-    if(envelope) {
-      const data=validate(JSON.parse(decode(envelope[1]))),markers=[...text.matchAll(/<!--\s*pensieve-annotation:([A-Za-z0-9+/=]+)\s*-->/g)];
+    const headings=[...text.matchAll(/^## (.+)\r?$/gm)];
+    if(envelope || (headings.length&&/\*\*Colour:\*\* .*? \(#[0-9a-f]{6}\) · \*\*Style:\*\* (highlight|underline)/i.test(text))) {
+      const data=envelope?validate(JSON.parse(decode(envelope[1]))):{format:'pensieve.annotations',version:1,book:{title:''},annotations:[]};
       const unescape = s => s.replace(/\\([\\`*_{}\[\]<>#!|])/g,'$1');
-      for(let i=0;i<markers.length;i++) {
-        const id=JSON.parse(decode(markers[i][1])).id,a=data.annotations.find(a=>a.id===id);if(!a)continue;
-        const section=text.slice(markers[i].index+markers[i][0].length,markers[i+1]?.index??envelope.index);
+      if(!envelope)data.book.title=unescape(text.match(/^# (.+)\r?$/m)?.[1]||'');
+      const entries=[],markers=new Map();
+      for(const marker of text.matchAll(/<!--\s*pensieve-annotation:([A-Za-z0-9+/=]+)\s*-->\s*/g))markers.set(marker.index+marker[0].length,marker[1]);
+      for(let i=0;i<headings.length;i++) {
+        const heading=headings[i];if(envelope&&heading.index>=envelope.index)break;
+        const marker=markers.get(heading.index),id=marker?JSON.parse(decode(marker)).id:'';
+        const section=text.slice(heading.index+heading[0].length,Math.min(headings[i+1]?.index??text.length,envelope?.index??text.length)).replace(/<!--\s*pensieve-annotation:[\s\S]*?-->\s*$/,'');
         const quote=section.split('**Colour:**')[0].split('\n').filter(line=>/^> ?/.test(line)&&!/^> \[!/.test(line)).map(line=>unescape(line.replace(/^> ?/,''))).join('\n');
-        if(quote.trim())a.text=quote;
-        const note=section.match(/\*\*Note:\*\*\r?\n\r?\n([\s\S]*)/);a.note=note?unescape(note[1].replace(/\n\n$/,'')):'';
+        if(!quote.trim())continue;
+        const note=section.match(/\*\*Note:\*\*\r?\n\r?\n([\s\S]*)/);
         const colour=section.match(/\*\*Colour:\*\* (.*?) \((#[0-9a-f]{6})\) · \*\*Style:\*\* (highlight|underline)/i);
-        if(colour) {a.color.name=unescape(colour[1]);a.color.hex=hex(colour[2]);a.style=colour[3].toLowerCase();}
+        entries.push({id,text:quote.replace(/\r$/gm,''),note:note?unescape(note[1].replace(envelope?/\r?\n\r?\n$/:/\s+$/,'').replace(/\r\n/g,'\n')):'',chapter:unescape(heading[1].replace(/\r$/,'')),
+          ...(colour?{color:{name:unescape(colour[1]),hex:hex(colour[2])},style:colour[3].toLowerCase()}:{})});
       }
-      return validate(data);
+      return visibleAnnotations(data,entries);
     }
     if(!Parser) throw Error('HTML parsing is unavailable');
     const inert=text.replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi,'').replace(/<(?:img|iframe|link|video|audio|source|object|embed)\b[^>]*>/gi,'');
     const doc=new Parser().parseFromString(inert,'text/html');
     const own=doc.getElementById('pensieve-annotations');
-    if(own) {
-      const data=validate(JSON.parse(own.textContent));
+    if(own || doc.querySelector('article.annotation blockquote')) {
+      const data=own?validate(JSON.parse(own.textContent)):{format:'pensieve.annotations',version:1,book:{title:doc.querySelector('h1')?.textContent||''},annotations:[]};
       const plain = element => {if(!element)return '';const clone=element.cloneNode(true);for(const br of clone.querySelectorAll('br'))br.replaceWith(doc.createTextNode('\n'));return clone.textContent;};
-      for(const item of doc.querySelectorAll('article.annotation[data-annotation-id]')) {
-        const a=data.annotations.find(a=>a.id===item.getAttribute('data-annotation-id'));if(!a)continue;
-        a.text=plain(item.querySelector('blockquote'));a.note=plain(item.querySelector('.note'));
-        const colour=item.querySelector('.colour')?.textContent.match(/(#[0-9a-f]{6}) · (highlight|underline)/i);
-        if(colour) {a.color.hex=hex(colour[1]);a.style=colour[2].toLowerCase();}
+      const entries=[];
+      for(const item of doc.querySelectorAll('article')) {
+        const quote=plain(item.querySelector('blockquote'));if(!quote.trim())continue;
+        const colour=item.querySelector('.colour')?.textContent.match(/^(.*?) · (#[0-9a-f]{6}) · (highlight|underline)/i);
+        entries.push({id:item.getAttribute('data-annotation-id')||'',text:quote,note:plain(item.querySelector('.note')),chapter:plain(item.querySelector('h2')),
+          ...(colour?{color:{name:colour[1],hex:hex(colour[2])},style:colour[3].toLowerCase()}:{})});
       }
-      return validate(data);
+      return visibleAnnotations(data,entries);
     }
     const annotations=[];
     for(const el of doc.querySelectorAll('div.annotation')) {
