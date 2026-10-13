@@ -20,4 +20,6 @@
     <item name="reader_original" type="id" />
     <item name="default_margin" type="id" />
     <item name="default_margin_value" type="id" />
+    <item name="colour_name" type="id" />
+    <item name="colour_hex" type="id" />
 </resources>

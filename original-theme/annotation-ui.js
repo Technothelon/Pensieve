@@ -8,7 +8,7 @@ window.PensieveAnnotations = (() => {
     generation++;controller?.abort();controller=null;
     modal.remove();modal=null;focusBefore?.focus?.();return true;
   }
-  function dialog(title) {
+  function dialog(title,cancel=close) {
     close();cancelAttach();focusBefore=document.activeElement;
     modal=el('div',undefined,'annotation-overlay');
     const card=el('section',undefined,'annotation-dialog');card.role='dialog';card.setAttribute('aria-modal','true');card.setAttribute('aria-label',title);
@@ -19,7 +19,7 @@ window.PensieveAnnotations = (() => {
       if(e.key==='Tab') {const all=[...card.querySelectorAll('button,select,input')].filter(n=>!n.disabled);if(!all.length)return;const first=all[0],last=all.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
     });
     const buttons=el('div',undefined,'annotation-buttons');card.append(buttons);
-    addButton(buttons,'Cancel',close);setTimeout(()=>buttons.firstChild?.focus(),0);
+    addButton(buttons,'Cancel',cancel);buttons.firstChild.focus();
     return {card,buttons};
   }
   function addButton(parent,text,action) {const b=el('button',text);b.type='button';b.addEventListener('click',action);parent.append(b);return b;}
@@ -63,7 +63,11 @@ window.PensieveAnnotations = (() => {
       attachBanner=el('div',undefined,'annotation-attach-banner');attachBanner.append(el('span','Select the passage to attach this annotation'));
       addButton(attachBanner,'Cancel',cancelAttach);document.body.append(attachBanner);
     });
-    addButton(buttons,'Delete',()=>{if(confirm('Delete this unplaced annotation and its note?')){highlights=highlights.filter(a=>a.id!==h.id);saveHighlights();renderNotesList();close();}});
+    addButton(buttons,'Delete',()=>{
+      const {card,buttons}=dialog('Delete annotation?',()=>showUnplaced(h));
+      message(card,'Delete this unplaced annotation and its note?');
+      addButton(buttons,'Delete',()=>{highlights=highlights.filter(a=>a.id!==h.id);saveHighlights();renderNotesList();close();});
+    });
   }
   function attachSelection(s) {
     if(!attachId)return false;

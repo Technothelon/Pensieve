@@ -14,7 +14,6 @@ import android.webkit.WebViewClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import androidx.webkit.WebViewAssetLoader
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONObject
 import java.util.UUID
@@ -173,80 +172,110 @@ class SettingsActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
                 isFocusable = true; setOnClickListener { editColour(c) }
             }, LinearLayout.LayoutParams(0, dp(48), 1f))
-            row.addView(text("Edit", 14f, teal).apply {
-                gravity = Gravity.CENTER; minWidth = dp(48); minHeight = dp(48); isFocusable = true
-                setOnClickListener { editColour(c) }
-            })
-            row.addView(text("Remove", 14f, muted).apply {
-                gravity = Gravity.CENTER; minWidth = dp(64); minHeight = dp(48); isFocusable = true
-                setOnClickListener { removeColour(c) }
-            })
+            fun colourAction(icon: Int, label: String, colour: Int, action: () -> Unit) = ImageView(this).apply {
+                setImageResource(icon); imageTintList = ColorStateList.valueOf(colour)
+                contentDescription = "$label ${c.getString("name")}"; isFocusable = true
+                setPadding(dp(13), dp(13), dp(13), dp(13))
+                background = RippleDrawable(ColorStateList.valueOf(0x24ffffff), shape(Color.TRANSPARENT, 24), shape(Color.WHITE, 24))
+                setOnClickListener { action() }
+            }
+            row.addView(colourAction(R.drawable.ic_edit, "Edit", teal) { editColour(c) }, LinearLayout.LayoutParams(dp(48), dp(48)))
+            row.addView(colourAction(R.drawable.ic_delete, "Remove", muted) { removeColour(c) }, LinearLayout.LayoutParams(dp(48), dp(48)))
             colourRows.addView(row)
         }
     }
     private fun editColour(existing: JSONObject?) {
-        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(12), dp(24), dp(12)) }
-        val name = EditText(this).apply { hint = "Colour name"; setText(existing?.getString("name") ?: ""); setSingleLine(); setTextColor(paper); setHintTextColor(muted); imeOptions=android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI }
-        val hex = EditText(this).apply { hint = "Hex colour, e.g. #44FFC7"; setText(existing?.getString("hex") ?: "#44ffc7"); setSingleLine(); setTextColor(paper); setHintTextColor(muted); imeOptions=android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI; filters = arrayOf(android.text.InputFilter.LengthFilter(7)) }
+        val dialog = LibraryDialog(this, if (existing == null) "Add colour" else "Edit / swap colour",
+            if (existing == null) "Choose a name and a colour for your annotations."
+            else "Changing this colour recolours its annotations across all books.")
+        val form = dialog.body
+        fun fieldLabel(value: String) {
+            form.addView(text(value, 12f, muted), lp().apply { topMargin = dp(12); bottomMargin = dp(8) })
+        }
+        val name = EditText(this).apply {
+            id = R.id.colour_name; hint = "e.g. Sea green"; setSingleLine()
+            setText(existing?.getString("name") ?: ""); dialog.styleInput(this)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        }
+        val hex = EditText(this).apply {
+            id = R.id.colour_hex; hint = "#44FFC7"; setSingleLine()
+            setText(existing?.getString("hex") ?: "#44ffc7"); dialog.styleInput(this)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            filters = arrayOf(android.text.InputFilter.LengthFilter(7))
+        }
         val preview = View(this).apply { background = shape(Color.parseColor(existing?.getString("hex") ?: "#44ffc7"), 12) }
-        form.addView(text("Name", color = muted)); form.addView(name)
-        form.addView(text("Choose a colour", color = muted))
+        fieldLabel("Name"); form.addView(name, lp())
+        val nameError = text("", 12f, LibraryDialog.coral).apply { visibility = View.GONE }
+        form.addView(nameError, lp().apply { topMargin = dp(8) })
+        fieldLabel("Choose a colour")
         val swatches = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         listOf("#f7ed7c", "#adf77c", "#44ffc7", "#7cc6f7", "#f77c7c", "#b699ff", "#5495ff", "#54fcff", "#f23535", "#f28c59", "#ff75b7").forEach { colour ->
-            swatches.addView(View(this).apply {
-                background = shape(Color.parseColor(colour), 18); contentDescription = "Choose $colour"; isFocusable = true
+            swatches.addView(FrameLayout(this).apply {
+                contentDescription = "Choose $colour"; isFocusable = true
+                background = RippleDrawable(ColorStateList.valueOf(0x24ffffff), shape(Color.TRANSPARENT, 24), shape(Color.WHITE, 24))
+                addView(View(this@SettingsActivity).apply {
+                    background = shape(Color.parseColor(colour), 16)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
                 setOnClickListener { hex.setText(colour) }
-            }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(8) })
+            }, LinearLayout.LayoutParams(dp(48), dp(48)))
         }
-        form.addView(HorizontalScrollView(this).apply { addView(swatches); isHorizontalScrollBarEnabled = false }, LinearLayout.LayoutParams(-1,dp(52)))
-        form.addView(text("Colour", color = muted)); form.addView(hex)
-        form.addView(preview, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(12) })
+        form.addView(HorizontalScrollView(this).apply { addView(swatches); isHorizontalScrollBarEnabled = false }, lp(dp(52)))
+        fieldLabel("Hex colour"); form.addView(hex, lp())
+        val hexError = text("", 12f, LibraryDialog.coral).apply { visibility = View.GONE }
+        form.addView(hexError, lp().apply { topMargin = dp(8) })
+        form.addView(preview, lp(dp(42)).apply { topMargin = dp(12) })
         hex.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { try { preview.background = shape(Color.parseColor(s.toString()), 12) } catch (_: Exception) {} }
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
-        val dialog = AlertDialog.Builder(this).setTitle(if(existing == null) "Add colour" else "Edit / swap colour").setView(ScrollView(this).apply { addView(form) }).setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
-        dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        dialog.buttons("Save") save@{
+            nameError.visibility = View.GONE; hexError.visibility = View.GONE
+            fun error(view: TextView, message: String) { view.text = message; view.visibility = View.VISIBLE }
             val value = hex.text.toString().trim().lowercase()
-            if (!value.matches(Regex("#[0-9a-f]{6}"))) { hex.error = "Use six hexadecimal digits after #"; return@setOnClickListener }
-            if (name.text.toString().trim().length !in 1..80) { name.error = "Enter a name (up to 80 characters)"; return@setOnClickListener }
+            if (!value.matches(Regex("#[0-9a-f]{6}"))) { error(hexError, "Use six hexadecimal digits after #"); return@save }
+            if (name.text.toString().trim().length !in 1..80) { error(nameError, "Enter a name (up to 80 characters)"); return@save }
             val config = JSONObject(settings.annotationPalette); val colors = config.getJSONArray("colors")
-            if(existing == null && colors.length() >= 64) { name.error = "Maximum 64 colours"; return@setOnClickListener }
+            if(existing == null && colors.length() >= 64) { error(nameError, "Maximum 64 colours"); return@save }
             val entry = JSONObject().put("id", existing?.getString("id") ?: "hl-" + UUID.randomUUID()).put("name", name.text.toString().trim()).put("hex", value)
             if(existing == null) colors.put(entry) else repeat(colors.length()) { if(colors.getJSONObject(it).getString("id") == existing.getString("id")) colors.put(it, entry) }
             try { settings.annotationPalette = config.toString(); rebuildColours(); dialog.dismiss() }
             catch (_: Exception) { Toast.makeText(this, "Could not save colours", Toast.LENGTH_LONG).show() }
-        } }
+        }
         dialog.show()
-        dialog.window?.setBackgroundDrawable(shape(0xff242637.toInt(), 28))
-        dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels-dp(40),dp(440)),-2)
-        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
-        dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(paper)
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(teal)
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(paper)
     }
     private fun removeColour(c: JSONObject) {
         val config = JSONObject(settings.annotationPalette); val colors = config.getJSONArray("colors")
         if(colors.length() <= 1) { Toast.makeText(this, "Keep at least one colour", Toast.LENGTH_SHORT).show(); return }
         val replacements = (0 until colors.length()).map { colors.getJSONObject(it) }.filter { it.getString("id") != c.getString("id") }
-        val labels = replacements.map { "Move annotations to ${it.getString("name")}" }.toMutableList().apply { add("Delete annotations using this colour") }
-        AlertDialog.Builder(this).setTitle("Remove ${c.getString("name")}").setItems(labels.toTypedArray()) { _, which ->
-            val replacement = replacements.getOrNull(which)
-            val message = if(replacement == null) "Delete every highlight, underline and note using ${c.getString("name")} across all books? This cannot be undone." else "Move all annotations using ${c.getString("name")} to ${replacement.getString("name")} across all books?"
-            AlertDialog.Builder(this).setTitle(if(replacement == null) "Delete annotations?" else "Replace colour?").setMessage(message).setNegativeButton("Cancel", null).setPositiveButton(if(replacement == null) "Delete" else "Replace") { _, _ ->
-                if(!colourStoreReady) { Toast.makeText(this, "Colour storage is loading; try again", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
-                try {
-                    val updated = AnnotationPalette.remove(settings.annotationPalette, c.getString("id"), replacement?.getString("id"))
-                    settings.annotationPalette = updated
-                    colourStore.evaluateJavascript("JSON.stringify((()=>{try{return {ok:true,changed:AnnotationTools.migrateStorage(localStorage,AnnotationTools.palette($updated))}}catch(e){return {ok:false}}})())") { result ->
-                        val parsed = try { JSONObject(org.json.JSONTokener(result).nextValue() as String) } catch (_: Exception) { null }
-                        if(parsed?.optBoolean("ok") != true) Toast.makeText(this, "Cleanup will retry when a book opens", Toast.LENGTH_LONG).show()
-                    }
-                    rebuildColours()
-                } catch (_: Exception) { Toast.makeText(this, "Could not remove colour", Toast.LENGTH_LONG).show() }
-            }.show()
-        }.setNegativeButton("Cancel", null).show()
+        LibraryDialog(this, "Remove ${c.getString("name")}", "Choose a replacement for its annotations, or delete them.").apply {
+            section("Move annotations to")
+            replacements.forEach { replacement ->
+                action(replacement.getString("name"), swatch = Color.parseColor(replacement.getString("hex"))) {
+                    confirmColourRemoval(c, replacement)
+                }
+            }
+            divider()
+            action("Delete annotations using this colour", R.drawable.ic_delete, destructive = true) { confirmColourRemoval(c, null) }
+            show()
+        }
+    }
+    private fun confirmColourRemoval(c: JSONObject, replacement: JSONObject?) {
+        val message = if(replacement == null) "Delete every highlight, underline and note using ${c.getString("name")} across all books? This cannot be undone." else "Move all annotations using ${c.getString("name")} to ${replacement.getString("name")} across all books?"
+        LibraryDialog.confirm(this, if(replacement == null) "Delete annotations?" else "Replace colour?",
+            message, if(replacement == null) "Delete" else "Replace", destructive = replacement == null) commit@{
+            if(!colourStoreReady) { Toast.makeText(this, "Colour storage is loading; try again", Toast.LENGTH_SHORT).show(); return@commit }
+            try {
+                val updated = AnnotationPalette.remove(settings.annotationPalette, c.getString("id"), replacement?.getString("id"))
+                settings.annotationPalette = updated
+                colourStore.evaluateJavascript("JSON.stringify((()=>{try{return {ok:true,changed:AnnotationTools.migrateStorage(localStorage,AnnotationTools.palette($updated))}}catch(e){return {ok:false}}})())") { result ->
+                    val parsed = try { JSONObject(org.json.JSONTokener(result).nextValue() as String) } catch (_: Exception) { null }
+                    if(parsed?.optBoolean("ok") != true) Toast.makeText(this, "Cleanup will retry when a book opens", Toast.LENGTH_LONG).show()
+                }
+                rebuildColours()
+            } catch (_: Exception) { Toast.makeText(this, "Could not remove colour", Toast.LENGTH_LONG).show() }
+        }
     }
     override fun onDestroy() { if(::colourStore.isInitialized) colourStore.destroy(); super.onDestroy() }
 }

@@ -23,7 +23,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.*
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
@@ -556,10 +555,16 @@ class MainActivity : AppCompatActivity() {
     }
     private fun chooseSort() {
         val keys = arrayOf("recent", "title", "author")
-        AlertDialog.Builder(this).setTitle("Sort books").setSingleChoiceItems(arrayOf("Recently opened", "Title", "Author"), keys.indexOf(sortOrder)) { dialog, which ->
-            sortOrder = keys[which]; getSharedPreferences("shelf", MODE_PRIVATE).edit().putString("sort", sortOrder).apply()
-            dialog.dismiss(); updateGallery()
-        }.setNegativeButton("Cancel", null).show()
+        LibraryDialog(this, "Sort books", "Choose the order of your library.").apply {
+            listOf("Recently opened", "Title", "Author").forEachIndexed { which, label ->
+                action(label, R.drawable.ic_sort, checked = sortOrder == keys[which]) {
+                    sortOrder = keys[which]
+                    getSharedPreferences("shelf", MODE_PRIVATE).edit().putString("sort", sortOrder).apply()
+                    updateGallery()
+                }
+            }
+            show()
+        }
     }
     private fun emptyState(title: String, detail: String, action: String, onAction: () -> Unit) = column().apply {
         gravity = Gravity.CENTER; setPadding(dp(18), dp(24), dp(18), dp(24))
@@ -647,73 +652,70 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun manageShelf(target: Shelf) {
-        val options = arrayOf("Rename shelf", "Delete shelf")
-        AlertDialog.Builder(this)
-            .setTitle(target.name)
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> {
-                        ShelfNameDialog.show(this, target.name) { name ->
-                            target.name = name
-                            shelfStore.save(shelves)
-                            refresh()
-                        }
-                    }
-                    1 -> {
-                        shelves.remove(target)
-                        if (activeShelf == target.id) activeShelf = null
-                        shelfStore.save(shelves)
-                        refresh()
-                    }
+        LibraryDialog(this, target.name, "Shelf options").apply {
+            action("Rename shelf", R.drawable.ic_edit) {
+                ShelfNameDialog.show(this@MainActivity, target.name) { name ->
+                    target.name = name
+                    shelfStore.save(shelves)
+                    refresh()
                 }
             }
-            .show()
+            divider()
+            action("Delete shelf", R.drawable.ic_delete, destructive = true) {
+                LibraryDialog.confirm(this@MainActivity, "Delete shelf?",
+                    "Delete \"${target.name}\"? Its books will stay in your library.", "Delete shelf", destructive = true) {
+                    shelves.remove(target)
+                    if (activeShelf == target.id) activeShelf = null
+                    shelfStore.save(shelves)
+                    refresh()
+                }
+            }
+            show()
+        }
     }
 
     /* book actions: annotation transfer, shelves membership + remove */
     private fun bookActions(meta: BookMeta) {
-        val names = shelves.map { s -> s.name + (if (s.books.contains(meta.id)) "  ✓" else "") }.toTypedArray()
-        val options = arrayOf("Import annotations", "Export annotations") + names + arrayOf("Remove from library")
-        AlertDialog.Builder(this)
-            .setTitle(meta.title)
-            .setItems(options) { _, which ->
-                if (which < 2) {
-                    startActivity(Intent(this, AnnotationActivity::class.java).putExtra("book", meta.id)
-                        .putExtra("action", if (which == 0) "import" else "export"))
-                    return@setItems
-                }
-                if (which == options.size - 1) { confirmDelete(meta); return@setItems }
-                val sh = shelves[which - 2]
-                if (sh.books.contains(meta.id)) sh.books.remove(meta.id)
-                else sh.books.add(meta.id)
+        LibraryDialog(this, meta.title, meta.author).apply {
+            action("Import annotations", R.drawable.ic_import) {
+                startActivity(Intent(this@MainActivity, AnnotationActivity::class.java).putExtra("book", meta.id)
+                    .putExtra("action", "import"))
+            }
+            action("Export annotations", R.drawable.ic_export) {
+                startActivity(Intent(this@MainActivity, AnnotationActivity::class.java).putExtra("book", meta.id)
+                    .putExtra("action", "export"))
+            }
+            if (shelves.isNotEmpty()) section("Shelves")
+            for (sh in shelves) action(sh.name, R.drawable.ic_shelves, checked = sh.books.contains(meta.id)) {
+                if (sh.books.contains(meta.id)) sh.books.remove(meta.id) else sh.books.add(meta.id)
                 shelfStore.save(shelves)
-                Toast.makeText(this, sh.name, Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, sh.name, Toast.LENGTH_SHORT).show()
                 refresh()
             }
-            .show()
+            divider()
+            action("Remove from library", R.drawable.ic_delete, destructive = true) { confirmDelete(meta) }
+            show()
+        }
     }
 
     private fun confirmDelete(meta: BookMeta) {
-        AlertDialog.Builder(this)
-            .setTitle("Remove book")
-            .setMessage("Remove \"${meta.title}\" from the library? The imported copy is deleted; your epub file stays where it is.")
-            .setPositiveButton("Remove") { _, _ ->
-                CoroutineScope(Dispatchers.IO).launch {
-                    val ok = repo.delete(meta.id)
-                    withContext(Dispatchers.Main) {
-                        if (ok) {
-                            recency.remove(meta.id)
-                            shelves.forEach { it.books.remove(meta.id) }; shelfStore.save(shelves)
-                            Toast.makeText(this@MainActivity, "Removed", Toast.LENGTH_SHORT).show()
-                            refresh()
-                        } else {
-                            Toast.makeText(this@MainActivity, "Failed to remove book", Toast.LENGTH_SHORT).show()
-                        }
+        LibraryDialog.confirm(this, "Remove book?",
+            "Remove \"${meta.title}\" from the library? The imported copy is deleted; your epub file stays where it is.",
+            "Remove", destructive = true) {
+            CoroutineScope(Dispatchers.IO).launch {
+                val ok = repo.delete(meta.id)
+                withContext(Dispatchers.Main) {
+                    if (ok) {
+                        recency.remove(meta.id)
+                        shelves.forEach { it.books.remove(meta.id) }; shelfStore.save(shelves)
+                        Toast.makeText(this@MainActivity, "Removed", Toast.LENGTH_SHORT).show()
+                        refresh()
+                    } else {
+                        Toast.makeText(this@MainActivity, "Failed to remove book", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+        }
     }
 
     private fun doImport(uri: android.net.Uri) {

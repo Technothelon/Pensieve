@@ -93,7 +93,7 @@ function lithium(quote,note='A preserved note',hex='#44ffc7') {
  try {
   for(const shell of ['HP-Library','original-theme'])for(const flow of ['scroll','paged']) {
    const page=await browser.newPage({viewport:{width:412,height:732},acceptDownloads:true});
-   const prefix=`${shell}/${flow}`;const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+   const prefix=`${shell}/${flow}`;const errors=[];let nativeDialogs=0;page.on('pageerror',e=>errors.push(String(e)));page.on('dialog',async d=>{nativeDialogs++;await d.dismiss();});
    await page.addInitScript(flow=>localStorage.setItem('hp:book:flow',flow),flow);
    await page.goto(`http://127.0.0.1:${server.address().port}/${shell}/reader.html?book=book&root=/__selection/`);
    await page.waitForFunction(()=>curFrame()?._readerReady&&!activeNavigation);
@@ -147,6 +147,26 @@ function lithium(quote,note='A preserved note',hex='#44ffc7') {
    await importCommit(page);
    await importReview(page,lithium('A quotation absent from this edition.','Never lose this note','#f28c59'));await importCommit(page);s=await inspect(page);
    check(s.highlights.filter(h=>h.unplaced).length===2&&s.highlights.some(h=>h.note==='Never lose this note'),`${prefix}: missing and ambiguous passages retain their notes as unplaced annotations`,s);
+   const deletionBefore=await page.evaluate(()=>JSON.stringify(highlights));
+   await page.evaluate(()=>PensieveAnnotations.showUnplaced(highlights.find(h=>h.note==='Never lose this note')));
+   await page.getByRole('button',{name:'Delete',exact:true}).click();
+   check(await page.getByRole('dialog',{name:'Delete annotation?',exact:true}).count()===1&&nativeDialogs===0&&deletionBefore===await page.evaluate(()=>JSON.stringify(highlights)),`${prefix}: deletion uses a themed confirmation and leaves the note intact until confirmed`);
+   await page.getByRole('button',{name:'Cancel',exact:true}).click();
+   check(await page.getByRole('dialog',{name:'Unplaced annotation',exact:true}).count()===1&&deletionBefore===await page.evaluate(()=>JSON.stringify(highlights)),`${prefix}: Cancel returns to the unplaced note without deleting it`);
+   await page.getByRole('button',{name:'Delete',exact:true}).click();
+   await page.keyboard.press('Escape');
+   check(await page.locator('.annotation-overlay').count()===0&&deletionBefore===await page.evaluate(()=>JSON.stringify(highlights)),`${prefix}: Escape dismisses the deletion confirmation without deleting`);
+   await page.evaluate(()=>PensieveAnnotations.showUnplaced(highlights.find(h=>h.note==='Never lose this note')));
+   await page.getByRole('button',{name:'Delete',exact:true}).click();
+   await page.evaluate(()=>window.__handleBack());
+   check(await page.locator('.annotation-overlay').count()===0&&deletionBefore===await page.evaluate(()=>JSON.stringify(highlights)),`${prefix}: Back dismisses the deletion confirmation without deleting`);
+   await page.evaluate(()=>PensieveAnnotations.showUnplaced(highlights.find(h=>h.note==='Never lose this note')));
+   await page.getByRole('button',{name:'Delete',exact:true}).click();
+   await page.waitForTimeout(40);await page.keyboard.press('Shift+Tab');
+   check(await page.getByRole('button',{name:'Delete',exact:true}).evaluate(b=>b===document.activeElement),`${prefix}: confirmation traps keyboard focus inside its actions`);
+   await page.getByRole('button',{name:'Delete',exact:true}).click();
+   check(await page.locator('.annotation-overlay').count()===0&&!await page.evaluate(()=>JSON.parse(localStorage.getItem(HN)).some(h=>h.note==='Never lose this note')),`${prefix}: explicit confirmation deletes the selected annotation and note`);
+   await page.evaluate(text=>{highlights=JSON.parse(text);saveHighlights();},deletionBefore);
    const attach=await page.evaluate(()=>{const h=highlights.find(h=>h.note==='Never lose this note');PensieveAnnotations.showUnplaced(h);return h.id;});
    await page.locator('.annotation-dialog button').filter({hasText:'Attach to text I select'}).click();
    check(await page.locator('.annotation-attach-banner').count()===1,`${prefix}: manual attachment displays a persistent cancel control`);
