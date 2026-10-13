@@ -25,6 +25,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.*
@@ -58,11 +59,21 @@ class MainActivity : AppCompatActivity() {
     private var page = "home"
     private var selectedId: String? = null
     private var searchVisible = false
+    private var gridMode = false
+    private var gridAnchorId: String? = null
+    private var gridAnchorOffset = 0
+    private var gridAnchorColumns = 0
+    private var gridCoverMaxHeight = Int.MAX_VALUE
     private lateinit var host: FrameLayout
     private lateinit var heading: TextView
     private lateinit var home: ScrollView
     private lateinit var homeContent: LinearLayout
     private lateinit var galleryPage: LinearLayout
+    private lateinit var galleryStage: LinearLayout
+    private lateinit var bookGrid: RecyclerView
+    private lateinit var gridAdapter: BookGridAdapter
+    private lateinit var coverViewButton: ImageView
+    private lateinit var gridViewButton: ImageView
     private lateinit var collections: ScrollView
     private lateinit var collectionContent: LinearLayout
     private lateinit var searchInput: EditText
@@ -97,6 +108,10 @@ class MainActivity : AppCompatActivity() {
         shelfStore = ShelfStore(this)
         recency = BookRecency(this)
         sortOrder = getSharedPreferences("shelf", MODE_PRIVATE).getString("sort", "recent") ?: "recent"
+        gridMode = getSharedPreferences("shelf", MODE_PRIVATE).getString("library_view", "covers") == "grid"
+        gridAnchorId = savedInstanceState?.getString("gridAnchor")
+        gridAnchorOffset = savedInstanceState?.getInt("gridOffset") ?: 0
+        gridAnchorColumns = savedInstanceState?.getInt("gridColumns") ?: 0
         page = savedInstanceState?.getString("page") ?: "home"
         activeShelf = savedInstanceState?.getString("shelf")
         status = savedInstanceState?.getString("status") ?: "all"
@@ -120,12 +135,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        captureGridAnchor()
         outState.putString("page", page)
         outState.putString("shelf", activeShelf)
         outState.putString("status", status)
         outState.putString("selected", selectedId)
         outState.putString("query", searchInput.text.toString())
         outState.putBoolean("searchVisible", searchVisible)
+        outState.putString("gridAnchor", gridAnchorId)
+        outState.putInt("gridOffset", gridAnchorOffset)
+        outState.putInt("gridColumns", gridAnchorColumns)
         super.onSaveInstanceState(outState)
     }
 
@@ -134,6 +153,7 @@ class MainActivity : AppCompatActivity() {
         intent?.data?.let { intent.data = null; doImport(it) }
     }
     override fun onResume() { super.onResume(); refresh() }
+    override fun onPause() { captureGridAnchor(); super.onPause() }
     override fun onDestroy() { cancelTransition(); scope.cancel(); super.onDestroy() }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density + .5f).toInt()
@@ -283,21 +303,30 @@ class MainActivity : AppCompatActivity() {
         val scroller = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(chips) }
         if (!landscape) galleryPage.addView(scroller, lp(-1, dp(42), 4))
         val sortRow = row().apply { setPadding(dp(22), 0, dp(18), 0) }
-        galleryIndex = text("", 12f, muted).apply { id = R.id.gallery_index }
+        galleryIndex = text("", 12f, muted).apply { id = R.id.gallery_index; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         sortRow.addView(galleryIndex, LinearLayout.LayoutParams(0, -2, 1f))
         sortButton = text("Recent ↓", 12f, teal).apply {
             id = R.id.sort_button; gravity = Gravity.CENTER; setPadding(dp(12), 0, dp(12), 0)
             clickable(this, ink) { chooseSort() }
         }
         sortRow.addView(sortButton, lp(-2, dp(44)))
+        val viewSwitch = row().apply { background = shape(0xff252738.toInt(), 22) }
+        coverViewButton = icon(R.drawable.ic_cover_view, "Cover view") { setLibraryView(false) }.apply { id = R.id.library_cover_view }
+        gridViewButton = icon(R.drawable.ic_grid, "Grid view") { setLibraryView(true) }.apply { id = R.id.library_grid_view }
+        viewSwitch.addView(coverViewButton, lp(dp(44), dp(44)))
+        viewSwitch.addView(gridViewButton, lp(dp(44), dp(44)))
+        sortRow.addView(viewSwitch, lp(-2, dp(44)).apply { marginStart = dp(6) })
         if (landscape) {
             val controls = row()
             controls.addView(scroller, LinearLayout.LayoutParams(0, dp(42), 1f))
-            controls.addView(sortRow, lp(dp(170), dp(44)))
+            controls.addView(sortRow, lp(dp(280), dp(44)))
             galleryPage.addView(controls)
         } else galleryPage.addView(sortRow)
-        val stage = LinearLayout(this).apply { orientation = if (landscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
-        galleryPage.addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
+        val contentHost = FrameLayout(this)
+        galleryPage.addView(contentHost, LinearLayout.LayoutParams(-1, 0, 1f))
+        galleryStage = LinearLayout(this).apply { orientation = if (landscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
+        val stage = galleryStage
+        contentHost.addView(stage, FrameLayout.LayoutParams(-1, -1))
         val coverHost = FrameLayout(this)
         stage.addView(coverHost, if (landscape) LinearLayout.LayoutParams(0, -1, 1f) else LinearLayout.LayoutParams(-1, 0, 1f))
         carousel = object : RecyclerView(this) {
@@ -319,7 +348,6 @@ class MainActivity : AppCompatActivity() {
         galleryAdapter = CoverAdapter(); carousel.adapter = galleryAdapter; snap.attachToRecyclerView(carousel)
         coverHost.addView(carousel, FrameLayout.LayoutParams(-1, -1))
         galleryEmpty = column().apply { gravity = Gravity.CENTER; setPadding(dp(30), dp(24), dp(30), dp(24)) }
-        coverHost.addView(galleryEmpty, FrameLayout.LayoutParams(-1, -1))
         carousel.setOnTouchListener { _, event ->
             if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) cancelTransition()
             false
@@ -327,6 +355,7 @@ class MainActivity : AppCompatActivity() {
         carousel.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(view: RecyclerView, dx: Int, dy: Int) { scaleCovers() }
             override fun onScrollStateChanged(view: RecyclerView, state: Int) {
+                if (gridMode) return
                 if (state == RecyclerView.SCROLL_STATE_IDLE) {
                     val center = snap.findSnapView(carousel.layoutManager) ?: return
                     val index = carousel.getChildAdapterPosition(center)
@@ -350,7 +379,80 @@ class MainActivity : AppCompatActivity() {
         actions.addView(icon(R.drawable.ic_more, "Book options") { currentBook()?.let { bookActions(it.meta) } }
             .apply { id = R.id.book_options }, lp(dp(48), dp(48)).apply { marginStart = dp(10) })
         galleryDetails.addView(actions)
+        bookGrid = object : RecyclerView(this) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val height = View.MeasureSpec.getSize(heightMeasureSpec)
+                if (height > 0) gridCoverMaxHeight = (height * .54f).toInt().coerceAtLeast(dp(96))
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            }
+            override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+                super.onSizeChanged(w, h, oldw, oldh)
+                val minimum = (dp(148) * resources.configuration.fontScale.coerceAtLeast(1f)).toInt()
+                val columns = ((w - paddingLeft - paddingRight) / minimum.coerceAtLeast(1)).coerceIn(1, 6)
+                val manager = layoutManager as? GridLayoutManager ?: return
+                if (gridAnchorColumns > 0 && gridAnchorColumns != columns) gridAnchorOffset = 0
+                gridAnchorColumns = columns
+                if (manager.spanCount != columns || h != oldh) {
+                    manager.spanCount = columns
+                    post { gridAdapter.notifyDataSetChanged(); positionGrid() }
+                }
+            }
+        }.apply {
+            id = R.id.book_grid; layoutManager = GridLayoutManager(this@MainActivity, 2)
+            clipToPadding = false; itemAnimator = null
+            setPadding(dp(12), dp(8), dp(12), dp(20))
+            addItemDecoration(object : RecyclerView.ItemDecoration() {
+                override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
+                    outRect.set(dp(6), 0, dp(6), dp(18))
+                }
+            })
+            addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrollStateChanged(view: RecyclerView, state: Int) {
+                    if (state == RecyclerView.SCROLL_STATE_IDLE) captureGridAnchor()
+                }
+            })
+        }
+        gridAdapter = BookGridAdapter(); bookGrid.adapter = gridAdapter
+        contentHost.addView(bookGrid, FrameLayout.LayoutParams(-1, -1))
+        contentHost.addView(galleryEmpty, FrameLayout.LayoutParams(-1, -1))
+        applyLibraryPresentation()
         host.addView(galleryPage, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    private fun captureGridAnchor() {
+        if (!gridMode || !::bookGrid.isInitialized || shown.isEmpty()) return
+        val manager = bookGrid.layoutManager as GridLayoutManager
+        val first = manager.findFirstVisibleItemPosition()
+        val book = shown.getOrNull(first) ?: return
+        gridAnchorId = book.meta.id
+        gridAnchorOffset = (manager.findViewByPosition(first)?.top ?: bookGrid.paddingTop) - bookGrid.paddingTop
+        gridAnchorColumns = manager.spanCount
+    }
+    private fun setLibraryView(grid: Boolean) {
+        if (gridMode == grid) return
+        cancelTransition(); carousel.stopScroll(); bookGrid.stopScroll()
+        if (gridMode) { captureGridAnchor(); gridAnchorId?.let { selectedId = it } }
+        else { gridAnchorId = selectedId; gridAnchorOffset = 0 }
+        gridMode = grid
+        getSharedPreferences("shelf", MODE_PRIVATE).edit().putString("library_view", if(grid) "grid" else "covers").apply()
+        applyLibraryPresentation(); positionGallery()
+    }
+    private fun applyLibraryPresentation() {
+        val empty = shown.isEmpty()
+        galleryStage.visibility = if (!gridMode && !empty) View.VISIBLE else View.GONE
+        bookGrid.visibility = if (gridMode && !empty) View.VISIBLE else View.GONE
+        galleryEmpty.visibility = if (empty) View.VISIBLE else View.GONE
+        for ((button, selected) in listOf(coverViewButton to !gridMode, gridViewButton to gridMode)) {
+            button.isSelected = selected
+            button.imageTintList = ColorStateList.valueOf(if(selected) ink else muted)
+            clickable(button, if(selected) teal else Color.TRANSPARENT, 22) { setLibraryView(button === gridViewButton) }
+        }
+        if (gridMode) galleryIndex.text = "${shown.size} ${if(shown.size == 1) "book" else "books"}"
+    }
+    private fun positionGrid() {
+        if (!gridMode || shown.isEmpty()) return
+        val index = shown.indexOfFirst { it.meta.id == gridAnchorId }.coerceAtLeast(0)
+        (bookGrid.layoutManager as GridLayoutManager).scrollToPositionWithOffset(index, gridAnchorOffset)
     }
 
     private fun currentBook() = shown.firstOrNull { it.meta.id == selectedId }
@@ -363,16 +465,16 @@ class MainActivity : AppCompatActivity() {
         activeShelf = shelfId; status = filter
         if (page != "library") searchVisible = false
         if (page != "library" || focusId != null || shelfId != null || filter != "all") searchInput.setText("")
-        if (focusId != null) selectedId = focusId
+        if (focusId != null) { selectedId = focusId; gridAnchorId = focusId; gridAnchorOffset = 0 }
         if (page != "library" && focusId == null) selectedId = LibraryCatalog.resume(books)?.meta?.id ?: selectedId
-        updateGallery(); showPage("library")
+        updateGallery(resetGrid = focusId == null); showPage("library")
     }
     private fun showPage(destination: String, animate: Boolean = true) {
         home.animate().cancel(); galleryPage.animate().cancel(); collections.animate().cancel()
         home.alpha = 1f; galleryPage.alpha = 1f; collections.alpha = 1f
         val old = page
         val from = Rect()
-        val canExpand = old == "home" && destination == "library" && resumeCover?.getGlobalVisibleRect(from) == true
+        val canExpand = !gridMode && old == "home" && destination == "library" && resumeCover?.getGlobalVisibleRect(from) == true
         cancelTransition(); hideKeyboard(); page = destination
         heading.text = when(page) { "library" -> "Library"; "shelves" -> "Shelves"; else -> "Home" }
         home.visibility = if (page == "home") View.VISIBLE else View.GONE
@@ -402,7 +504,7 @@ class MainActivity : AppCompatActivity() {
             }
             books = result.first; shelves = result.second; dataLoaded = true
             if (activeShelf != null && shelves.none { it.id == activeShelf }) activeShelf = null
-            buildHome(); buildCollections(); updateGallery()
+            buildHome(); buildCollections(); updateGallery(resetGrid = false)
         }
     }
     private fun section(label: String, action: (() -> Unit)? = null): LinearLayout = row().apply {
@@ -511,16 +613,18 @@ class MainActivity : AppCompatActivity() {
         chip("Opened", activeShelf == null && status == "reading") { activeShelf = null; status = "reading"; updateGallery() }
         shelves.forEach { sh -> chip(sh.name, activeShelf == sh.id) { activeShelf = sh.id; status = "all"; updateGallery() } }
     }
-    private fun updateGallery() {
+    private fun updateGallery(resetGrid: Boolean = true) {
         cancelTransition()
+        if (resetGrid) { gridAnchorId = null; gridAnchorOffset = 0 }
         shown = LibraryCatalog.select(books, searchInput.text.toString(), status, shelves.find { it.id == activeShelf }, sortOrder)
         if (dataLoaded && shown.none { it.meta.id == selectedId }) selectedId = shown.firstOrNull()?.meta?.id
         sortButton.text = when(sortOrder) { "title" -> "Title ↓"; "author" -> "Author ↓"; else -> "Recent ↓" }
-        rebuildChips(); galleryAdapter.notifyDataSetChanged()
+        rebuildChips(); galleryAdapter.notifyDataSetChanged(); gridAdapter.notifyDataSetChanged()
         val empty = shown.isEmpty()
         carousel.visibility = if(empty) View.GONE else View.VISIBLE
         galleryDetails.visibility = if(empty) View.GONE else View.VISIBLE
         galleryEmpty.visibility = if(empty) View.VISIBLE else View.GONE
+        applyLibraryPresentation()
         if (empty) {
             galleryIndex.text = "0 books"
             galleryEmpty.removeAllViews()
@@ -534,12 +638,14 @@ class MainActivity : AppCompatActivity() {
         } else positionGallery()
     }
     private fun positionGallery() {
+        if (gridMode) { bookGrid.post { positionGrid() }; return }
         val index = shown.indexOfFirst { it.meta.id == selectedId }.coerceAtLeast(0)
         (carousel.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(index, 0)
         shown.getOrNull(index)?.let { updateDetails(it, index) }
         carousel.post { scaleCovers() }
     }
     private fun scaleCovers() {
+        if (gridMode) return
         val center = carousel.width / 2f
         for (i in 0 until carousel.childCount) {
             val child = carousel.getChildAt(i)
@@ -641,6 +747,55 @@ class MainActivity : AppCompatActivity() {
             holder.itemView.setOnLongClickListener { bookActions(book.meta); true }
         }
         inner class Holder(view: View, val image: ImageView) : RecyclerView.ViewHolder(view)
+    }
+
+    private inner class BookGridAdapter : RecyclerView.Adapter<BookGridAdapter.Holder>() {
+        override fun getItemCount() = shown.size
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+            val tile = column().apply { id = R.id.grid_book_tile }
+            val image = object : ImageView(this@MainActivity) {
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    val width = View.MeasureSpec.getSize(widthMeasureSpec)
+                    val height = (width * 1.5f).toInt().coerceAtMost(gridCoverMaxHeight)
+                    super.onMeasure(widthMeasureSpec, View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+                }
+            }.apply {
+                id = R.id.grid_book_cover; scaleType = ImageView.ScaleType.FIT_CENTER
+                background = shape(0xff20212c.toInt(), 10); clipToOutline = true
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            tile.addView(image, lp(-1, -2, 5))
+            val titleRow = row()
+            val title = text("", 14f, paper, true).apply {
+                id = R.id.grid_book_title; minLines = 2; maxLines = 2; ellipsize = TextUtils.TruncateAt.END
+            }
+            titleRow.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+            val options = icon(R.drawable.ic_more, "Book options") {}.apply { id = R.id.grid_book_options }
+            titleRow.addView(options, lp(dp(48), dp(48)))
+            tile.addView(titleRow)
+            val author = text("", 11f, muted).apply { maxLines = 1; minLines = 1; ellipsize = TextUtils.TruncateAt.END }
+            val location = text("", 11f, teal).apply { maxLines = 1; minLines = 1; ellipsize = TextUtils.TruncateAt.END }
+            val bar = progress()
+            tile.addView(author, lp(-1, -2, 4)); tile.addView(location, lp(-1, -2, 7)); tile.addView(bar, lp(-1, dp(3)))
+            return Holder(tile, image, title, author, location, bar, options)
+        }
+        override fun onBindViewHolder(holder: Holder, position: Int) {
+            val book = shown[position]
+            holder.itemView.layoutParams = RecyclerView.LayoutParams(-1, -2)
+            holder.title.text = book.meta.title; holder.author.text = book.meta.author
+            holder.location.text = book.locationLabel; holder.bar.progress = book.chapterProgress
+            holder.options.contentDescription = "Book options for ${book.meta.title}"
+            bindCover(holder.image, book)
+            clickable(holder.itemView, Color.TRANSPARENT, 10) {
+                shown.getOrNull(holder.bindingAdapterPosition)?.let { selectedId = it.meta.id; openBook(it.meta) }
+            }
+            holder.itemView.setOnLongClickListener {
+                shown.getOrNull(holder.bindingAdapterPosition)?.let { bookActions(it.meta) }; true
+            }
+            holder.options.setOnClickListener { shown.getOrNull(holder.bindingAdapterPosition)?.let { bookActions(it.meta) } }
+        }
+        inner class Holder(view: View, val image: ImageView, val title: TextView, val author: TextView,
+                          val location: TextView, val bar: ProgressBar, val options: ImageView) : RecyclerView.ViewHolder(view)
     }
 
     private fun createShelfDialog() {
