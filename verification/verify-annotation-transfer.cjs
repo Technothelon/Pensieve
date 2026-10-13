@@ -87,6 +87,47 @@ async function importCommit(page) {
 function lithium(quote,note='A preserved note',hex='#44ffc7') {
  return `<html><h1>Same novel — another edition</h1><h2>Highlights</h1><div class='annotation'><div class='color' style='background-color: ${hex}'></div><div class='title'>Different chapter label</div><div class='highlight'>${quote}</div></div><div class='notelabel'>Note</div><div class='note'>${note}</div></html>`;
 }
+async function legacyStyleChecks(page,prefix) {
+ const legacy=await page.evaluate(()=>{
+  const d=curFrame().contentDocument,n=d.getElementById('p0').firstChild;let start=0;
+  for(const node of ReadingLayout.textNodes(d)){if(node===n)break;start+=node.length;}
+  const h={id:'legacy-style',ch:0,pid:'document',start,end:start+40,text:n.textContent.slice(0,40),color:'hl-y',colorHex:'#f7ed7c',note:'Preserve the legacy note'};
+  localStorage.setItem(HN,JSON.stringify([h]));localStorage.setItem('reader:annotation-style','underline');return h;
+ });
+ await page.reload();await page.waitForFunction(()=>curFrame()?._readerReady&&!activeNavigation);
+ await page.evaluate(()=>{clearTimeout(tbTimer);hideToolbarNow()});await page.waitForTimeout(400);
+ const point=await page.evaluate(()=>{
+  const f=curFrame(),d=f.contentDocument,n=d.querySelector('[data-hn-id="legacy-style"]'),r=[...n.getClientRects()].find(r=>r.width&&r.height&&r.left>=0&&r.top>=0),fr=f.getBoundingClientRect();
+  return {x:fr.x+(r.x+Math.min(r.width/2,20))*fr.width/d.defaultView.innerWidth,y:fr.y+(r.y+r.height/2)*fr.height/d.defaultView.innerHeight};
+ });
+ await page.mouse.click(point.x,point.y);await page.waitForTimeout(160);
+ let state=await styleState(page);
+ check(state.active==='legacy-style'&&!state.pressed&&!Object.hasOwn(state.record,'style')&&state.remembered==='underline',`${prefix}: a reloaded legacy highlight displays underline off despite the remembered underline style`,state);
+ await button(page,'underline');state=await styleState(page);
+ const untouched=h=>h.id===legacy.id&&h.note===legacy.note&&h.color===legacy.color&&h.start===legacy.start&&h.end===legacy.end&&h.text===legacy.text;
+ check(state.pressed&&state.record.style==='underline'&&state.spans.length>0&&state.spans.every(s=>s.decoration==='underline'&&s.background==='transparent')&&untouched(state.record),`${prefix}: one real toolbar click underlines the legacy annotation and preserves its note/range`,state);
+ await button(page,'underline');state=await styleState(page);
+ check(!state.pressed&&state.record.style==='highlight'&&state.spans.length>0&&state.spans.every(s=>s.decoration!== 'underline'&&s.background!=='transparent')&&untouched(state.record),`${prefix}: the second click returns the same legacy annotation to highlight`,state);
+ // Isolate the new-selection cases from legacy failures in an old-reader run.
+ await page.evaluate(()=>{lastAnnotationStyle='underline';localStorage.setItem('reader:annotation-style','underline')});
+ await select(page);state=await styleState(page);
+ check(state.pending==='underline'&&state.pressed&&state.remembered==='underline',`${prefix}: a new selection still inherits the last-used underline style`,state);
+ await button(page,'underline');state=await styleState(page);
+ check(!state.pressed&&state.record.style==='highlight'&&state.remembered==='highlight',`${prefix}: one click switches a new underlined selection to a saved highlight`,state);
+ await page.evaluate(()=>{lastAnnotationStyle='underline';localStorage.setItem('reader:annotation-style','underline');refreshHighlightUi()});state=await styleState(page);
+ check(!state.pressed&&state.record.style==='highlight',`${prefix}: an explicit saved highlight ignores the remembered underline style`,state);
+ await button(page,'underline');
+ await page.evaluate(()=>{lastAnnotationStyle='highlight';localStorage.setItem('reader:annotation-style','highlight');refreshHighlightUi()});state=await styleState(page);
+ check(state.pressed&&state.record.style==='underline',`${prefix}: an explicit saved underline ignores the remembered highlight style`,state);
+ await button(page,'underline');state=await styleState(page);
+ check(!state.pressed&&state.record.style==='highlight',`${prefix}: the explicit saved underline also toggles correctly on the first click`,state);
+}
+async function styleState(page) {
+ return page.evaluate(()=>({active:activeHlId,pending:pendingSel?.style,remembered:lastAnnotationStyle,
+  pressed:document.querySelector('#sel-bar [data-selact="underline"]').getAttribute('aria-pressed')==='true',
+  record:JSON.parse(localStorage.getItem(HN)||'[]').find(h=>h.id===activeHlId),
+  spans:[...curFrame().contentDocument.querySelectorAll('[data-hn-id]')].filter(n=>n.dataset.hnId===activeHlId).map(n=>({decoration:n.style.textDecorationLine,background:n.style.background}))}));
+}
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const browser=await chromium.launch({executablePath:'/home/technothelon/.cache/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-linux64/chrome-headless-shell',args:['--no-sandbox']});
@@ -98,6 +139,7 @@ function lithium(quote,note='A preserved note',hex='#44ffc7') {
    await page.goto(`http://127.0.0.1:${server.address().port}/${shell}/reader.html?book=book&root=/__selection/`);
    await page.waitForFunction(()=>curFrame()?._readerReady&&!activeNavigation);
    check(await page.locator('#annotations-export,#annotations-import').count()===0,`${prefix}: reader drawer has no import/export actions`);
+   await legacyStyleChecks(page,prefix);
    await page.evaluate(()=>{clearTimeout(tbTimer);hideToolbarNow()});await page.waitForTimeout(400);
    await select(page);await button(page,'underline');let s=await inspect(page);
    const underline=await page.evaluate(()=>({styles:[...curFrame().contentDocument.querySelectorAll('.hp-hl')].map(n=>({background:n.style.background,decoration:n.style.textDecorationLine,color:n.style.textDecorationColor})),h:highlights[0],range:curFrame().contentDocument.getSelection().toString()}));

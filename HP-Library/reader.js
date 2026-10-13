@@ -3752,6 +3752,9 @@ const HIGHLIGHT_COLOR_KEY = 'reader:highlight-color';
 let lastHighlightColor = localStorage.getItem(HIGHLIGHT_COLOR_KEY) || 'hl-y';
 if (!HL_COLORS[lastHighlightColor]) lastHighlightColor = annotationPalette.colors[0].id;
 let lastAnnotationStyle = localStorage.getItem('reader:annotation-style') === 'underline' ? 'underline' : 'highlight';
+function toolbarAnnotationStyle(annotation) {
+  return annotation ? (annotation.style || 'highlight') : (pendingSel?.style || lastAnnotationStyle);
+}
 function applySelectionColor(doc, colorKey) {
   if (!doc) return;
   const key = colorKey || lastHighlightColor || "hl-y";
@@ -3787,7 +3790,7 @@ function refreshHighlightUi(mode = barMode) {
   if (remove) remove.hidden = false;
   const underline = selBar.querySelector('[data-selact="underline"]');
   const selected = activeHlId && highlights.find(h=>h.id===activeHlId);
-  if(underline) underline.setAttribute('aria-pressed',String((selected?.style||pendingSel?.style||lastAnnotationStyle)==='underline'));
+  if(underline) underline.setAttribute('aria-pressed',String(toolbarAnnotationStyle(selected)==='underline'));
   try { measureSelBar(); } catch (_) {}
 }
 function commitPendingSelection(doc, keepToolbar = false) {
@@ -4116,7 +4119,7 @@ selBar.addEventListener("click", (e) => {
   if (!act) return;
   if (act === "underline") {
     const h=activeHlId&&highlights.find(h=>h.id===activeHlId);
-    lastAnnotationStyle=(h?.style||pendingSel?.style||lastAnnotationStyle)==='underline'?'highlight':'underline';
+    lastAnnotationStyle=toolbarAnnotationStyle(h)==='underline'?'highlight':'underline';
     localStorage.setItem('reader:annotation-style',lastAnnotationStyle);
     if(h) {h.style=lastAnnotationStyle;saveHighlights();restyleHl(h);}
     else if(pendingSel) {pendingSel.style=lastAnnotationStyle;commitPendingSelection(curFrame()?.contentDocument,true);}
