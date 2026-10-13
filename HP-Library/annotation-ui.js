@@ -25,12 +25,13 @@ window.PensieveAnnotations = (() => {
   function addButton(parent,text,action) {const b=el('button',text);b.type='button';b.addEventListener('click',action);parent.append(b);return b;}
   function message(card,text) {const p=el('p',text);card.insertBefore(p,card.lastChild);return p;}
   function repaint() {
+    const jobs=[];
     for(const frame of frames) {
-      const doc=frame.contentDocument;if(!doc?.body)continue;
-      for(const span of [...doc.querySelectorAll('.hp-hl')]) {const parent=span.parentNode;span.replaceWith(...span.childNodes);parent.normalize();}
-      renderHighlights(doc);
+      const doc=frame.contentDocument;if(!doc?.body||!frame._readerReady||frame._loadDoc!==doc)continue;
+      jobs.push(renderHighlights(doc));
     }
     __hlSpanCache={doc:null,id:null,n:-1,spans:null};renderNotesList();
+    return Promise.all(jobs);
   }
   function colours() {
     const strip=document.createElement('div');strip.className='selection-colours';strip.setAttribute('aria-label','Annotation colours');
@@ -49,7 +50,7 @@ window.PensieveAnnotations = (() => {
       finalizeSelection('discard');
       try {AnnotationTools.migrateStorage(localStorage,next);} catch(_) {hint('Some saved annotations could not be updated');}
       annotationPalette=next;updateAnnotationColours();
-      highlights=AnnotationTools.migrate(JSON.parse(localStorage.getItem(HN)||'[]'),next);
+      highlights=AnnotationTools.migrate(JSON.parse(localStorage.getItem(HN)||'[]'),next);annotationRevision++;
       if(!HL_COLORS[lastHighlightColor])lastHighlightColor=annotationPalette.colors[0].id;
       colours();repaint();
       for(const f of frames)if(f.contentDocument?.body)applySelectionColor(f.contentDocument,lastHighlightColor);
@@ -73,14 +74,16 @@ window.PensieveAnnotations = (() => {
     if(!attachId)return false;
     const h=highlights.find(a=>a.id===attachId);cancelAttach();if(!h)return false;
     Object.assign(h,{ch:s.ch,pid:s.pid,start:s.start,end:s.end,text:s.text,anchorQuote:s.text});delete h.unplaced;
-    saveHighlights();repaint();activeHlId=h.id;selectedHlId=h.id;barMode='hl';pendingSel=null;
-    restoreToolbarSelection(curFrame().contentDocument);showSelBar(getHighlightVisibleRect(curFrame().contentDocument,h.id),'hl');return true;
+    saveHighlights();const doc=curFrame().contentDocument,painted=repaint();
+    activeHlId=h.id;selectedHlId=h.id;barMode='hl';pendingSel=null;
+    painted.then(()=>{if(curFrame()?.contentDocument!==doc||activeHlId!==h.id||selectedHlId!==h.id)return;
+      restoreToolbarSelection(doc);showSelBar(getHighlightVisibleRect(doc,h.id),'hl');});return true;
   }
   function cancelAttach() {const active=!!attachId;attachId=null;attachBanner?.remove();attachBanner=null;return active;}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPalette();});
   const transfer=AnnotationTransferUI.create({
     get book(){return {title:BOOK_TITLE,author:BOOK_AUTHOR,identifier:BOOK_IDENTIFIER};},
-    get highlights(){return highlights;},set highlights(value){highlights=value;},
+    get highlights(){return highlights;},set highlights(value){highlights=value;annotationRevision++;},
     get palette(){return annotationPalette;},set palette(value){annotationPalette=value;updateAnnotationColours();},
     get spine(){return spine;},get titles(){return tocTitles;},get native(){return NATIVE;},
     get storageKey(){return HN;},get visible(){return appPlaybackVisible;},

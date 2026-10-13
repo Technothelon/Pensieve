@@ -7,6 +7,11 @@ test('whitespace, smart quotes and soft hyphens map back to exact source offsets
  const text='prefix “a\u00adb\n   cd” suffix';const m=A.matches(text,'"ab cd"');
  assert.equal(m.length,1);assert.equal(text.slice(m[0].start,m[0].end),'“a\u00adb\n   cd”');
 });
+test('incremental normalization preserves raw offsets across whitespace, soft hyphens and surrogate boundaries',()=>{
+ const text='a'.repeat(4095)+' \r\n \u00ad“🟩” marker';const n=A.normalizer();
+ for(let i=0;i<text.length;i+=4096)n.append(text.slice(i,i+4096));
+ assert.deepEqual(A.findMatches(n.finish(),'"🟩" marker'),[{start:4100,end:4111}]);
+});
 test('repeated matches include overlapping occurrences',()=>assert.deepEqual(A.matches('aaaa','aa'),[{start:0,end:2},{start:1,end:3},{start:2,end:4}]));
 test('Unicode offsets retain JavaScript UTF-16 indexing',()=>assert.deepEqual(A.matches('a🟩b🟩c','🟩b'),[{start:1,end:4}]));
 test('a quotation with no match has no guessed location',()=>assert.deepEqual(A.matches('A changed edition.','A missing quotation.'),[]));

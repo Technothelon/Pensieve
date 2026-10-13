@@ -48,19 +48,26 @@
     if(failed)throw Error(`${failed} books could not be updated; their saved annotations were retained`);
     return changed;
   }
-  function normalize(text) {
-    let result='', starts=[], ends=[], space=false;
-    for(let i=0;i<text.length;i++) {
-      let ch=text[i];
-      if(ch==='\u00ad') continue;
-      if(/\s/u.test(ch)) {
-        if(space) {ends[ends.length-1]=i+1;continue;}
-        ch=' ';space=true;
-      } else {space=false;ch=ch.replace(/[“”]/g,'"').replace(/[‘’]/g,"'");}
-      starts.push(i);ends.push(i+1);result+=ch;
-    }
-    return {text:result,starts,ends};
+  function normalizer() {
+    const parts=[],starts=[],ends=[];let space=false,base=0;
+    return {
+      append(text) {
+        let result='';
+        for(let i=0;i<text.length;i++) {
+          let ch=text[i];
+          if(ch==='\u00ad')continue;
+          if(/\s/u.test(ch)) {
+            if(space){ends[ends.length-1]=base+i+1;continue;}
+            ch=' ';space=true;
+          } else {space=false;if(ch==='“'||ch==='”')ch='"';else if(ch==='‘'||ch==='’')ch="'";}
+          starts.push(base+i);ends.push(base+i+1);result+=ch;
+        }
+        base+=text.length;parts.push(result);
+      },
+      finish(){return {text:parts.join(''),starts,ends};}
+    };
   }
+  function normalize(text) {const n=normalizer();n.append(text);return n.finish();}
   function matches(text, quote) {
     return findMatches(normalize(text),normalize(quote).text.trim());
   }
@@ -168,7 +175,7 @@
     if(!annotations.length) throw Error('No supported annotations found. Use a Pensieve export or Lithium HTML.');
     return validate({format:'pensieve.annotations',version:1,book:{title:doc.querySelector('h1')?.textContent||''},annotations});
   }
-  const api={defaults,palette,migrate,migrateStorage,normalize,matches,findMatches,validate,exportFile,obsidianCSS,parseFile,hex};
+  const api={defaults,palette,migrate,migrateStorage,normalizer,normalize,matches,findMatches,validate,exportFile,obsidianCSS,parseFile,hex};
   host.AnnotationTools=api;
   if(typeof module!=='undefined') module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

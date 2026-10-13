@@ -1392,6 +1392,9 @@ function cancelNavigation(op, reason) {
 
   const toFrame = op.toFrame;
   const fromFrame = op.fromFrame;
+  if(AnnotationRenderer.cancel(toFrame?.contentDocument)) {
+    toFrame._readerReady=false;toFrame._loadDoc=null;toFrame._loadFailed=op.targetHref;
+  }
   const direction = op.toIndex - op.fromIndex;
 
   // Restore fromFrame (the current chapter) to resting position
@@ -1708,6 +1711,13 @@ async function onFrameLoad(frame) {
 
     if (!isCurrentDoc()) return;
     enhanceChapter(doc);
+    const annotationResult=await AnnotationRenderer.ready(doc);
+    if(!isCurrentDoc())return;
+    if(annotationResult.status!=='done') {
+      frame._readerReady=false;frame._loadDoc=null;frame._loadFailed=expectedHref;
+      if(activeNavigation?.toFrame===frame)cancelNavigation(activeNavigation,'load_error');
+      return;
+    }
   }
   catch (e) {
     console.error("enhance failed", e);
@@ -3862,6 +3872,7 @@ function finalizeSelection(action = 'commit') {
 window.finalizeSelection = finalizeSelection;
 const HN = K("highlights");     // [{ch, start, end, text, color, note?}]
 let highlights = [];
+let annotationRevision = 0;
 try { highlights = JSON.parse(localStorage.getItem(HN) || "[]"); } catch (e) {}
 
 const selBar = document.getElementById("sel-bar");
@@ -3960,61 +3971,30 @@ function captureSelection() {
   return { ch: current, pid: 'document', start, end, text, style:lastAnnotationStyle, range: range.cloneRange() };
 }
 function paintTextHighlight(doc,h) {
-  let offset=0;
-  for(const node of ReadingLayout.textNodes(doc)) {
-    const start=Math.max(0,h.start-offset),end=Math.min(node.length,h.end-offset);
-    offset+=node.length;
-    if(end<=start) continue;
-    const range=doc.createRange();range.setStart(node,start);range.setEnd(node,end);
-    const span=doc.createElement('span');span.className='hp-hl'+(h.note?' hp-note':'');span.dataset.hnId=h.id;
-    styleAnnotationSpan(span,h);
-    range.surroundContents(span);
-  }
-}
-
-function paintHighlight(doc, h) {
-  if(h.pid === "document") {paintTextHighlight(doc,h);return;}
-  /* pid is "p<index>" into body's <p> list — stable across reflows */
-  const idx = parseInt(String(h.pid).slice(1), 10);
-  const p = doc.body.querySelectorAll("p")[idx];
-  if (!p) return;
-  const loc = locateOffset(p, h.start);
-  const locEnd = locateOffset(p, h.end);
-  if (!loc || !locEnd) return;
-  const r = doc.createRange();
-  r.setStart(loc.node, loc.offset);
-  r.setEnd(locEnd.node, locEnd.offset);
-  const span = doc.createElement("span");
-  span.className = "hp-hl" + (h.note ? " hp-note" : "");
-  span.dataset.hnId = h.id;
-  styleAnnotationSpan(span,h);
-  try { r.surroundContents(span); } catch (e) {
-    /* multi-node ranges: fall back to highlight wrapper */
-    try {
-      const frag = r.extractContents();
-      span.appendChild(frag);
-      r.insertNode(span);
-    } catch (e2) { return; }
-  }
+  const pending=AnnotationRenderer.pending(doc);
+  AnnotationRenderer.cancel(doc);
+  AnnotationRenderer.paint(doc,h,styleAnnotationSpan);
+  __hlSpanCache={doc:null,id:null,n:-1,spans:null};
+  if(pending)renderHighlights(doc);
 }
 
 function renderHighlights(targetDoc) {
-  /* render into the frame being enhanced, not whichever frame happens to be
-   * live (round-3 finding: highlights repainted into the wrong frame after
-   * slides, leaving ghost spans). The caller knows which chapter this doc is. */
-  const doc = targetDoc || curFrame().contentDocument;
-  if (!doc || !doc.body) return;
-  for (const h of highlights.filter(x => !x.unplaced && x.ch === spine.indexOf(doc.defaultView.frameElement?.dataset.href))) {
-    if(h.anchorQuote && h.pid==='document') {
-      const text=ReadingLayout.textNodes(doc).map(n=>n.textContent).join('');
-      if(AnnotationTools.normalize(text.slice(h.start,h.end)).text.trim() !== AnnotationTools.normalize(h.anchorQuote).text.trim()) {
-        const matches=AnnotationTools.matches(text,h.anchorQuote);
-        if(matches.length===1) {h.start=matches[0].start;h.end=matches[0].end;saveHighlights();}
-        else {h.unplaced=true;saveHighlights();continue;}
-      }
+  const doc=targetDoc||curFrame()?.contentDocument;
+  if(!doc?.body)return Promise.resolve({status:'cancelled'});
+  const frame=doc.defaultView?.frameElement,href=frame?.dataset.href,loadId=frame?._loadId;
+  const chapter=spine.indexOf(href);
+  __hlSpanCache={doc:null,id:null,n:-1,spans:null};
+  return AnnotationRenderer.render(doc,{
+    annotations:()=>highlights.filter(h=>!h.unplaced&&h.ch===chapter),
+    revision:()=>annotationRevision,
+    isCurrent:()=>!frame||(frame.contentDocument===doc&&frame.dataset.href===href&&frame._loadId===loadId),
+    styleSpan:styleAnnotationSpan,
+    preserveSelection:doc===curFrame()?.contentDocument&&!selBar.hidden,
+    onCorrections:corrections=>{
+      for(const {source,changes}of corrections)Object.assign(source,changes);
+      try {saveHighlights();}catch(e){console.warn('Could not save corrected annotation locations',e);hint('Could not save corrected annotation locations');}
     }
-    try { paintHighlight(doc, h); } catch (e) {}
-  }
+  }).then(()=>AnnotationRenderer.ready(doc)).then(result=>{__hlSpanCache={doc:null,id:null,n:-1,spans:null};return result;});
 }
 
 /* span-list cache: re-querying [data-hn-id] across a huge chapter on every
@@ -4282,6 +4262,7 @@ document.getElementById("note-save").addEventListener("click", () => closeNoteEd
 document.getElementById("note-cancel").addEventListener("click", () => closeNoteEditor(false));
 
 function saveHighlights() {
+  annotationRevision++;
   localStorage.setItem(HN, JSON.stringify(highlights));
   try { drawerDirty.notes = true; } catch (_) {}
 }
@@ -4306,14 +4287,21 @@ function findHlSpan(id) {
   return curFrame().contentDocument.querySelector('span[data-hn-id="' + id + '"]');
 }
 function restyleHl(h) {
+  const doc=curFrame()?.contentDocument,pending=AnnotationRenderer.pending(doc);
+  if(pending)AnnotationRenderer.cancel(doc);
   for(const span of curFrame().contentDocument.querySelectorAll('[data-hn-id="'+h.id+'"]')) {
     styleAnnotationSpan(span,h);
   }
+  if(pending)renderHighlights(doc);
 }
 function removeHlSpan(id) {
+  const doc=curFrame()?.contentDocument,pending=AnnotationRenderer.pending(doc);
+  if(pending)AnnotationRenderer.cancel(doc);
+  __hlSpanCache={doc:null,id:null,n:-1,spans:null};
   for(const span of curFrame().contentDocument.querySelectorAll('[data-hn-id="'+id+'"]')) {
     const parent=span.parentNode;span.replaceWith(...span.childNodes);parent.normalize();
   }
+  if(pending)renderHighlights(doc);
 }
 
 function fallbackCopy(text) {
