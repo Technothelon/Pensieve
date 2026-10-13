@@ -24,9 +24,7 @@ import android.widget.Toast
 import org.json.JSONTokener
 import android.webkit.WebViewClient
 import androidx.appcompat.app.AppCompatActivity
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.webkit.WebViewAssetLoader
-import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -47,56 +45,6 @@ class ReaderActivity : AppCompatActivity() {
     private val bridge = Bridge()
     private val appSettings by lazy { AppSettings(this) }
     private val originalReader by lazy { appSettings.originalReader }
-    private val annotationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var pendingAnnotationExport: String? = null
-    private var annotationExportPreparing = false
-    private var pendingAnnotationImport: String? = null
-    private var readerPageFinished = false
-    private val createAnnotationFile = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val pending = pendingAnnotationExport
-        pendingAnnotationExport = null
-        if (pending != null) {
-            val source = File(cacheDir, pending)
-            val uri = result.data?.data
-            if (result.resultCode == RESULT_OK && uri != null) annotationScope.launch {
-                try {
-                    withContext(Dispatchers.IO) { contentResolver.openOutputStream(uri, "w")?.use { output -> source.inputStream().use { it.copyTo(output) } } ?: error("No output stream") }
-                    Toast.makeText(this@ReaderActivity, "Annotations exported", Toast.LENGTH_SHORT).show()
-                } catch (_: Exception) { Toast.makeText(this@ReaderActivity, "Could not export annotations", Toast.LENGTH_LONG).show() }
-                finally { source.delete() }
-            } else source.delete()
-        }
-    }
-    private val openAnnotationFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if(uri != null) annotationScope.launch {
-            try {
-                val text = withContext(Dispatchers.IO) {
-                    contentResolver.openInputStream(uri)?.use { input ->
-                        val bytes = input.readBytesLimited(8 * 1024 * 1024)
-                        Charsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT).decode(java.nio.ByteBuffer.wrap(bytes)).toString()
-                    } ?: error("No input stream")
-                }
-                pendingAnnotationImport = text
-                deliverAnnotationImport()
-            } catch (_: Exception) { Toast.makeText(this@ReaderActivity, "Could not read annotations (UTF-8 file, maximum 8 MB)", Toast.LENGTH_LONG).show() }
-        }
-    }
-    private fun java.io.InputStream.readBytesLimited(limit: Int): ByteArray {
-        val output = java.io.ByteArrayOutputStream()
-        val buffer = ByteArray(16384)
-        while(true) { val n=read(buffer); if(n<0)break; require(output.size()+n<=limit); output.write(buffer,0,n) }
-        return output.toByteArray()
-    }
-    private fun deliverAnnotationImport() {
-        if(!readerPageFinished || pendingAnnotationImport == null) return
-        val text=pendingAnnotationImport!!; pendingAnnotationImport=null
-        web.evaluateJavascript("window.PensieveAnnotations.receiveImport(${JSONObject.quote(text)})", null)
-    }
-    override fun onSaveInstanceState(outState: Bundle) {
-        outState.putString("annotationExport",pendingAnnotationExport)
-        super.onSaveInstanceState(outState)
-    }
-
     /* Content revision for derived-cache validation. Imports mint one in
      * meta.json; books imported before revisions existed get one assigned
      * here, once, on first open after the update. Only meta.json is
@@ -210,10 +158,6 @@ class ReaderActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pendingAnnotationExport = savedInstanceState?.getString("annotationExport")?.takeIf {
-            it.matches(Regex("annotations-[a-zA-Z0-9-]+\\.pending")) && File(cacheDir,it).isFile
-        }
-
         bookId = intent.getStringExtra("book") ?: run { finish(); return }
         loadManifestMimes(bookId)
         repo = BookRepository(this)
@@ -269,8 +213,6 @@ class ReaderActivity : AppCompatActivity() {
         web.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                readerPageFinished = true
-                deliverAnnotationImport()
                 val sbH = getStatusBarHeightDp()
                 view?.evaluateJavascript(
                     "document.documentElement.style.setProperty('--status-bar-height', '${sbH}px');",
@@ -384,33 +326,6 @@ class ReaderActivity : AppCompatActivity() {
             true
         } catch (_: Exception) { false }
 
-        @JavascriptInterface
-        fun importAnnotations() { runOnUiThread { openAnnotationFile.launch(arrayOf("application/json", "text/html", "text/plain", "text/markdown", "application/octet-stream")) } }
-
-        @JavascriptInterface
-        fun exportAnnotations(filename: String, mime: String, content: String) {
-            if(mime !in setOf("application/json","text/html","text/markdown","text/css") || content.toByteArray(Charsets.UTF_8).size > 8*1024*1024) return
-            runOnUiThread {
-                if(pendingAnnotationExport != null || annotationExportPreparing) return@runOnUiThread
-                annotationExportPreparing = true
-                annotationScope.launch {
-                    var staged: File? = null
-                    var launched = false
-                    try {
-                        withContext(Dispatchers.IO) { staged=File.createTempFile("annotations-", ".pending", cacheDir).apply { writeText(content,Charsets.UTF_8) } }
-                        pendingAnnotationExport=staged!!.name
-                        val intent=Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime)
-                            .putExtra(Intent.EXTRA_TITLE,filename.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"),"_").take(160))
-                        createAnnotationFile.launch(intent)
-                        launched = true
-                    } catch (e: Exception) {
-                        pendingAnnotationExport=null
-                        if(e is CancellationException)throw e
-                        Toast.makeText(this@ReaderActivity,"Could not prepare annotations",Toast.LENGTH_LONG).show()
-                    } finally { if(!launched)staged?.delete(); annotationExportPreparing=false }
-                }
-            }
-        }
         @JavascriptInterface
         fun getDefaultMarginPercent(): Double = appSettings.defaultMargin.toDouble()
 
@@ -700,7 +615,6 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        annotationScope.cancel()
         flushReadingProgress()
         closeMediaFullscreen()
         web.destroy()

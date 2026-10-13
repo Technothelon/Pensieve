@@ -441,18 +441,7 @@ function getManifestMediaType(href) {
 }
 
 function parseDocument(text, mediaType = "application/xhtml+xml") {
-  const isXml = !mediaType || mediaType.includes("xml") || mediaType.includes("xhtml");
-  if (isXml) {
-    try {
-      const doc = new DOMParser().parseFromString(text, "application/xhtml+xml");
-      if (!doc.querySelector("parsererror")) {
-        return doc;
-      }
-    } catch (e) {
-      // Fall through to text/html
-    }
-  }
-  return new DOMParser().parseFromString(text, "text/html");
+  return BookContent.parseDocument(text,mediaType);
 }
 
 async function parseSpine() {
@@ -475,7 +464,6 @@ async function parseSpine() {
   const manifest = {};
   const properties = {};
   let navHref = null;
-  let hasHPFont = false, hasHPMoment = false;
   manifestMediaTypes.clear();
   for (const it of opf.querySelectorAll("manifest > item")) {
     const href = it.getAttribute("href") || "";
@@ -483,16 +471,9 @@ async function parseSpine() {
     properties[it.getAttribute("id")] = it.getAttribute("properties") || "";
     if ((it.getAttribute("properties") || "").includes("nav"))
       navHref = href;
-    // The enhanced HP packages pair a distinctive decorative font with
-    // B<book>C<chapter>M<moment> widget bundles. Neither a title, an iBooks
-    // stylesheet nor a font/widget alone identifies this edition. Reuse the
-    // manifest already being read; no resource fetch or chapter scan needed.
-    let resource = href.split(/[?#]/)[0];
-    try { resource = decodeURIComponent(resource); } catch (_) {}
-    hasHPFont ||= /(?:^|\/)HarryPotterFawkes\.(?:otf|ttf|woff2?)$/i.test(resource);
-    hasHPMoment ||= /(?:^|\/)B[1-7]C\d+M\d+(?:\.[^/]*)?\.wdgt\//i.test(resource);
+
   }
-  isEnhancedHPEdition = hasHPFont && hasHPMoment;
+  isEnhancedHPEdition = BookContent.isEnhancedEdition(Object.values(manifest));
   /* Generic relative-path resolution (RFC 3986): resolves `href` the way a
    * browser would from inside `baseDir` — handles "ch01.xhtml", "sub/x.xhtml",
    * "../styles/../xhtml/ch01.xhtml", "./x", leading "/". One resolver shared
@@ -581,13 +562,7 @@ async function parseSpine() {
   }
 }
 
-function isFrontMatter(href) {
-  const t = (tocTitles[href] || "").toLowerCase();
-  // NOTE: "table of contents" is deliberately NOT front matter. It is a
-  // functional index page whose publisher styling (large linked entries)
-  // must survive; the hp-front treatment (1rem body copy) crushes it.
-  return /title page|dedication|copyright|foreword|preface|about the author/.test(t);
-}
+function isFrontMatter(href) { return BookContent.isFrontMatter(tocTitles[href]); }
 
 /* ---------- chapter loading (three-frame sliding window) ----------
  * Three iframes cover previous / current / next chapters. Horizontal swipes
@@ -2210,15 +2185,7 @@ const READER_CSS = `
   }
 `;
 
-function tidyFrontMatter(doc) {
-  let sawText = false;
-  for (const p of [...doc.body.children]) {
-    if (p.nodeName.toLowerCase() !== "p") continue;
-    const blank = !p.textContent.trim() && !p.querySelector("img");
-    if (blank) { p.remove(); continue; }
-    if (!sawText) { sawText = true; p.classList.add("hp-title"); }
-  }
-}
+function tidyFrontMatter(doc) { BookContent.tidyFrontMatter(doc); }
 
 function enhanceWidgets(doc) {
   for (const obj of [...doc.querySelectorAll("object[data-bundle-path]")]) {

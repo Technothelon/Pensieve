@@ -26,6 +26,8 @@
         </activity>
 
         <activity android:name=".SettingsActivity" android:theme="@style/Theme.Bookshelf.Library" android:exported="false" />
+        <activity android:name=".AnnotationActivity" android:theme="@style/Theme.Bookshelf.AnnotationTransfer"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode" android:exported="false" />
 
         <activity
             android:name=".ReaderActivity"

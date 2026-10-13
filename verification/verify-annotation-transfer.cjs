@@ -97,6 +97,7 @@ function lithium(quote,note='A preserved note',hex='#44ffc7') {
    await page.addInitScript(flow=>localStorage.setItem('hp:book:flow',flow),flow);
    await page.goto(`http://127.0.0.1:${server.address().port}/${shell}/reader.html?book=book&root=/__selection/`);
    await page.waitForFunction(()=>curFrame()?._readerReady&&!activeNavigation);
+   check(await page.locator('#annotations-export,#annotations-import').count()===0,`${prefix}: reader drawer has no import/export actions`);
    await page.evaluate(()=>{clearTimeout(tbTimer);hideToolbarNow()});await page.waitForTimeout(400);
    await select(page);await button(page,'underline');let s=await inspect(page);
    const underline=await page.evaluate(()=>({styles:[...curFrame().contentDocument.querySelectorAll('.hp-hl')].map(n=>({background:n.style.background,decoration:n.style.textDecorationLine,color:n.style.textDecorationColor})),h:highlights[0],range:curFrame().contentDocument.getSelection().toString()}));
@@ -167,7 +168,7 @@ function lithium(quote,note='A preserved note',hex='#44ffc7') {
    await page.evaluate(()=>{const p=AnnotationTools.palette(annotationPalette);p.colors=p.colors.filter(c=>c.id!=='hl-t');p.rules['hl-t']=null;p.rules['hl-p']=null;localStorage.setItem('reader:annotation-palette',JSON.stringify(p));PensieveAnnotations.refreshPalette();});
    const deleted=await page.evaluate(()=>({first:highlights,second:JSON.parse(localStorage.getItem('hp:second-book:highlights'))}));
    check(deleted.second.length===0&&deleted.first.every(h=>h.color!=='hl-t'),`${prefix}: explicit colour deletion removes its annotations and notes across books`,deleted);
-   await page.evaluate(()=>openDrawer('notes'));await page.locator('#annotations-export').click();
+   await page.evaluate(()=>openDrawer('notes'));await page.evaluate(()=>PensieveAnnotations.exportMenu());
    const [download]=await Promise.all([page.waitForEvent('download'),page.locator('.annotation-dialog button').filter({hasText:/^Pensieve JSON$/}).click()]);
    await download.saveAs(path.join(out,prefix.replace('/','-')+'.json'));
    const saved=JSON.parse(fs.readFileSync(path.join(out,prefix.replace('/','-')+'.json'),'utf8'));
@@ -181,7 +182,7 @@ function lithium(quote,note='A preserved note',hex='#44ffc7') {
    check(before===await page.evaluate(()=>localStorage.getItem(HN)),`${prefix}: foreground matching can be cancelled without writing annotations`);
    await page.evaluate(()=>PensieveAnnotations.receiveImport('{"format":"bad"}'));
    check(await page.locator('.annotation-dialog').textContent().then(t=>t.includes('Unsupported'))&&before===await page.evaluate(()=>localStorage.getItem(HN)),`${prefix}: invalid input leaves stored annotations untouched`);
-   await page.evaluate(()=>PensieveAnnotations.close());await page.locator('#annotations-export').click();
+   await page.evaluate(()=>PensieveAnnotations.close());await page.evaluate(()=>PensieveAnnotations.exportMenu());
    await page.evaluate(()=>window.__handleBack());
    check(await page.locator('.annotation-overlay').count()===0&&await page.evaluate(()=>isDrawerOpen()),`${prefix}: Back closes the transfer dialog before the drawer`);
    await page.screenshot({path:path.join(out,prefix.replace('/','-')+'-drawer.png')});
@@ -189,7 +190,7 @@ function lithium(quote,note='A preserved note',hex='#44ffc7') {
    await page.screenshot({path:path.join(out,prefix.replace('/','-')+'-export.png')});
    await page.evaluate(()=>PensieveAnnotations.close());
    const uploaded=page.waitForEvent('filechooser');
-   await page.locator('#annotations-import').click();
+   await page.evaluate(()=>PensieveAnnotations.pickImport());
    const picker=await uploaded;
    await picker.setFiles({name:'Lithium.html',mimeType:'text/html',buffer:Buffer.from(lithium('A turquoise lantern illuminated the northern doorway.','Uploaded through the browser picker'))});
    await page.waitForFunction(()=>[...document.querySelectorAll('.annotation-dialog button')].some(b=>b.textContent==='Import'));
@@ -197,6 +198,30 @@ function lithium(quote,note='A preserved note',hex='#44ffc7') {
    await importCommit(page);s=await inspect(page);
    check(s.highlights.some(h=>h.note==='Uploaded through the browser picker'),`${prefix}: a real file chooser reads and imports a Lithium HTML file`);
    check(errors.length===0,`${prefix}: no reader errors`,errors);
+   await page.close();
+  }
+
+  for(const shell of ['HP-Library','original-theme']) {
+   const page=await browser.newPage({viewport:{width:412,height:732},acceptDownloads:true});const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+   const base=`http://127.0.0.1:${server.address().port}/${shell}/`;
+   await page.goto(base+'reader.html?book=book&root=/__selection/');await page.waitForFunction(()=>curFrame()?._readerReady&&!activeNavigation);
+   const record=await page.evaluate(()=>{const d=curFrame().contentDocument,text=ReadingLayout.textNodes(d).map(n=>n.textContent).join(''),quote='A turquoise lantern illuminated the northern doorway.',start=text.indexOf(quote);const h={id:'library-underline',ch:0,pid:'document',start,end:start+quote.length,text:quote,color:'hl-t',style:'underline',note:'Library note 🟩'};highlights=[h];saveHighlights();return h;});
+   await page.goto(base+'annotation-library.html?book=book&root=/__selection/&action=export');await page.waitForFunction(()=>AnnotationLibrary.ready);
+   const before=await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).map(k=>[k,localStorage.getItem(k)])));
+   check(await page.locator('iframe').count()===0&&await page.locator('.annotation-dialog').textContent().then(t=>t.includes('Selection toolbar fixture')),`${shell}/library: selected-book transfer loads without a reader frame`);
+   const [download]=await Promise.all([page.waitForEvent('download'),page.locator('.annotation-dialog button').filter({hasText:/^Pensieve JSON$/}).click()]);
+   const file=path.join(out,shell+'-library.json');await download.saveAs(file);const backup=JSON.parse(fs.readFileSync(file,'utf8'));
+   check(backup.annotations.length===1&&backup.annotations[0].style==='underline'&&backup.annotations[0].note===record.note&&backup.annotations[0].location.start===record.start,`${shell}/library: real download exports the selected book's exact annotation`);
+   const missing=lithium('A passage absent from this book.','Unplaced library note');
+   const uploaded=page.waitForEvent('filechooser');await page.evaluate(()=>AnnotationLibrary.pickImport());const picker=await uploaded;
+   await picker.setFiles({name:'Lithium.html',mimeType:'text/html',buffer:Buffer.from(missing)});await page.waitForFunction(()=>[...document.querySelectorAll('.annotation-dialog button')].some(b=>b.textContent==='Import'));
+   check(await page.locator('.annotation-review-row select').inputValue()==='unplaced',`${shell}/library: picker import reviews missing passages before saving`);
+   await page.screenshot({path:path.join(out,shell+'-library-import.png')});await importCommit(page);
+   const after=await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).map(k=>[k,localStorage.getItem(k)])));
+   const changes=[...new Set([...Object.keys(before),...Object.keys(after)])].filter(k=>before[k]!==after[k]);
+   check(changes.every(k=>k==='hp:book:highlights'||k==='reader:annotation-palette')&&JSON.parse(after['hp:book:highlights']).length===2,`${shell}/library: import changes annotations/palette while preserving every reading key`,changes);
+   await page.goto(base+'reader.html?book=book&root=/__selection/');await page.waitForFunction(()=>curFrame()?._readerReady&&!activeNavigation);
+   check(await page.evaluate(()=>highlights.length===2&&highlights.some(h=>h.style==='underline'&&h.note==='Library note 🟩')&&highlights.some(h=>h.unplaced&&h.note==='Unplaced library note'))&&errors.length===0,`${shell}/library: transferred records reopen intact in the reader without errors`,errors);
    await page.close();
   }
 

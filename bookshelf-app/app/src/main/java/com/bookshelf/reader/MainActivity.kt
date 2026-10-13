@@ -670,15 +670,20 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /* book actions: shelves membership + remove */
+    /* book actions: annotation transfer, shelves membership + remove */
     private fun bookActions(meta: BookMeta) {
         val names = shelves.map { s -> s.name + (if (s.books.contains(meta.id)) "  ✓" else "") }.toTypedArray()
-        val options = names + arrayOf("Remove from library")
+        val options = arrayOf("Import annotations", "Export annotations") + names + arrayOf("Remove from library")
         AlertDialog.Builder(this)
             .setTitle(meta.title)
             .setItems(options) { _, which ->
+                if (which < 2) {
+                    startActivity(Intent(this, AnnotationActivity::class.java).putExtra("book", meta.id)
+                        .putExtra("action", if (which == 0) "import" else "export"))
+                    return@setItems
+                }
                 if (which == options.size - 1) { confirmDelete(meta); return@setItems }
-                val sh = shelves[which]
+                val sh = shelves[which - 2]
                 if (sh.books.contains(meta.id)) sh.books.remove(meta.id)
                 else sh.books.add(meta.id)
                 shelfStore.save(shelves)

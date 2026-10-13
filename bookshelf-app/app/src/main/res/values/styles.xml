@@ -14,4 +14,9 @@
         <item name="colorPrimary">#FF9478</item>
         <item name="colorSecondary">#93D5D5</item>
     </style>
+    <style name="Theme.Bookshelf.AnnotationTransfer" parent="Theme.Bookshelf.Library">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+    </style>
 </resources>
