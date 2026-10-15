@@ -2397,7 +2397,24 @@ function mountWidget(holder, bundle, w, h) {
   });
 }
 
+function repairEmptyLinkTargets(root) {
+  for (const link of root.querySelectorAll('a[href]')) {
+    if ((link.getAttribute('href') || '').trim()) continue;
+    // Some EPUBs print the URL but leave href empty (which reloads the chapter).
+    // Recover only a whole, explicit URL; preserve all existing destinations.
+    const label = link.textContent.trim();
+    if (!/^(?:https?:\/\/|mailto:)\S+$/i.test(label)) continue;
+    try {
+      const url = new URL(label);
+      if (["http:", "https:", "mailto:"].includes(url.protocol)) {
+        link.setAttribute('href', url.href);
+      }
+    } catch (_) {}
+  }
+}
+
 function wireLinks(doc) {
+  repairEmptyLinkTargets(doc);
   /* taps NEVER move the book — they only toggle the reader chrome */
   doc.addEventListener("click", async (ev) => {
     if (ev.target.closest?.("video,audio,button,input,select,textarea,.hp-widget")) return;
@@ -3061,6 +3078,7 @@ function showFootnote(fnEl, sourceUrl) {
   });
 
   // Rewrite relative links on anchors
+  repairEmptyLinkTargets(clone);
   clone.querySelectorAll("a[href]").forEach(a => {
     const href = a.getAttribute("href");
     if (href && !href.startsWith("#") && !href.startsWith("javascript:")) {
