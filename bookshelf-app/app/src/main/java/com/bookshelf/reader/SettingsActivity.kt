@@ -120,7 +120,13 @@ class SettingsActivity : AppCompatActivity() {
             settings.javaScriptEnabled = true; settings.domStorageEnabled = true
             settings.allowFileAccess = false; settings.allowContentAccess = false
             webViewClient = object : WebViewClient() {
-                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = assets.shouldInterceptRequest(request.url)
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+                    if (!LocalOnlyWeb.isLocal(request.url.scheme, request.url.host)) return LocalOnlyWeb.blocked()
+                    return assets.shouldInterceptRequest(request.url)
+                        ?: WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+                }
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                    !LocalOnlyWeb.isLocal(request.url.scheme, request.url.host)
                 override fun onPageFinished(view: WebView, url: String?) { colourStoreReady = true }
             }
             loadUrl("https://appassets.androidplatform.net/assets/engine/annotation-store.html")

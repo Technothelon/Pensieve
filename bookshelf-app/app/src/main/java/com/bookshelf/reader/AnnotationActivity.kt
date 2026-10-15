@@ -94,7 +94,8 @@ class AnnotationActivity : AppCompatActivity() {
             settings.mediaPlaybackRequiresUserGesture = true
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
-                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+                    if (!LocalOnlyWeb.isLocal(request.url.scheme, request.url.host)) return LocalOnlyWeb.blocked()
                     val path = request.url.encodedPath
                     if (request.url.host == "appassets.androidplatform.net" && path?.startsWith("/book/") == true) {
                         val f = BookResourcePaths.resolve(bookDir, booksDir, path.removePrefix("/book/"))
@@ -102,6 +103,7 @@ class AnnotationActivity : AppCompatActivity() {
                         return WebResourceResponse("text/plain", "utf-8", f.inputStream())
                     }
                     return loader.shouldInterceptRequest(request.url)
+                        ?: WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
                 }
             }
             addJavascriptInterface(Bridge(), "BookshelfNative")

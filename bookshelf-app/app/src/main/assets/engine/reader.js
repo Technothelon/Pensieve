@@ -2423,7 +2423,11 @@ function wireLinks(doc) {
         hint("Invalid link");
         return;
       }
-      if (!url.href.startsWith(ROOT)) return;
+      if (!url.href.startsWith(ROOT)) {
+        ev.preventDefault();
+        hint("External links are disabled");
+        return;
+      }
 
       const targetFileUrl = url.href.split('#')[0];
       const curDocFileUrl = doc.URL.split('#')[0];
@@ -3087,7 +3091,7 @@ async function routeFootnoteLink(href, baseUrl) {
     return;
   }
   if (!url.href.startsWith(ROOT)) {
-    window.open(url.href, "_blank");
+    hint("External links are disabled");
     return;
   }
   const targetFileUrl = url.href.split('#')[0];

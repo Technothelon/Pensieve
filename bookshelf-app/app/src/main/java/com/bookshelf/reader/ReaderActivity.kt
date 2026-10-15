@@ -221,7 +221,8 @@ class ReaderActivity : AppCompatActivity() {
             }
             override fun shouldInterceptRequest(
                 view: WebView, request: WebResourceRequest
-            ): WebResourceResponse? {
+            ): WebResourceResponse {
+                if (!LocalOnlyWeb.isLocal(request.url.scheme, request.url.host)) return LocalOnlyWeb.blocked()
                 // Uri.path and AssetLoader PathHandlers receive decoded paths.
                 // Keep book URLs encoded until our single filesystem boundary.
                 val encodedPath = request.url.encodedPath
@@ -229,7 +230,10 @@ class ReaderActivity : AppCompatActivity() {
                     return BookFilesHandler().respond(encodedPath.removePrefix("/book/"), request.requestHeaders.entries.firstOrNull { it.key.equals("Range", true) }?.value)
                 }
                 return loader.shouldInterceptRequest(request.url)
+                    ?: WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
             }
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                !LocalOnlyWeb.isLocal(request.url.scheme, request.url.host)
         }
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         web.addJavascriptInterface(bridge, "BookshelfNative")
