@@ -2425,7 +2425,11 @@ function wireLinks(doc) {
       }
       if (!url.href.startsWith(ROOT)) {
         ev.preventDefault();
-        hint("External links are disabled");
+        if (["http:", "https:", "mailto:"].includes(url.protocol)) {
+          window.open(url.href, "_blank");
+        } else {
+          hint("External links are disabled");
+        }
         return;
       }
 
@@ -3091,7 +3095,11 @@ async function routeFootnoteLink(href, baseUrl) {
     return;
   }
   if (!url.href.startsWith(ROOT)) {
-    hint("External links are disabled");
+    if (["http:", "https:", "mailto:"].includes(url.protocol)) {
+      window.open(url.href, "_blank");
+    } else {
+      hint("External links are disabled");
+    }
     return;
   }
   const targetFileUrl = url.href.split('#')[0];

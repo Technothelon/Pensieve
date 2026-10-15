@@ -48,3 +48,39 @@ class LocalOnlyWebTest(
         }
     }
 }
+
+@RunWith(Parameterized::class)
+class LocalOnlyWebExternalLinksTest(
+    private val description: String,
+    private val scheme: String?,
+    private val host: String?,
+    private val hasGesture: Boolean,
+    private val expected: Boolean
+) {
+    @Test fun opensOnlySupportedNonlocalSchemesWithAGesture() {
+        assertEquals(description, expected, LocalOnlyWeb.shouldOpenExternally(scheme, host, hasGesture))
+    }
+
+    companion object {
+        @JvmStatic @Parameterized.Parameters(name = "{0}")
+        fun cases(): Collection<Array<Any?>> {
+            val cases = mutableListOf<Array<Any?>>(
+                arrayOf("HTTP tap", "http", "example.com", true, true),
+                arrayOf("HTTPS tap", "https", "example.com", true, true),
+                arrayOf("mailto tap without a host", "mailto", null, true, true),
+                arrayOf("uppercase HTTPS tap", "HTTPS", "example.com", true, true),
+                arrayOf("mixed-case mailto tap", "MaIlTo", null, true, true),
+                arrayOf("local tap stays internal", "https", "appassets.androidplatform.net", true, false),
+                arrayOf("mixed-case local tap stays internal", "HTTPS", "AppAssets.AndroidPlatform.Net", true, false),
+                arrayOf("missing scheme", null, null, true, false)
+            )
+            for (scheme in listOf("http", "https", "mailto")) {
+                cases.add(arrayOf("$scheme without a gesture", scheme, "example.com", false, false))
+            }
+            for (scheme in listOf("javascript", "intent", "file", "content", "data", "blob", "tel", "ftp")) {
+                cases.add(arrayOf("$scheme remains blocked even with a gesture", scheme, "example.com", true, false))
+            }
+            return cases
+        }
+    }
+}

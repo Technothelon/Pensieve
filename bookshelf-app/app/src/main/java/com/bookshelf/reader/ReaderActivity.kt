@@ -1,6 +1,7 @@
 package com.bookshelf.reader
 
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -232,8 +233,18 @@ class ReaderActivity : AppCompatActivity() {
                 return loader.shouldInterceptRequest(request.url)
                     ?: WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
             }
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-                !LocalOnlyWeb.isLocal(request.url.scheme, request.url.host)
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val url = request.url
+                if (LocalOnlyWeb.isLocal(url.scheme, url.host)) return false
+                if (LocalOnlyWeb.shouldOpenExternally(url.scheme, url.host, request.hasGesture())) {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(this@ReaderActivity, "No app can open this link", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                return true
+            }
         }
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         web.addJavascriptInterface(bridge, "BookshelfNative")
