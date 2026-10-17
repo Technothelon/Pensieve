@@ -921,6 +921,7 @@ function cheapCheckpoint(frame, doc, w, href, pos, pagedNow) {
       lastCheckpoint = { href: snapHref, ch: snapCh, anchor, page, scroll };
       localStorage.setItem(K("anchor-" + snapHref), JSON.stringify(anchor));
       try { localStorage.setItem(K("anchorT-" + snapHref), String(Date.now())); } catch (_) {}
+      try { syncBookmarkState(anchor); } catch (_) {}
     } catch (_) {}
   }, SETTLE_MS);
 }
@@ -1373,7 +1374,7 @@ function completeNavigation(op) {
   }
 
   // 5. Update global progress and chrome
-  updateBmActive();
+  syncBookmarkState();
   updateGlobalProgress();
 
   // 6. Reset activeNavigation and prepare both neighbors sequentially
@@ -1819,7 +1820,7 @@ async function onFrameLoad(frame) {
         } catch (_) {}
         frame.style.opacity = 1;
         frame.style.backgroundColor = THEME_COLORS[theme]?.background || "#fff";
-        try { updateBmActive(); } catch (_) {}
+        try { syncBookmarkState(); } catch (_) {}
         try { updateGlobalProgress(); } catch (_) {}
       }
       return;
@@ -1887,7 +1888,7 @@ async function onFrameLoad(frame) {
     const w = curFrame().contentWindow;
     restoreStoredPosition(doc, w, href, current);
 
-    updateBmActive();
+    syncBookmarkState();
     updateGlobalProgress();
   } catch (err) {
     console.error("onFrameLoad post-enhance error", err);
@@ -3546,7 +3547,7 @@ function saveBookmarks() {
 function toggleBookmark() {
   const y = Math.round(curFrame().contentWindow.scrollY);
   const anchor = ReadingLayout.capture(curFrame().contentDocument);
-  const idx = bookmarks.findIndex(b => b.ch === current && (b.anchor ? Math.abs(b.anchor.offset-anchor.offset)<80 : !isPaged() && Math.abs(b.y-y)<300));
+  const idx = bookmarkIndexAt(anchor, y);
   if (idx >= 0) { bookmarks.splice(idx, 1); hint("Bookmark removed"); }
   else {
     bookmarks.push({ ch: current, y: y, anchor,
@@ -3555,7 +3556,7 @@ function toggleBookmark() {
   }
   saveBookmarks();
   renderBookmarks();
-  updateBmActive();
+  syncBookmarkState(anchor);
 }
 /* "Chapter 4 · page 23" — user: never "Location N" */
 function bookmarkLabel() {
@@ -3567,17 +3568,40 @@ function bookmarkLabel() {
 const BM_ICON_ADD_SVG = `<svg id="bm-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="none" d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4-7 4V4.5a1 1 0 0 1 1-1z"/></svg>`;
 const BM_ICON_REMOVE_SVG = `<svg id="bm-toggle-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.5 3h11a1.5 1.5 0 0 1 1.5 1.5v16.74a.75.75 0 0 1-1.173.614L12 17.58l-5.827 4.274A.75.75 0 0 1 5 21.24V4.5A1.5 1.5 0 0 1 6.5 3z"/></svg>`;
 
-function updateBmMenuLabel() {
-  const el = document.getElementById("bm-toggle-label");
-  if (!el) return;
-  const y = Math.round(curFrame().contentWindow.scrollY);
-  const anchor=ReadingLayout.capture(curFrame().contentDocument);
-  const here = bookmarks.some(b => b.ch === current && (b.anchor ? Math.abs(b.anchor.offset-anchor.offset)<80 : !isPaged() && Math.abs(b.y-y)<300));
-  el.textContent = here ? "Remove bookmark" : "Add bookmark";
-  const icon = document.getElementById("bm-toggle-icon");
-  if (icon) {
-    icon.outerHTML = here ? BM_ICON_REMOVE_SVG : BM_ICON_ADD_SVG;
+/* The one bookmark-at-this-spot rule (toggle, menu label, bottom button). */
+function bookmarkIndexAt(anchor, y) {
+  return bookmarks.findIndex(b => b.ch === current && (b.anchor
+    ? !!anchor && Math.abs(b.anchor.offset - anchor.offset) < 80
+    : !isPaged() && Math.abs(b.y - y) < 300));
+}
+/* Bookmark state is shown only by the overflow menu's toggle (and a bottom
+ * button, when a shell provides one). It needs a full text scan, so it is
+ * computed on demand — never per scroll frame. Pass an anchor that was
+ * already captured to avoid a second scan. */
+let bookmarkStateShown = null;
+function refreshBookmarkState(anchor) {
+  const frame = curFrame(), doc = frame?.contentDocument, win = frame?.contentWindow;
+  if (current < 0 || !doc?.body || !win) return;
+  let here = false;
+  if (bookmarks.some(b => b.ch === current)) {
+    here = bookmarkIndexAt(anchor || ReadingLayout.capture(doc), Math.round(win.scrollY)) >= 0;
   }
+  const label = document.getElementById("bm-toggle-label");
+  if (label) label.textContent = here ? "Remove bookmark" : "Add bookmark";
+  const icon = document.getElementById("bm-toggle-icon");
+  if (icon && bookmarkStateShown !== here) icon.outerHTML = here ? BM_ICON_REMOVE_SVG : BM_ICON_ADD_SVG;
+  bookmarkStateShown = here;
+  const button = document.getElementById('btn-bottom-bookmark');
+  if (button) {
+    button.classList.toggle('on', here);
+    button.setAttribute('aria-pressed', String(here));
+    button.setAttribute('aria-label', here ? 'Remove bookmark' : 'Add bookmark');
+  }
+}
+/* Refresh only while the state is on screen; opening the menu refreshes it. */
+function syncBookmarkState(anchor) {
+  const menu = document.getElementById("overflow-menu");
+  if ((menu && !menu.hidden) || document.getElementById('btn-bottom-bookmark')) refreshBookmarkState(anchor);
 }
 
 function renderBookmarks() {
@@ -3603,6 +3627,7 @@ function renderBookmarks() {
       bookmarks.splice(bookmarks.indexOf(b), 1);
       saveBookmarks();
       renderBookmarks();
+      syncBookmarkState();
     });
     li.append(a, del);
     bmList.appendChild(li);
@@ -3620,21 +3645,9 @@ function gotoBookmark(b) {
     if (!(b.anchor && ReadingLayout.restore(doc, b.anchor)))
       curFrame().contentWindow.scrollTo(0, b.y);
     updateGlobalProgress();
+    syncBookmarkState();
   }
   showToolbar();
-}
-
-function updateBmActive() {
-  updateBmMenuLabel();
-  const button = document.getElementById('btn-bottom-bookmark');
-  if (!button) return;
-  const candidates = bookmarks.filter(b=>b.ch===current);
-  const doc = curFrame().contentDocument;
-  const anchor = candidates.length && doc?.body ? ReadingLayout.capture(doc) : null;
-  const saved = !!anchor && candidates.some(b=>b.anchor ? Math.abs(b.anchor.offset-anchor.offset)<80 : !isPaged()&&Math.abs(b.y-doc.defaultView.scrollY)<300);
-  button.classList.toggle('on',saved);
-  button.setAttribute('aria-pressed',String(saved));
-  button.setAttribute('aria-label',saved?'Remove bookmark':'Add bookmark');
 }
 
 /* bookmark toggle now lives in the overflow menu */
@@ -5024,6 +5037,7 @@ function restoreNavPosition(entry) {
       }
     }
     updateGlobalProgress();
+    syncBookmarkState();
   } else {
     pendingBookmark = { y: entry.y, anchor: entry.anchor, page: entry.page };
     loadChapter(entry.ch);
@@ -5524,7 +5538,6 @@ function updateGlobalProgress(localFrac) {
   const sl = document.getElementById("section-label");
   if (sl) sl.textContent = tocTitles[spine[current]] || "";
   if (line) line.setAttribute("aria-valuenow",String(Math.round(pct*100)));
-  updateBmActive();
 }
 
 /* scrubbing the progress thumb jumps anywhere in the book.
@@ -6010,7 +6023,7 @@ const overflowMenu = document.getElementById("overflow-menu");
 const btnMenu = document.getElementById("btn-menu");
 btnMenu.addEventListener("click", (e) => {
   e.stopPropagation();
-  updateBmMenuLabel();          // dynamic Add/Remove (user request)
+  if (overflowMenu.hidden) refreshBookmarkState(); // dynamic Add/Remove (user request)
   overflowMenu.hidden = !overflowMenu.hidden;
   aaPanel.hidden = true;
 });
@@ -6069,12 +6082,14 @@ async function reflowKeepPosition(apply, options = {}) {
   ReadingLayout.restore(doc, anchor);
   updateGlobalProgress();
   if (!isPagedMode && !options.flowChanged) {
+    syncBookmarkState(anchor);
     return;
   }
   await ReadingLayout.ready(doc);
   if (generation !== reflowGeneration || curFrame().contentDocument !== doc) return;
   ReadingLayout.restore(doc, anchor);
   updateGlobalProgress();
+  syncBookmarkState(anchor);
 }
 function setFontScale(v) {
   fontScale = v;
