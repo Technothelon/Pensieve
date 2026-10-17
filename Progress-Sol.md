@@ -516,3 +516,23 @@ Request: stop the full chapter text scan that ran on every scroll frame to decid
 Validation: new `verify-bookmark-state.cjs` gives **48 passed / 16 failed** on 31f4a9f and **64 passed / 0 failed** on the change, across both shells and scroll/paged modes. Per-frame progress work near the end of a 3,000-paragraph chapter fell from about 41 ms (scroll) / 124 ms (paged) to about 0.2 ms on desktop. All 23 scripts: **2,843 passed / 3 unchanged known failures** (two headless popup assertions, one enhanced-edition source assertion). Offline build and 91 JVM tests pass; copies and whitespace checks pass.
 
 Phone (LXX522): identical physical swipes in the user's longest section (8,441 words) went from 1,000 text scans to 0. Per-frame progress work fell from a 3.9 ms median (9.5 ms max) to 0.3 ms (1.2 ms max), and the p95 frame interval went from 16.8 ms (dropped frames at 120 Hz) to 8.4 ms. The once-per-settle capture still costs about 8 ms at the end of that section; it was measured, not optimised. Physical menu add/remove, away/back, drawer return, Contents plus Android Back and paged edge taps pass. Two driver selector mistakes were corrected and are excluded. A fresh backup preceded `adb install -r`. All 431 WebView entries were restored byte-for-byte; after reload the original section/scroll/text anchor match exactly, and only that section's open timestamps differ. No annotations, bookmarks, colours, shelves or settings changed; 22/24 native files are identical (recency and WebView's own visit date differ). Details: [verification/bookmark-state-2026-10-17.md](verification/bookmark-state-2026-10-17.md); private evidence under `verification/sol-validation/bookmark-state-2026-10-17/`.
+
+
+## 17 October 2026 — Change #4: widget controls are not book text; old highlights heal in place
+
+Request: stop HP widget controls from shifting saved offsets (review finding #4) and heal existing highlights by snapping to the nearest copy of their saved text (option 1). The widget holder and the fullscreen ✕ button now carry the existing `data-reader-ignore` marker, so the open chapter counts text exactly as search, import and the annotation library already did. Tapping ▶ no longer moves any offset.
+
+The annotation renderer now checks document-coordinate highlights against their saved text: the imported `anchorQuote`, or else the selected `text`. The comparison ignores whitespace, soft hyphens, quote style and case. A mismatch moves the highlight whole by the smallest shift within 64 characters that puts the text back under it. Nearest wins, so a repeated short quote is not ambiguous. Its length never changes, so text saved cut to 300 characters by older versions can never shrink a highlight. With no nearby match, native highlights stay put (never unplaced), and imported ones keep the existing unique-match-or-unplaced rule. Native-only chapters still never join the whole chapter text. Mirrored both shells and the Android asset.
+
+Validation: new `verify-widget-offsets.cjs` gives **10 passed / 24 failed** on 7e73255 and **34 passed / 0 failed** on the change. The baseline reopened a new highlight as `" TARGETWOR"`, landed search on `"en TARGETW"` and marked a drifted imported quote unplaced. All 24 scripts: **2,877 passed / 3 unchanged known failures**. Offline build and 91 JVM tests pass; copies and whitespace checks pass.
+
+Phone (LXX522):
+- All 16 widget chapters (21 widgets) of *Sorcerer's Stone* now count text identical to the book file (the old engine counted one extra character per widget).
+- A physical search landed exactly on its term, and a physical long-press highlight saved at the book's offsets and reopened exactly.
+- Temporary old-style highlights healed to their exact words, including a "the".
+- Physical ⛶ fullscreen opened and closed with Back, with offsets unchanged.
+- Your only highlights (two, in *The Dragonbone Chair*) get 0 corrections in a dry run.
+
+Found, not changed: `body.fs-open` has no CSS, so the reader toolbar can cover the fullscreen ✕; Back still closes it.
+
+Restoration: all 431 WebView entries were restored, and the position is identical after reload; only the open timestamps differ. Both opened books' `progress.json` were written back byte-identical; 23/24 native files are identical, and the recency order is unchanged. Details: [verification/widget-offsets-2026-10-17.md](verification/widget-offsets-2026-10-17.md); private evidence under `verification/sol-validation/widget-offsets-2026-10-17/`.

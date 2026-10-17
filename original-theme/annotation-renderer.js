@@ -46,6 +46,42 @@ window.AnnotationRenderer = (() => {
     for(let at=0;at<text.length;at+=4096){builder.append(text.slice(at,at+4096));yield;}
     return builder.finish();
   }
+  // Comparison form of a saved quote: selected text and the chapter's text
+  // nodes can differ in whitespace, soft hyphens, quote marks and case.
+  const ignorable=ch=>ch==='\u00ad'||/\s/u.test(ch);
+  function* textKey(text) {
+    let key='';const at=[];
+    for(let i=0;i<text.length;i++) {
+      let ch=text[i];
+      if(ignorable(ch))continue;
+      if(ch==='“'||ch==='”')ch='"';else if(ch==='‘'||ch==='’')ch="'";
+      else{const lower=ch.toLowerCase();if(lower.length===1)ch=lower;}
+      key+=ch;at.push(i);if(!(at.length&4095))yield;
+    }
+    return {key,at};
+  }
+  // Offsets saved while widget controls counted as text sit a few characters
+  // late. Such a highlight moves whole, by the smallest shift that puts its
+  // saved text back under it; a repeated quote like "the" is not ambiguous.
+  // Its length never changes, so text saved cut short (older versions kept
+  // 300 characters) can never shrink a highlight.
+  const NEARBY=64;
+  function* nearestShift(read,needle,start,end) {
+    if(!needle)return null;
+    const from=Math.max(0,start-NEARBY),near=read(from,end+NEARBY),hay=yield* textKey(near);
+    const s=start-from,e=end-from;let best=null;
+    for(let at=hay.key.indexOf(needle);at>=0;at=hay.key.indexOf(needle,at+1)) {
+      const a=hay.at[at],b=hay.at[at+needle.length-1]+1;let lead=a,trail=b;
+      while(lead>0&&ignorable(near[lead-1]))lead--;
+      while(trail<near.length&&ignorable(near[trail]))trail++;
+      // The shifted range must hold this copy plus nothing but whitespace.
+      const lo=Math.max(lead-s,b-e),hi=Math.min(a-s,trail-e);
+      if(lo>hi)continue;
+      const shift=Math.max(lo,Math.min(hi,0));
+      if(best===null||Math.abs(shift)<Math.abs(best))best=shift;
+    }
+    return best;
+  }
   function selectionOffsets(doc,index) {
     const s=doc.getSelection?.();if(!s||s.isCollapsed)return null;
     const a=index.byNode.get(s.anchorNode),f=index.byNode.get(s.focusNode);
@@ -85,20 +121,36 @@ window.AnnotationRenderer = (() => {
     // Unwrap without normalizing: text node identities/lengths remain valid.
     // Splitting is done below once per text segment, rather than per annotation.
     for(const span of oldSpans){span.replaceWith(...span.childNodes);job.observer.takeRecords();yield;}
-    let text=null,hay=null;const quotes=new Map(),paragraphs=new Map(),corrections=[],intervals=[];
+    let text=null,hay=null;const quotes=new Map(),keys=new Map(),paragraphs=new Map(),corrections=[],intervals=[];
+    // Chapter text between two offsets, without joining the whole chapter.
+    const read=(from,to)=>{
+      if(text!==null)return text.slice(from,to);
+      let out='';
+      for(let i=lowerBound(index.entries,from);i<index.entries.length&&index.entries[i].start<to;i++){const e=index.entries[i];out+=e.text.slice(Math.max(0,from-e.start),to-e.start);}
+      return out;
+    };
     const allParagraphs=annotations.some(a=>a.h.pid!=='document')?doc.body.querySelectorAll('p'):null;
     for(let order=0;order<annotations.length;order++) {
       const {source,h}=annotations[order];
       if(h.unplaced)continue;
       if(!Number.isSafeInteger(h.start)||!Number.isSafeInteger(h.end)||h.start<0||h.end<=h.start)continue;
       let start=h.start,end=h.end;
-      if(h.pid==='document'&&h.anchorQuote) {
-        if(text===null){text=parts.join('');stats.textBuilds++;yield;}
-        if(text.slice(start,end)!==h.anchorQuote) {
-          let quote=quotes.get(h.anchorQuote);
-          if(quote===undefined){quote=(yield* normalize(h.anchorQuote)).text.trim();quotes.set(h.anchorQuote,quote);}
-          const current=(yield* normalize(text.slice(start,end))).text.trim();
-          if(current!==quote) {
+      // Imported quotes may need the whole chapter; highlights made here keep
+      // their selected text and are only ever moved to a nearby copy of it.
+      const anchor=h.pid==='document'?h.anchorQuote||h.text:null;
+      if(anchor) {
+        if(h.anchorQuote&&text===null){text=parts.join('');stats.textBuilds++;yield;}
+        const here=read(start,end);
+        let key=keys.get(anchor);
+        if(here!==anchor&&key===undefined){key=(yield* textKey(anchor)).key;keys.set(anchor,key);}
+        if(here!==anchor&&(yield* textKey(here)).key!==key) {
+          const shift=yield* nearestShift(read,key,start,end);
+          if(shift) {
+            start=h.start=start+shift;end=h.end=end+shift;
+            corrections.push({source,changes:{start,end}});
+          } else if(h.anchorQuote) {
+            let quote=quotes.get(h.anchorQuote);
+            if(quote===undefined){quote=(yield* normalize(h.anchorQuote)).text.trim();quotes.set(h.anchorQuote,quote);}
             if(!hay){hay=yield* normalize(text);stats.normalizedBuilds++;}
             const matches=AnnotationTools.findMatches(hay,quote,2);yield;
             if(matches.length!==1){corrections.push({source,changes:{unplaced:true}});continue;}

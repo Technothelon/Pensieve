@@ -2208,6 +2208,9 @@ function enhanceWidgets(doc) {
 
     const holder = doc.createElement("div");
     holder.className = "hp-widget";
+    // The ⛶/▶ controls are not book text: counted, they shifted every later
+    // highlight, search and position offset (and ▶ disappears on tap).
+    holder.dataset.readerIgnore = "true";
     let resource = (bundle || '').split(/[?#]/)[0];
     try { resource = decodeURIComponent(resource); } catch (_) {}
     holder.__readerDecorativeAutoplay = isEnhancedHPEdition &&
@@ -2281,6 +2284,7 @@ function openWidgetFullscreen(holder) {
   if (!doc.getElementById("hp-fs-close")) {
     const btn = doc.createElement("button");
     btn.id = "hp-fs-close";
+    btn.dataset.readerIgnore = "true";
     btn.textContent = "\u2715";
     btn.style.cssText =
       "position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;" +
