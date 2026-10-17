@@ -536,3 +536,16 @@ Phone (LXX522):
 Found, not changed: `body.fs-open` has no CSS, so the reader toolbar can cover the fullscreen ✕; Back still closes it.
 
 Restoration: all 431 WebView entries were restored, and the position is identical after reload; only the open timestamps differ. Both opened books' `progress.json` were written back byte-identical; 23/24 native files are identical, and the recency order is unchanged. Details: [verification/widget-offsets-2026-10-17.md](verification/widget-offsets-2026-10-17.md); private evidence under `verification/sol-validation/widget-offsets-2026-10-17/`.
+
+
+## 17 October 2026 — Change #5: serve byte ranges the way WebView reads them
+
+Request: stop applying the Range twice in the native book resource server. Before editing, the installed build reproduced the required pattern on a 969,968-byte HP widget MP4: zero-start/suffix ranges were exact, all five nonzero-start cases failed. Its isolated direct video repeatedly requested a nonzero tail range, failed with net::ERR_FAILED and timed out before metadata.
+
+Added pure-JVM `ByteRanges` with the existing parsing semantics and a bounded prefix stream. The Range branch now keeps the existing 206/416 headers but returns file bytes from zero through the requested end, allowing WebView's own available()/skip/read-to-EOF sequence to select the intended bytes once. The 200 path, MIME/path logic, engine files and whole-file media workaround are unchanged. Progress-CC.md and sibling projects untouched.
+
+Validation: offline build and **122 JVM tests pass** (91 existing + 31 new), including the old stream's size-check failure and all eight valid range forms through a WebView-contract model. All 24 browser/static scripts: **2,877 passed / 3 unchanged baseline failures**; no regression. Engine files unchanged, reader.js copies byte-identical, whitespace checks clean.
+
+Phone (LXX522, WebView 154.0.8037.107): **15/15 checks pass** — unchanged full-file bytes, eight exact 206 range bodies, two safe invalid-range network errors, conclusive direct-video metadata/seek, widget playback, ordinary text/images/fonts and physical Contents/Android Back at the exact departure spot. Direct-video metadata now loads in 54.5 ms; seek to 60% (2.4 s) takes 314.3 ms, readyState 4, with the target initially unbuffered.
+
+Fresh validated backups preceded install-r. Restored all **431 WebView entries byte-for-byte**, reset test reading-speed state, and verified the original chapter/scroll/text anchor after reload and backgrounding. Restored both progress.json files through run-as and verified local readbacks and ownership. **23/24 native files identical**, only recency timestamps differ; book recency order and all nine folders unchanged. No user annotations/settings changed; no uninstall, clear, reboot or force-stop. Removed forwarding/temporary fixtures; left the updated app backgrounded at the original position. Duplicated Content-Length exposure was observed before/after and left unchanged. Full matrix, driver corrections and limits: [verification/range-responses-2026-10-17.md](verification/range-responses-2026-10-17.md).

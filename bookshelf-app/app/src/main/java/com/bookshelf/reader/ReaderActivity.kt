@@ -287,24 +287,10 @@ class ReaderActivity : AppCompatActivity() {
                 else if (ext in setOf("png", "jpg", "jpeg", "gif", "webp", "svg", "mp4", "m4v", "webm", "mp3", "m4a", "ogg", "wav", "otf", "ttf", "woff", "woff2")) mime = MIME[ext] ?: mime
             }
             if (range == null) return WebResourceResponse(mime, null, 200, "OK", mapOf("Content-Length" to f.length().toString(), "Accept-Ranges" to "bytes"), FileInputStream(f))
-            val match = Regex("bytes=(\\d*)-(\\d*)").matchEntire(range)
             val size = f.length()
-            val from = match?.groupValues?.get(1).orEmpty()
-            val to = match?.groupValues?.get(2).orEmpty()
-            val start = if (from.isEmpty()) maxOf(0L, size - (to.toLongOrNull() ?: 0L)) else from.toLongOrNull() ?: size
-            val end = if (from.isEmpty() || to.isEmpty()) size - 1 else minOf(size - 1, to.toLongOrNull() ?: -1)
-            if (match == null || start > end || start >= size) return WebResourceResponse(mime, null, 416, "Range Not Satisfiable", mapOf("Content-Range" to "bytes */$size"), java.io.ByteArrayInputStream(ByteArray(0)))
-            val input = FileInputStream(f)
-            input.channel.position(start)
-            val length = end - start + 1
-            val bounded = object : java.io.FilterInputStream(input) {
-                var remaining = length
-                override fun available(): Int = minOf(remaining, input.available().toLong()).toInt()
-                override fun skip(n: Long): Long { val skipped = input.skip(minOf(n, remaining)); remaining -= skipped; return skipped }
-                override fun read(): Int { if (remaining <= 0) return -1; val b = input.read(); if (b >= 0) remaining--; return b }
-                override fun read(b: ByteArray, off: Int, len: Int): Int { if (remaining <= 0) return -1; val n = input.read(b, off, minOf(len.toLong(), remaining).toInt()); if (n > 0) remaining -= n; return n }
-            }
-            return WebResourceResponse(mime, null, 206, "Partial Content", mapOf("Content-Range" to "bytes $start-$end/$size", "Content-Length" to length.toString(), "Accept-Ranges" to "bytes"), bounded)
+            val span = ByteRanges.parse(range, size)
+            if (span == null) return WebResourceResponse(mime, null, 416, "Range Not Satisfiable", mapOf("Content-Range" to "bytes */$size"), java.io.ByteArrayInputStream(ByteArray(0)))
+            return WebResourceResponse(mime, null, 206, "Partial Content", mapOf("Content-Range" to "bytes ${span.start}-${span.end}/$size", "Content-Length" to span.length.toString(), "Accept-Ranges" to "bytes"), ByteRanges.prefix(FileInputStream(f), span.end))
         }
 
         private fun notFound() = WebResourceResponse(
