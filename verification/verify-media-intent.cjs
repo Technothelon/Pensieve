@@ -130,15 +130,12 @@ function check(ok,label,s){if(ok){passed++;console.log('[PASS] '+label)}else{fai
       test(s.manual.paused&&s.manual.time===7&&s.audible.paused,'resume/replay helpers do not rewind or restart ordinary finished media',s);
 
       if(native&&book==='enhanced'){
-        await page.evaluate(async()=>{const d=intentFixture.f.contentDocument,m=d.createElement('video');m.id='pending';m.controls=true;m.preload='none';m.src=ROOT+'pending.mp4';d.body.append(m);await new Promise(r=>setTimeout(r,0));window.intentPending=m.play()});
-        for(let i=0;pending.length===0&&i<100;i++)await page.waitForTimeout(10);
-        test(pending.length===1,'native positive control: user play begins delayed source resolution');
-        await page.evaluate(()=>mediaById('pending').pause());
-        for(const r of pending.splice(0)){r.setHeader('Content-Type','video/mp4');r.end('test bytes')}
-        await page.evaluate(()=>intentPending);await settle();s=await state();
-        test(s.pending.paused&&s.pending.calls===0,'explicit pause cancels an unresolved play before native entry',s);
+        await page.evaluate(async()=>{const d=intentFixture.f.contentDocument,m=d.createElement('video');m.id='pending';m.controls=true;m.preload='none';m.src=ROOT+'pending.mp4';d.body.append(m);await new Promise(r=>setTimeout(r,0));await m.play()});await settle();s=await state();
+        test(pending.length===0&&!s.pending.paused&&s.pending.calls===1,'native positive control: direct play reaches native entry without a resolver fetch',s);
+        await page.evaluate(async()=>{const m=mediaById('pending');m.pause();m.__calls=0;window.intentPending=m.play();m.pause();await intentPending});await settle();s=await state();
+        test(s.pending.paused&&s.pending.calls===0,'explicit pause in the same task cancels play before native entry',s);
         await page.evaluate(()=>{openDrawer('contents');closeDrawer()});await settle();s=await state();
-        test(s.pending.paused&&s.pending.calls===0,'resolved pending media remains manually paused after drawer close',s);
+        test(s.pending.paused&&s.pending.calls===0,'direct media remains manually paused after drawer close',s);
         await page.evaluate(()=>mediaById('pending').play());await settle();s=await state();
         test(!s.pending.paused&&s.pending.calls>0,'later explicit play overrides the previous deliberate pause',s);
       }

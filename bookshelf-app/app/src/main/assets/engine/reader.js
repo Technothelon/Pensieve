@@ -139,17 +139,16 @@ function pauseAllMedia() {
 }
 window.pauseAllMedia = pauseAllMedia;
 
-/* Enforce the same playback permission on both browser and native media.
- * Android WebView's appassets media stream can stall even though fetching the
- * same URL succeeds, so only native playback resolves to document-owned blobs;
- * desktop/browser reading keeps the original URL path. */
+/* Media plays from its book URL on every platform, with shared playback gating.
+ * The whole-file blob download that worked around Android byte-range failures
+ * was removed after the native fix (8154ae8). */
 function installNativeMedia(doc, startAutoplay = true) {
   if (!doc?.defaultView || doc.__nativeMediaInstalled) return;
-  const resolveNatively = !!NATIVE || !!window.__testNativeMedia;
-  if (!resolveNatively && !doc.defaultView.frameElement?.closest(".hp-widget")) return;
+  const nativeApp = !!NATIVE || !!window.__testNativeMedia;
+  if (!nativeApp && !doc.defaultView.frameElement?.closest(".hp-widget")) return;
   doc.__nativeMediaInstalled = true;
   // New media can be inserted and played in the same task, before the mutation
-  // observer installs its instance resolver. Gate the document's prototype and
+  // observer installs its instance gate. Gate the document's prototype and
   // capture native autoplay events as well, so that gap cannot permit playback.
   const mediaPrototype = doc.defaultView.HTMLMediaElement.prototype;
   const documentPlay = mediaPrototype.play;
@@ -161,7 +160,7 @@ function installNativeMedia(doc, startAutoplay = true) {
     return canPlayMedia(doc) ? documentPlay.apply(this, args) : Promise.resolve();
   };
   mediaPrototype.pause = function (...args) {
-    // Even pause() on already-suspended or still-resolving media cancels its
+    // Even pause() on already-suspended or pending media cancels its
     // intent. Such calls do not necessarily produce a browser pause event.
     markUserMediaPause(this);
     if (!this.paused) this.__handledPauseEvents = (this.__handledPauseEvents || 0) + 1;
@@ -194,67 +193,15 @@ function installNativeMedia(doc, startAutoplay = true) {
       media.__readerResumeWanted = false;
     }
   }, true);
-  const objectUrls = new Set();
-  const release = () => {
-    for (const url of objectUrls) doc.defaultView.URL.revokeObjectURL(url);
-    objectUrls.clear();
-  };
-  doc.defaultView.addEventListener('pagehide', release, { once: true });
-  doc.defaultView.addEventListener('unload', release, { once: true });
   doc.addEventListener('visibilitychange', () => {
     // A retiring/prepared document can hide after another chapter is active.
     // Pause only its subtree; app/page lifecycle handlers pause the reader.
     if (doc.hidden) pauseDocumentMedia(doc);
   });
 
-  const getDeclaredSource = (el) => {
-    const srcAttr = el.getAttribute('src');
-    if (srcAttr && srcAttr !== el.__blobUrl) return srcAttr;
-    if (el.hasAttribute('src') && el.__authoredSrc && el.__authoredSrc !== el.__blobUrl) return el.__authoredSrc;
-    const sourceEl = el.querySelector('source[src]');
-    if (sourceEl) {
-      const sAttr = sourceEl.getAttribute('src');
-      if (sAttr && sAttr !== el.__blobUrl) return sAttr;
-    }
-    return '';
-  };
-
   const installOne = (media) => {
-    if (!media.__authoredSrc && media.getAttribute('src') && media.getAttribute('src') !== media.__blobUrl) {
-      media.__authoredSrc = media.getAttribute('src');
-    }
-    if (media.__nativeMediaResolver) {
-      media.__checkSourceChange?.();
-      return;
-    }
-    let resolving = null; // { source, gen, controller, promise } for this media
-    const checkSourceChange = () => {
-      const currentDeclared = getDeclaredSource(media);
-      if (media.__blobUrl && (media.getAttribute('src') === media.__blobUrl || media.src === media.__blobUrl) && (!currentDeclared || currentDeclared === media.__blobUrl)) {
-        return;
-      }
-      if (currentDeclared !== media.__declaredSource) {
-        if (media.__blobUrl) {
-          doc.defaultView.URL.revokeObjectURL(media.__blobUrl);
-          objectUrls.delete(media.__blobUrl);
-          media.__blobUrl = null;
-        }
-        media.__resolveGen = (media.__resolveGen || 0) + 1;
-        media.__ready = !resolveNatively;
-        media.__declaredSource = currentDeclared;
-        // Invalidate before aborting: callers of the obsolete request can then
-        // follow the current source, even if cancellation delivers a late result.
-        const obsolete = resolving;
-        resolving = null;
-        obsolete?.controller.abort();
-      }
-    };
-    media.__checkSourceChange = checkSourceChange;
-
-    media.__nativeMediaResolver = true;
-    media.__resolveGen = 0;
-    media.__declaredSource = getDeclaredSource(media);
-    media.__ready = !resolveNatively || media.currentSrc.startsWith('blob:');
+    if (media.__readerMediaInstalled) return;
+    media.__readerMediaInstalled = true;
     media.__readerPlaybackStarted ||= !media.paused;
     media.__readerDecorativeAutoplay = !!doc.__readerDecorativeAutoplay && media.matches('video:not([controls])');
     // HP moment videos have a silent autoplay default. Apply it only once;
@@ -264,72 +211,18 @@ function installNativeMedia(doc, startAutoplay = true) {
     const nativePlay = media.play.bind(media);
     const mayPlay = () => canPlayMedia(doc);
 
-    const resolveMedia = async (pauseGen) => {
-      while (resolveNatively) {
-        checkSourceChange();
-        if (media.__ready || !mayPlay() || media.__userPaused || (media.__pauseIntentGen || 0) !== pauseGen) return;
-        let request = resolving;
-        if (!request) {
-          const source = media.__declaredSource;
-          if (!source) { media.__ready = true; return; }
-          let url;
-          try { url = new URL(source, doc.URL); } catch (e) { media.__ready = true; return; }
-          if (!url.href.startsWith(ROOT) || url.protocol === 'blob:') { media.__ready = true; return; }
-          request = { source, gen: media.__resolveGen, controller: new AbortController(), promise: null };
-          resolving = request;
-          request.promise = (async () => {
-            const response = await fetch(url.href, { signal: request.controller.signal });
-            if (!response.ok) throw new Error(`Media fetch failed: ${response.status}`);
-            const blob = await response.blob();
-            checkSourceChange();
-            if (resolving !== request || request.gen !== media.__resolveGen) return;
-            const objectUrl = doc.defaultView.URL.createObjectURL(blob);
-            objectUrls.add(objectUrl);
-            media.__blobUrl = objectUrl;
-            media.src = objectUrl;
-            media.__ready = true;
-          })();
-        }
-        try { await request.promise; }
-        catch (error) {
-          checkSourceChange();
-          if (request.gen === media.__resolveGen) throw error;
-        } finally {
-          // A late completion must never clear the replacement's pending state.
-          if (resolving?.promise === request.promise) resolving = null;
-        }
-      }
-    };
-
     media.play = async () => {
       media.__userPaused = false;
       media.__readerResumeWanted = true;
       const pauseGen = media.__pauseIntentGen || 0;
-      const stillWanted = () => !media.__userPaused && (media.__pauseIntentGen || 0) === pauseGen;
-      while (mayPlay() && stillWanted()) {
-        await resolveMedia(pauseGen);
-        // Source and permission can both change while awaiting resolution.
-        checkSourceChange();
-        if (!resolveNatively || media.__ready) return mayPlay() && stillWanted() ? nativePlay() : undefined;
-      }
+      await null; // unchanged ordering: decide one microtask later
+      return mayPlay() && !media.__userPaused && (media.__pauseIntentGen || 0) === pauseGen ? nativePlay() : undefined;
     };
-    media.addEventListener('touchstart', () => {
-      checkSourceChange();
-      if (!media.__ready && shouldResumeMedia(media)) media.play().catch(() => {});
-    }, { passive: true });
     media.addEventListener('play', () => {
       if (!mayPlay() || media.__userPaused) {
         pauseMediaForReader(media);
         return;
       }
-      checkSourceChange();
-      if (!media.__ready) {
-        pauseMediaForReader(media);
-        media.play().catch(() => {});
-      }
-    });
-    media.addEventListener('emptied', () => {
-      checkSourceChange();
     });
     if (startAutoplay && media.autoplay && !media.__userPaused) media.play().catch(() => {});
   };
@@ -345,31 +238,13 @@ function installNativeMedia(doc, startAutoplay = true) {
           node.querySelectorAll?.('audio,video').forEach(installOne);
           if (node.matches?.('source')) {
             const parent = node.closest('audio,video');
-            if (parent) { installOne(parent); parent.__checkSourceChange?.(); }
+            if (parent) installOne(parent);
           }
-        }
-      } else if (record.type === 'attributes' && record.attributeName === 'src') {
-        const target = record.target;
-        if (target.matches?.('audio,video')) {
-          if (target.getAttribute('src') && target.getAttribute('src') !== target.__blobUrl) {
-            target.__authoredSrc = target.getAttribute('src');
-          } else if (!target.hasAttribute('src')) {
-            target.__authoredSrc = null;
-          }
-          target.__checkSourceChange?.();
-        } else if (target.matches?.('source')) {
-          const parent = target.closest('audio,video');
-          if (parent) parent.__checkSourceChange?.();
         }
       }
     }
   });
-  observer.observe(doc.documentElement, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: ['src']
-  });
+  observer.observe(doc.documentElement, {childList: true, subtree: true});
 }
 
 const iframe = document.getElementById("chapter");

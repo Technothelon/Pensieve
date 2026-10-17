@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Deterministic browser lifecycle regression tests. Media calls are instrumented
-// inside real widget iframes; native mode exercises the actual asynchronous blob
-// resolver without depending on a codec or a connected Android device.
+// inside real widget iframes; native app mode exercises direct sources and the
+// shared playback gate without depending on a codec or a connected device.
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -58,7 +58,7 @@ function check(ok, label, state) {
   try {
     for (const theme of ['HP-Library', 'original-theme']) {
       for (const native of [false, true]) {
-        const prefix = `${theme}/${native ? 'native resolver' : 'browser media'}`;
+        const prefix = `${theme}/${native ? 'native app' : 'browser media'}`;
         const page = await browser.newPage({ viewport:{width:400,height:740}, hasTouch:true });
         await page.addInitScript(mode => { window.__testNativeMedia = mode; }, native);
         await page.goto(`http://127.0.0.1:${server.address().port}/${theme}/reader.html?book=maleficent&root=../verification/books/`);
@@ -211,27 +211,30 @@ function check(ok, label, state) {
         state = await page.evaluate(() => readPlaybackFixture('main'));
         check(state.calls > 0 && !state.paused && state.gate, `${prefix}: visible re-entry resumes playback`, state);
         if (native) {
-          await page.evaluate(async () => {
-            const d=playbackFixtures.main.iframe.contentDocument;
-            const media=d.createElement('video'); media.id='pending';
-            media.preload='none'; // only the resolver fetch should request this URL
-            media.src=ROOT+'__widget-playback/pending.mp4'; d.body.append(media);
+          state = await page.evaluate(async () => {
+            const d=playbackFixtures.main.iframe.contentDocument, w=d.defaultView;
+            const calls=[];
+            for (const target of [window,w]) {
+              const original=target.fetch;
+              target.fetch=function(url,...args){calls.push(String(url));return original.call(this,url,...args);};
+            }
+            const media=d.createElement('video'); media.id='direct'; media.preload='none';
+            media.src=ROOT+'__widget-playback/direct.mp4'; d.body.append(media);
             await new Promise(r=>setTimeout(r,20));
-            window.pendingPlayback=media.play();
+            await media.play();
+            window.directMediaFixture={media,calls};
+            return {src:media.src,expected:ROOT+'__widget-playback/direct.mp4',fetches:calls};
           });
-          for(let tries=0;pendingMedia.length===0&&tries<200;tries++) await new Promise(r=>setTimeout(r,10));
-          check(pendingMedia.length > 0, `${prefix}: native media fetch started before drawer opened`);
-          await page.evaluate(() => { openDrawer('contents'); resetPlaybackCalls('main'); });
-          for(const response of pendingMedia.splice(0)) { response.setHeader('Content-Type','video/mp4'); response.end(Buffer.from('test media')); }
-          await page.evaluate(() => Promise.race([
-            pendingPlayback,
-            new Promise((_, reject) => setTimeout(() => reject(new Error('pending media resolution timed out')), 5000))
-          ]));
-          state = await page.evaluate(() => readPlaybackFixture('main'));
-          check(state.calls === 0 && state.paused && !state.gate, `${prefix}: completed native fetch cannot restart media behind drawer`, state);
+          check(state.src===state.expected && state.fetches.length===0, `${prefix}: new media keeps its authored URL without a reader or widget fetch`, state);
+          state = await page.evaluate(async () => {
+            const pending=directMediaFixture.media.play();
+            openDrawer('contents'); resetPlaybackCalls('main'); await pending;
+            return readPlaybackFixture('main');
+          });
+          check(state.calls===0 && state.paused && !state.gate, `${prefix}: play requested just before drawer opening remains suppressed`, state);
           await page.evaluate(() => closeDrawer());
-          state = await page.evaluate(() => readPlaybackFixture('main'));
-          check(state.calls > 0 && !state.paused && state.gate, `${prefix}: resolved native media resumes after close`, state);
+          state=await page.evaluate(() => readPlaybackFixture('main'));
+          check(state.calls>0 && !state.paused && state.gate, `${prefix}: wanted direct media resumes after drawer close`, state);
         }
         await page.waitForFunction(() => !!frameForChapter(current+1), null, {timeout:10000});
         await page.evaluate(() => makePlaybackFixture('prefetched', frameForChapter(current+1)));

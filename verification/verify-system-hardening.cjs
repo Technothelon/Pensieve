@@ -278,44 +278,37 @@ const { chromium } = require('/home/technothelon/.cache/ms-playwright-go/1.57.0/
       test(area5.traversalDetected, `${theme}: Path traversal outside book root is correctly detected and bounded`);
 
       // ----------------------------------------------------------------------
-      // AREA 6: Dynamic Media Source Replacement & Generation Cancellation
+      // AREA 6: Direct Media Sources
       // ----------------------------------------------------------------------
-      console.log('\n--- 6. Dynamic Media Source Replacement ---');
+      console.log('\n--- 6. Direct Media Sources ---');
       const area6 = await page.evaluate(async () => {
         window.__testNativeMedia = true;
         const doc = curFrame().contentDocument;
         doc.__nativeMediaInstalled = false;
         installNativeMedia(doc);
-
+        const urlApi = doc.defaultView.URL, originalCreate = urlApi.createObjectURL;
+        let blobs = 0;
+        urlApi.createObjectURL = function (...args) { blobs++; return originalCreate.apply(this, args); };
         const audio = doc.createElement('audio');
-        audio.setAttribute('src', 'track1.mp3');
         doc.body.appendChild(audio);
-        await new Promise(r => setTimeout(r, 50));
-
-        const initialAuthored = audio.__authoredSrc;
-        const gen0 = audio.__resolveGen || 0;
-
-        audio.setAttribute('src', 'track2.mp3');
-        await new Promise(r => setTimeout(r, 50));
-        if (typeof audio.__checkSourceChange === 'function') audio.__checkSourceChange();
-        const updatedAuthored = audio.__authoredSrc;
-        const gen1 = audio.__resolveGen;
-
-        // Test child <source> change: remove direct src attribute so child <source> takes precedence
+        const select = async src => {
+          audio.src = src; audio.load();
+          await new Promise(r => setTimeout(r, 50));
+          return {src:audio.src,currentSrc:audio.currentSrc};
+        };
+        const first = await select('track1.mp3');
+        const second = await select('track2.mp3');
         audio.removeAttribute('src');
-        const source = doc.createElement('source');
-        source.setAttribute('src', 'track3.mp3');
-        audio.appendChild(source);
+        const source = doc.createElement('source'); source.src = 'track3.mp3'; audio.appendChild(source);
+        audio.load();
         await new Promise(r => setTimeout(r, 50));
-        if (typeof audio.__checkSourceChange === 'function') audio.__checkSourceChange();
-        const gen2 = audio.__resolveGen;
-
-        audio.remove();
-        return { initialAuthored, updatedAuthored, gen0, gen1, gen2 };
+        const child = {src:audio.getAttribute('src'),currentSrc:audio.currentSrc,source:source.src};
+        audio.remove(); urlApi.createObjectURL = originalCreate;
+        return {first,second,child,blobs};
       });
-      test(area6.initialAuthored === 'track1.mp3' && area6.updatedAuthored === 'track2.mp3', `${theme}: Media authoredSrc tracks original source attributes`);
-      test(area6.gen1 > area6.gen0, `${theme}: Source attribute change increments __resolveGen and invalidates stale fetches`);
-      test(area6.gen2 > area6.gen1, `${theme}: Child <source> element additions trigger source change detection`);
+      test(area6.first.src.endsWith('/track1.mp3') && area6.first.currentSrc === area6.first.src && area6.second.src.endsWith('/track2.mp3') && area6.second.currentSrc === area6.second.src, `${theme}: Direct media src and currentSrc follow authored attribute changes`);
+      test(area6.child.src === null && area6.child.currentSrc === area6.child.source && area6.child.currentSrc.endsWith('/track3.mp3'), `${theme}: Direct media currentSrc follows an added child source`);
+      test(area6.blobs === 0 && ![area6.first.src,area6.first.currentSrc,area6.second.src,area6.second.currentSrc,area6.child.currentSrc].some(s=>s.startsWith('blob:')), `${theme}: Direct media never creates or selects a blob URL`);
 
       // ----------------------------------------------------------------------
       // AREA 7: Comprehensive Media Pause
