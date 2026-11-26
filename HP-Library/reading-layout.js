@@ -150,10 +150,13 @@ window.ReadingLayout = (() => {
       doc.body.append(s.wrapper, s.end);
     }
     rewriteDirectChildSelectors(doc, s, !!s.paged && !s.fixed);
+    /* The reader owns the body box. A book's body{width:100%} (Engineering a
+     * Nation's figure pages) plus these margins would push the body past the
+     * screen edge, where overflow-x:hidden cuts off text and images. */
     const m = s.margin;
     s.style.textContent = s.paged
-      ? `html{overflow:hidden!important;margin:0!important;padding:0!important}body{margin:${options.margin}%!important;padding:0!important;max-width:none!important;min-height:0!important;height:auto!important;overflow:visible!important}#reader-columns{width:${w.innerWidth-2*m}px!important;height:${Math.max(1,w.innerHeight-2*m)}px!important;column-width:${w.innerWidth-2*m}px!important;column-gap:${2*m}px!important;column-fill:auto!important;margin:0!important;padding:0!important;border:0!important;-webkit-margin-collapse:separate;display:flow-root}#reader-columns img,#reader-columns video{max-height:${Math.max(1,w.innerHeight-2*m)}px;object-fit:contain}.hp-widget{break-inside:avoid}`
-      : `html{margin:0!important;padding:0!important;overflow-x:hidden!important}body{margin:${options.margin}%!important;padding:0!important;max-width:none!important}img,video{max-width:100%}`;
+      ? `html{overflow:hidden!important;margin:0!important;padding:0!important}body{margin:${options.margin}%!important;padding:0!important;width:auto!important;max-width:none!important;min-height:0!important;height:auto!important;overflow:visible!important}#reader-columns{width:${w.innerWidth-2*m}px!important;height:${Math.max(1,w.innerHeight-2*m)}px!important;column-width:${w.innerWidth-2*m}px!important;column-gap:${2*m}px!important;column-fill:auto!important;margin:0!important;padding:0!important;border:0!important;-webkit-margin-collapse:separate;display:flow-root}#reader-columns img,#reader-columns video{max-height:${Math.max(1,w.innerHeight-2*m)}px;object-fit:contain}.hp-widget{break-inside:avoid}`
+      : `html{margin:0!important;padding:0!important;overflow-x:hidden!important}body{margin:${options.margin}%!important;padding:0!important;width:auto!important;max-width:none!important}img,video{max-width:100%}`;
     doc.body.dataset.hpFlow = s.paged ? 'paged' : 'scroll';
     measure(doc);
   }
