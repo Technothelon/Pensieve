@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Bookmark state is computed on demand, never per scroll frame, and stays truthful.
+// Toggling shows no alert: the menu's filled/outline icon is the feedback (user request, 27 Nov 2026).
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -41,7 +42,10 @@ const resetCaptures=p=>p.evaluate(()=>{window.__captures=0;});
 async function menuLabel(p){return p.evaluate(()=>{const b=document.getElementById('btn-menu');b.click();const label=document.getElementById('bm-toggle-label').textContent;b.click();return label;});}
 async function openMenu(p){await p.evaluate(()=>{if(document.getElementById('overflow-menu').hidden)document.getElementById('btn-menu').click();});}
 async function liveLabel(p){return p.evaluate(()=>document.getElementById('bm-toggle-label').textContent);}
-async function toggleFromMenu(p){await openMenu(p);await p.evaluate(()=>document.querySelector('[data-menuact="bm-toggle"]').click());return p.evaluate(()=>document.getElementById('pull-hint').textContent);}
+// Clears the alert line, toggles from the menu, and reports whether any alert appeared.
+async function toggleFromMenu(p){await openMenu(p);await p.evaluate(()=>{const h=document.getElementById('pull-hint');h.hidden=true;h.textContent='';document.querySelector('[data-menuact="bm-toggle"]').click();});await p.waitForTimeout(100);return p.evaluate(()=>{const h=document.getElementById('pull-hint');return {shown:!h.hidden,text:h.textContent};});}
+// Opens the menu (which refreshes the state), reads the icon, closes it again.
+async function menuIcon(p){return p.evaluate(()=>{const b=document.getElementById('btn-menu');b.click();const fill=document.getElementById('bm-toggle-icon').getAttribute('fill');b.click();return fill==='currentColor'?'filled':'outline';});}
 async function direct(p,i){await p.evaluate(i=>loadChapter(i,'start'),i);await ready(p,i);}
 // Moves to a paragraph in either flow, then lets scrolling settle.
 async function moveTo(p,id){await p.evaluate(id=>{const w=curFrame().contentWindow,el=w.document.getElementById(id);el.scrollIntoView({block:'start',inline:'start'});if(isPaged())showPage(w,pageOf(w),true);},id);await settle(p);}
@@ -77,8 +81,8 @@ async function moveTo(p,id){await p.evaluate(id=>{const w=curFrame().contentWind
   await moveTo(p,'p1200');
   let hint=await toggleFromMenu(p);
   const bookmark=await p.evaluate(()=>bookmarks.find(b=>b.ch===current));
-  label=await menuLabel(p);
-  check(hint==='Bookmark added'&&!!bookmark&&label==='Remove bookmark',`${prefix}: adding from the menu shows Remove bookmark`,{hint,label});
+  label=await menuLabel(p);let icon=await menuIcon(p);
+  check(!hint.shown&&!hint.text&&!!bookmark&&label==='Remove bookmark'&&icon==='filled',`${prefix}: adding from the menu shows no alert; the menu shows a filled icon and Remove bookmark`,{hint,label,icon});
   await moveTo(p,'p2400');label=await menuLabel(p);
   check(label==='Add bookmark',`${prefix}: far from the bookmark the menu shows Add`,{label});
   await p.evaluate(a=>ReadingLayout.restore(curFrame().contentDocument,a),bookmark.anchor);await settle(p);label=await menuLabel(p);
@@ -97,8 +101,8 @@ async function moveTo(p,id){await p.evaluate(id=>{const w=curFrame().contentWind
   label=await menuLabel(p);check(label==='Add bookmark',`${prefix}: another chapter shows Add after landing`,{label});
   await p.evaluate(()=>openDrawer('bookmarks'));await p.locator('#bm-list a').first().click();await ready(p,1);await settle(p);
   label=await menuLabel(p);check(label==='Remove bookmark',`${prefix}: going to the bookmark from the drawer shows Remove`,{label});
-  hint=await toggleFromMenu(p);label=await menuLabel(p);
-  check(hint==='Bookmark removed'&&label==='Add bookmark'&&!(await p.evaluate(()=>bookmarks.length)),`${prefix}: removing from the menu shows Add`,{hint,label});
+  hint=await toggleFromMenu(p);label=await menuLabel(p);icon=await menuIcon(p);
+  check(!hint.shown&&!hint.text&&label==='Add bookmark'&&icon==='outline'&&!(await p.evaluate(()=>bookmarks.length)),`${prefix}: removing from the menu shows no alert; the menu shows an outline icon and Add`,{hint,label,icon});
 
   // 6. Drawer deletion while the menu is open updates it immediately.
   await toggleFromMenu(p);await openMenu(p);

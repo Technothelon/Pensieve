@@ -3465,12 +3465,10 @@ function toggleBookmark() {
   const y = Math.round(curFrame().contentWindow.scrollY);
   const anchor = ReadingLayout.capture(curFrame().contentDocument);
   const idx = bookmarkIndexAt(anchor, y);
-  if (idx >= 0) { bookmarks.splice(idx, 1); hint("Bookmark removed"); }
-  else {
-    bookmarks.push({ ch: current, y: y, anchor,
-      t: bookmarkLabel(), at: Date.now() });
-    hint("Bookmark added");
-  }
+  // No alert: the menu's filled/outline icon shows the state (user request).
+  if (idx >= 0) bookmarks.splice(idx, 1);
+  else bookmarks.push({ ch: current, y: y, anchor,
+    t: bookmarkLabel(), at: Date.now() });
   saveBookmarks();
   renderBookmarks();
   syncBookmarkState(anchor);
