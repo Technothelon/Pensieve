@@ -1926,6 +1926,7 @@ function enhanceChapter(doc) {
   themeStyle.id = "hp-theme";
   doc.head.appendChild(themeStyle);
 
+  rescaleFixedFontSizes(doc);
   applyFontScale(doc);
   applySelectionColor(doc, lastHighlightColor);
 
@@ -2878,6 +2879,43 @@ function applyFontScale(doc) {
       ? "body,body *{font-family:" + FONT_STACKS[fontFamily] + " !important;}" : "");
   if (el.textContent !== nextCss) {
     el.textContent = nextCss;
+  }
+}
+
+/* Books may size text in fixed units: keywords (Zones of Thought sets
+ * body{font-size:small}) or px/pt lengths. Those resolve against the
+ * browser default, not the root font-size that A−/A+ scales, so such a book
+ * never changes size. Rewrite them, in this chapter's CSSOM only, to the rem
+ * of the same size at 100% (the root default and "medium" are both 16px). */
+const FIXED_FONT_KEYWORDS = { "xx-small": .5625, "x-small": .625, small: .8125, medium: 1,
+  large: 1.125, "x-large": 1.5, "xx-large": 2, "xxx-large": 3 };
+const FIXED_FONT_UNITS = { px: 1 / 16, pt: 1 / 12, pc: 1, in: 6, cm: 6 / 2.54, mm: .6 / 2.54, q: .15 / 2.54 };
+function rescaleFixedFont(style) {
+  const value = style.getPropertyValue("font-size").trim().toLowerCase();
+  const m = /^(\d*\.?\d+)(px|pt|pc|in|cm|mm|q)$/.exec(value);
+  const rem = FIXED_FONT_KEYWORDS[value] ?? (m ? m[1] * FIXED_FONT_UNITS[m[2]] : null);
+  if (rem != null) style.setProperty("font-size", Math.round(rem * 1e5) / 1e5 + "rem", style.getPropertyPriority("font-size"));
+}
+function rescaleFixedFontSheet(sheet) {
+  const walk = rules => {
+    for (const rule of rules) {
+      if (rule.styleSheet) rescaleFixedFontSheet(rule.styleSheet);   // @import
+      if (rule.cssRules) walk(rule.cssRules);                        // @media, @supports, nesting
+      if (rule.style) rescaleFixedFont(rule.style);
+    }
+  };
+  try { walk(sheet.cssRules); } catch (_) {}   // unloaded or cross-origin
+}
+function rescaleFixedFontSizes(doc) {
+  for (const sheet of doc.styleSheets) {
+    if (!sheet.ownerNode?.id?.startsWith("hp-")) rescaleFixedFontSheet(sheet);   // not the reader's own
+  }
+  // A re-parsed (parsererror fallback) chapter's stylesheets may still be loading.
+  for (const link of doc.querySelectorAll('link[rel~="stylesheet" i]')) {
+    if (!link.sheet) link.addEventListener("load", () => rescaleFixedFontSheet(link.sheet), { once: true });
+  }
+  for (const el of doc.querySelectorAll("[style]")) {
+    if (!el.closest("[data-reader-ignore]")) rescaleFixedFont(el.style);
   }
 }
 /* ---------- margins (Aa panel): scroll-mode body padding ---------- */
