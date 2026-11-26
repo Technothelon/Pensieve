@@ -82,7 +82,7 @@ class DataImportTest {
         assertEquals("new-id", m.single().target!!.id)
     }
 
-    @Test fun anotherEditionOrAMissingBookIsNotMatched() {
+    @Test fun anotherEditionIsMatchedByIdentifierOrTitleAndAuthor() {
         val library = listOf(book("a", identifier = "isbn-1", fingerprint = "sha256:a"), book("b", title = "The  Dragonbone Chair", author = "Tad Williams"))
         val m = DataImport.match(listOf(
             fileBook("a", identifier = "isbn-1", fingerprint = "sha256:other"),
@@ -100,9 +100,27 @@ class DataImportTest {
         // Two file books for one library book: the one with its id wins.
         val one = listOf(book("a", fingerprint = "sha256:x"))
         val m = DataImport.match(listOf(fileBook("a", fingerprint = "sha256:x"), fileBook("a-2", fingerprint = "sha256:x")), one)
-        assertEquals(listOf(DataImport.Kind.SAME, DataImport.Kind.AMBIGUOUS), m.map { it.kind })
+        assertEquals(listOf(DataImport.Kind.SAME, DataImport.Kind.ANOTHER_COPY), m.map { it.kind })
         val neither = DataImport.match(listOf(fileBook("b", fingerprint = "sha256:x"), fileBook("c", fingerprint = "sha256:x")), one)
-        assertEquals(listOf(DataImport.Kind.AMBIGUOUS, DataImport.Kind.AMBIGUOUS), neither.map { it.kind })
+        assertEquals(listOf(DataImport.Kind.ANOTHER_COPY, DataImport.Kind.ANOTHER_COPY), neither.map { it.kind })
+    }
+
+    @Test fun otherEditionsTakeOneLibraryBookAndNeverOneWhoseOwnEditionIsInTheFile() {
+        // The identifier is preferred over title and author; two equal matches go to the same id, otherwise none.
+        val library = listOf(book("a", title = "Dune", identifier = "isbn-1"), book("b", title = "Dune", identifier = "isbn-2"),
+            book("c", title = "Dune", identifier = "isbn-3"))
+        assertEquals("b", DataImport.match(listOf(fileBook("x", title = "Dune", identifier = "isbn-2")), library).single().target!!.id)
+        assertEquals("c", DataImport.match(listOf(fileBook("c", title = "Dune", identifier = "")), library).single().target!!.id)
+        assertEquals(DataImport.Kind.AMBIGUOUS, DataImport.match(listOf(fileBook("x", title = "Dune", identifier = "")), library).single().kind)
+        // The file also has this phone's own edition: that one is imported, the other edition isn't.
+        val one = listOf(book("a", identifier = "isbn-1"))
+        val own = DataImport.match(listOf(fileBook("x", fingerprint = "sha256:other", identifier = "isbn-1"), fileBook("y", fingerprint = "sha256:a")), one)
+        assertEquals(listOf(DataImport.Kind.OWN_EDITION_TOO, DataImport.Kind.SAME), own.map { it.kind })
+        // Two other editions for one library book: the one with its id, otherwise neither.
+        val two = DataImport.match(listOf(fileBook("x", fingerprint = "sha256:x", identifier = "isbn-1"), fileBook("a", fingerprint = "sha256:y", identifier = "isbn-1")), one)
+        assertEquals(listOf(DataImport.Kind.ANOTHER_COPY, DataImport.Kind.OTHER_EDITION), two.map { it.kind })
+        val neither = DataImport.match(listOf(fileBook("x", fingerprint = "sha256:x", identifier = "isbn-1"), fileBook("z", fingerprint = "sha256:y", identifier = "isbn-1")), one)
+        assertEquals(listOf(DataImport.Kind.ANOTHER_COPY, DataImport.Kind.ANOTHER_COPY), neither.map { it.kind })
     }
 
     // ---- colours
@@ -139,7 +157,7 @@ class DataImportTest {
 
     // ---- engine input and scripts
 
-    @Test fun theEngineGetsOnlySameEditionBooksUnderThisPhonesIds() {
+    @Test fun theEngineGetsMatchedBooksUnderThisPhonesIds() {
         val fb = DataImport.FileBook("old", "T", "A", "", "sha256:x", 0, null, JSONObject().put("theme", "night"))
         val matches = listOf(DataImport.Match(fb, DataImport.Kind.SAME, book("new")), DataImport.Match(fileBook("m"), DataImport.Kind.MISSING, null))
         val data = DataImport.parse(fileText())
@@ -152,15 +170,38 @@ class DataImportTest {
         assertEquals(1, books.length())
         assertEquals("new", books.getJSONObject(0).getString("id"))
         assertEquals("night", books.getJSONObject(0).getJSONObject("storage").getString("theme"))
+        assertFalse(books.getJSONObject(0).has("edition"))
         assertEquals("[]", DataImport.planInput(matches, data, colours, "nonsense", emptyList()).getJSONArray("removed").toString())
+    }
+
+    @Test fun otherEditionsAreMarkedAndOnlyThoseWithHighlightsAreRead() {
+        val withHighlights = DataImport.FileBook("o", "T", "A", "", "sha256:o", 0, null, JSONObject().put("highlights", "[]").put("theme", "night"))
+        val without = DataImport.FileBook("p", "T", "A", "", "sha256:p", 0, null, JSONObject().put("bookmarks", "[]"))
+        val matches = listOf(DataImport.Match(fileBook("s"), DataImport.Kind.SAME, book("s")),
+            DataImport.Match(withHighlights, DataImport.Kind.OTHER_EDITION, book("o-here")),
+            DataImport.Match(without, DataImport.Kind.OTHER_EDITION, book("p-here")),
+            DataImport.Match(fileBook("q"), DataImport.Kind.OWN_EDITION_TOO, book("s")))
+        assertEquals(listOf("o-here"), DataImport.editionIds(matches))
+        val data = DataImport.parse(fileText())
+        val colours = DataImport.Colours(emptyMap(), null, emptyList())
+        val books = DataImport.planInput(matches, data, colours, "[]", emptyList()).getJSONArray("books")
+        assertEquals(listOf("s" to "", "o-here" to "other", "p-here" to "other"),
+            (0 until books.length()).map { books.getJSONObject(it).let { b -> b.getString("id") to b.optString("edition") } })
+        // A book whose text here couldn't be read isn't planned.
+        val unread = DataImport.planInput(matches, data, colours, "[]", emptyList(), setOf("o-here")).getJSONArray("books")
+        assertEquals(listOf("s", "p-here"), (0 until unread.length()).map { unread.getJSONObject(it).getString("id") })
     }
 
     @Test fun scriptsCarryTheirDataAsOneQuotedString() {
         val input = JSONObject().put("text", "quote \" and </script> and  ")
         val script = DataImport.planScript(input)
         assertTrue(script.startsWith("JSON.stringify((()=>{try{return AnnotationTools.importPlan(localStorage,JSON.parse(\""))
-        val quoted = script.substringAfter("JSON.parse(").substringBeforeLast("))}catch")
+        val quoted = script.substringAfter("JSON.parse(").substringBefore("),window.BookContent?BookContent.editions:{})}catch")
         assertEquals(input.toString(), JSONTokener(quoted).nextValue() as String)
+        val ids = JSONArray().put("a\"b</script>")
+        val editions = DataImport.editionsScript(ids)
+        assertTrue(editions.contains("return BookContent.readEditions(JSON.parse(" + JSONObject.quote(ids.toString()) + "),'../../book/')}catch"))
+        assertTrue(DataImport.forgetEditionsScript().contains("return BookContent.forgetEditions()}catch"))
         assertTrue(DataImport.applyScript(JSONArray()).contains("AnnotationTools.applyImport(localStorage,JSON.parse(\"[]\"))"))
         assertTrue(DataImport.undoScript(JSONObject()).contains("AnnotationTools.undoImport(localStorage,JSON.parse(\"{}\"))"))
         assertEquals(true, DataImport.answer(JSONObject.quote("""{"ok":true}"""))!!.getBoolean("ok"))
@@ -252,14 +293,46 @@ class DataImportTest {
         assertEquals(2, p.presentHighlights); assertEquals(0, p.presentBookmarks); assertEquals(2, p.filled)
         assertEquals("Already on this phone: 2 highlights.", DataImport.present(p))
         assertEquals("Alpha", p.conflicts.single().book)
-        assertEquals(listOf("Gamma" to "a different edition from the one in your library", "Delta" to "not in your library",
-            "Echo" to "matches more than one book here", "Foxtrot" to "this phone's saved data for it can't be read"), p.skipped)
+        assertEquals(listOf("Delta" to "not in your library",
+            "Echo" to "matches more than one book here", "Foxtrot" to "this phone's saved data for it can't be read"), p.skipped.map { it.title to it.why })
+        assertEquals(0, p.otherEditions); assertNull(DataImport.editions(p))
         assertEquals(listOf("3 highlights (1 note)", "1 bookmark", "Reading place and settings for 2 books not opened on this phone yet",
             "1 new shelf", "2 books added to shelves", "1 annotation colour"), DataImport.lines(p))
         assertFalse(p.nothing)
         assertEquals(DataImport.lines(p) + "1 highlight replaced by the imported version", DataImport.result(p, 1))
         assertEquals(DataImport.lines(p), DataImport.result(p, 0))
         assertEquals("2 books in the file match your library.", DataImport.matched(p))
+    }
+
+    @Test fun otherEditionsListWhatWasNotPlaced() {
+        val matches = listOf(
+            DataImport.Match(fileBook("g", title = "Gamma"), DataImport.Kind.OTHER_EDITION, book("g-here")),
+            DataImport.Match(fileBook("h", title = "Hotel"), DataImport.Kind.OTHER_EDITION, book("h-here")),
+            DataImport.Match(fileBook("i", title = "India"), DataImport.Kind.OTHER_EDITION, book("i-here")),
+            DataImport.Match(fileBook("j", title = "Juliet"), DataImport.Kind.OWN_EDITION_TOO, book("a")),
+            DataImport.Match(fileBook("k", title = "Kilo"), DataImport.Kind.ANOTHER_COPY, null))
+        val missed = JSONArray().put(JSONObject().put("text", "Not\n here at   all, a passage of more than sixty characters in all, at least").put("found", 0))
+        repeat(10) { missed.put(JSONObject().put("text", "the").put("found", 2)) }
+        val gamma = result("g-here", true, added = 2, notes = 1).put("edition", "other")
+            .put("left", JSONObject().put("bookmarks", 3).put("place", true))
+        gamma.getJSONObject("highlights").put("missed", missed)
+        val hotel = result("h-here", true, added = 1).put("edition", "other").put("left", JSONObject().put("bookmarks", 0).put("place", false))
+        hotel.getJSONObject("highlights").put("missed", JSONArray())
+        val p = DataImport.preview(planJson(gamma, hotel), matches, DataImport.ShelfPlan(emptyList(), emptyList(), emptyList()),
+            DataImport.Colours(emptyMap(), null, emptyList()), emptySet(), setOf("i-here"))
+        assertEquals(3, p.highlights); assertEquals(1, p.notes); assertEquals(2, p.otherEditions)
+        assertEquals("2 of them are other editions: their highlights are placed where their text appears exactly once in yours.", DataImport.editions(p))
+        assertEquals(listOf(
+            "Gamma" to "another edition: 11 highlights not found exactly once in yours; its 3 bookmarks, reading place and settings aren't imported",
+            "India" to "another edition, and the book here couldn't be read to find its highlights",
+            "Juliet" to "another edition; your edition, also in this file, is imported instead",
+            "Kilo" to "another book in this file matches the same book here"), p.skipped.map { it.title to it.why })
+        val passages = p.skipped[0].passages
+        assertEquals(11, passages.size)
+        assertEquals("“Not here at all, a passage of more than sixty characters in…” (not found)", passages[0])
+        assertEquals("“the” (found more than once)", passages[9])
+        assertEquals("and 1 more", passages[10])
+        assertTrue(p.skipped.drop(1).all { it.passages.isEmpty() })
     }
 
     @Test fun aFileAlreadyOnThePhoneHasNothingToImport() {

@@ -97,7 +97,11 @@
    * book settings, search history) only for a book never opened on this
    * phone, and only where the phone has no value. It returns the exact
    * writes, the conflicts to choose, counts for the preview and what Undo
-   * needs. applyImport writes the plan only if nothing changed meanwhile;
+   * needs. A book that is another edition of one here takes only its
+   * highlights: each is found by its text in this phone's edition (`editions`,
+   * read by BookContent.readEditions) and placed only where that text appears
+   * exactly once in the book; the rest are listed, not imported.
+   * applyImport writes the plan only if nothing changed meanwhile;
    * undoImport takes back what an import added or changed, keeping anything
    * changed since. */
   const RECORD_KEYS = ['highlights', 'bookmarks'];
@@ -120,6 +124,18 @@
   // The reader's own rule for "a bookmark is already here".
   const sameBookmark = (p, f) => p.ch === f.ch && ((f.at !== undefined && p.at === f.at) ||
     (p.anchor && f.anchor ? Math.abs(p.anchor.offset - f.anchor.offset) < 80 : !p.anchor && !f.anchor && Math.abs((p.y || 0) - (f.y || 0)) < 300));
+  // Another edition: what a reader sees apart from the place, which is this phone's.
+  const editionContent = h => JSON.stringify([h.note || '', h.color, h.style || 'highlight']);
+  const quoteKey = text => normalize(String(text || '')).text.trim();
+  // Where a passage appears in a book's sections: {found: 0, 1 or 2 (two or more)}, with the place when once.
+  function findOnce(hays, quote) {
+    const needle = quoteKey(quote);
+    if (!needle) return {found: 0};
+    let found = 0, hit = null;
+    for (let ch = 0; ch < hays.length && found < 2; ch++)
+      for (const m of findMatches(hays[ch], needle, 2 - found)) { found++; hit = {ch, start: m.start, end: m.end}; }
+    return found === 1 ? {found, ...hit} : {found};
+  }
   function bookKeys(storage, id) {
     const prefix = 'hp:' + id + ':', found = {};
     for (let i = 0; i < storage.length; i++) {
@@ -128,7 +144,7 @@
     }
     return found;
   }
-  function importPlan(storage, input) {
+  function importPlan(storage, input, editions) {
     purgeRemovedBooks(storage, {takeRemovedBooks: () => JSON.stringify(Array.isArray(input.removed) ? input.removed : [])});
     const filePalette = palette(input.palette), colours = isRecord(input.colours) ? input.colours : {};
     const chosen = new Set(Array.isArray(input.choices) ? input.choices : []);
@@ -157,6 +173,12 @@
         if (!Array.isArray(phoneHighlights) || !Array.isArray(phoneBookmarks) || !phoneHighlights.every(isRecord) || !phoneBookmarks.every(isRecord)) throw Error();
       } catch (_) { skipped.push(book.id); continue; }
       const result = {id: book.id, opened: false, filled: [], highlights: {added: 0, notes: 0, present: 0, conflicts: 0, replaced: 0}, bookmarks: {added: 0, present: 0}};
+      if (book.edition === 'other') {
+        const texts = isRecord(editions) && isRecord(editions[book.id]) ? editions[book.id].texts : null;
+        otherEdition(book, file, fileHighlights, fileBookmarks, phone, phoneHighlights, texts, result, chosen, conflicts, writes, undo);
+        books.push(result);
+        continue;
+      }
       // Highlights, record by record.
       const merged = phoneHighlights.slice(), added = [], replaced = [];
       for (const f of fileHighlights) {
@@ -206,6 +228,58 @@
       books.push(result);
     }
     return {ok: true, books, skipped, conflicts, writes, undo};
+  }
+  // Highlights from another edition, found by their text here. The same
+  // highlight is the same id or source id, or (as the text is unique in the
+  // book) a highlight here on that same text; it differs if its colour, style
+  // or note does. Bookmarks, place and settings stay with the other edition.
+  function otherEdition(book, file, fileHighlights, fileBookmarks, phone, phoneHighlights, texts, result, chosen, conflicts, writes, undo) {
+    result.edition = 'other';
+    result.highlights.missed = [];
+    result.left = {bookmarks: fileBookmarks.length, place: Object.keys(file).some(k => !RECORD_KEYS.includes(k) && k !== 'word-counts')};
+    const merged = phoneHighlights.slice(), added = [], replaced = [], keys = new Map();
+    const keyOf = h => { if (!keys.has(h)) keys.set(h, quoteKey(h.text)); return keys.get(h); };
+    let hays = null;
+    for (const f of fileHighlights) {
+      let at = merged.findIndex(p => p.id === f.id || (!!f.sourceId && p.sourceId === f.sourceId)), g = f;
+      if (at < 0) {
+        if (!hays) {
+          if (!Array.isArray(texts) || !texts.every(t => typeof t === 'string')) throw Error(`“${book.title || book.id}”: this phone's edition of it hasn't been read`);
+          hays = texts.map(t => normalize(t));
+        }
+        const spot = findOnce(hays, f.text);
+        if (spot.found !== 1) { result.highlights.missed.push({text: f.text.trim().slice(0, 300), found: spot.found}); continue; }
+        const text = texts[spot.ch].slice(spot.start, spot.end);
+        g = {...f, ch: spot.ch, pid: 'document', start: spot.start, end: spot.end, text, anchorQuote: text};
+        delete g.unplaced; delete g.chapterLabel;
+        at = merged.findIndex(p => !p.unplaced && p.ch === g.ch && keyOf(p) === keyOf(g));
+        if (at < 0) {
+          merged.push(g); added.push(JSON.stringify(g)); result.highlights.added++;
+          if ((g.note || '').trim()) result.highlights.notes++;
+          continue;
+        }
+      }
+      const p = merged[at];
+      if (editionContent(p) === editionContent(g)) { result.highlights.present++; continue; }
+      const key = book.id + '\n' + f.id;
+      result.highlights.conflicts++;
+      conflicts.push({key, book: book.id, text: p.text,
+        phone: {color: p.color, style: p.style || 'highlight', note: p.note || ''},
+        imported: {color: g.color, style: g.style || 'highlight', note: g.note || ''}});
+      if (chosen.has(key)) {
+        // The imported colour, style and note, on this phone's place.
+        const next = {...p, color: g.color, style: g.style || 'highlight'};
+        if ((g.note || '') !== '') next.note = g.note; else delete next.note;
+        if (g.colorHex) next.colorHex = g.colorHex; else delete next.colorHex;
+        replaced.push({before: JSON.stringify(p), after: JSON.stringify(next)});
+        merged[at] = next; result.highlights.replaced++;
+      }
+    }
+    if (added.length || replaced.length) {
+      writes.push({key: 'hp:' + book.id + ':highlights', before: phone.highlights ?? null, after: JSON.stringify(merged)});
+      undo.records.push({key: 'hp:' + book.id + ':highlights', kind: 'highlights', created: phone.highlights == null, added, replaced});
+    }
+    return result;
   }
   function applyImport(storage, writes) {
     if (!Array.isArray(writes) || !writes.every(w => isRecord(w) && typeof w.key === 'string' && typeof w.after === 'string' && (w.before === null || typeof w.before === 'string')))
@@ -407,7 +481,7 @@
     if(!annotations.length) throw Error('No supported annotations found. Use a Pensieve export or Lithium HTML.');
     return validate({format:'pensieve.annotations',version:1,book:{title:doc.querySelector('h1')?.textContent||''},annotations});
   }
-  const api={defaults,palette,migrate,migrateStorage,purgeRemovedBooks,exportBookData,importPlan,applyImport,undoImport,normalizer,normalize,matches,findMatches,validate,exportFile,obsidianCSS,parseFile,hex};
+  const api={defaults,palette,migrate,migrateStorage,purgeRemovedBooks,exportBookData,importPlan,findOnce,applyImport,undoImport,normalizer,normalize,matches,findMatches,validate,exportFile,obsidianCSS,parseFile,hex};
   host.AnnotationTools=api;
   if(typeof module!=='undefined') module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

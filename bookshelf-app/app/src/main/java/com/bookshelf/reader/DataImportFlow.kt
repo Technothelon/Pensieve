@@ -35,6 +35,8 @@ internal class DataImportFlow(
     var busy = false
         private set
 
+    private companion object { const val EDITIONS_TIMEOUT_MS = 120_000L }
+
     private class Session(
         val name: String,
         val data: DataImport.FileData,
@@ -42,6 +44,8 @@ internal class DataImportFlow(
         val matches: List<DataImport.Match>,
         val colours: DataImport.Colours,
         val plan: JSONObject,
+        val editions: List<String>,
+        val unread: Set<String>,
     )
 
     private fun toast(message: String) = Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
@@ -67,23 +71,48 @@ internal class DataImportFlow(
                 }
                 val matches = DataImport.match(data.books, described)
                 val colours = DataImport.colours(settings.annotationPalette, data.palette) { "hl-" + UUID.randomUUID() }
+                val editions = DataImport.editionIds(matches)
+                store(DataImport.forgetEditionsScript())
+                val unread = if (editions.isEmpty()) emptySet() else readEditions(editions, show = true)
                 val removed = withContext(Dispatchers.IO) { RemovedBooks(activity).takeJson() }
-                val plan = DataImport.answer(store(DataImport.planScript(DataImport.planInput(matches, data, colours, removed, emptyList()))))
+                val plan = DataImport.answer(store(DataImport.planScript(DataImport.planInput(matches, data, colours, removed, emptyList(), unread))))
                 if (plan?.optBoolean("ok") != true) {
                     problem("Can't import this file", plan?.optString("error")?.takeIf { it.isNotBlank() } ?: "The file couldn't be checked.")
-                    busy = false; return@launch
+                    release(); busy = false; return@launch
                 }
-                preview(Session(name, data, library, matches, colours, plan))
+                preview(Session(name, data, library, matches, colours, plan, editions, unread))
             } catch (e: DataImport.Invalid) {
                 problem("Can't import this file", e.message ?: "")
-                busy = false
+                release(); busy = false
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 problem("Can't import this file", "It couldn't be read. Choose a Pensieve data file (UTF-8 JSON, up to 32 MB).")
-                busy = false
+                release(); busy = false
             }
         }
     }
+
+    /** Reads this phone's editions of other-edition books in the storage page
+     * (kept there until [release]); returns the ids whose text couldn't be read. */
+    private suspend fun readEditions(ids: List<String>, show: Boolean): Set<String> {
+        val wait = if (!show) null else LibraryDialog(activity, "Import data").apply {
+            body.addView(label("Finding highlights from other editions in your books…", 16f, LibraryDialog.paper))
+            setCancelable(false); show()
+        }
+        try {
+            val started = System.currentTimeMillis()
+            while (true) {
+                val books = DataImport.answer(store(DataImport.editionsScript(JSONArray(ids))))?.optJSONArray("books") ?: return ids.toSet()
+                val states = (0 until books.length()).map { books.getJSONObject(it) }
+                if (states.none { it.optString("state") == "reading" } || System.currentTimeMillis() - started > EDITIONS_TIMEOUT_MS)
+                    return ids.toSet() - states.filter { it.optString("state") == "ready" }.map { it.getString("id") }.toSet()
+                delay(150)
+            }
+        } finally { wait?.dismiss() }
+    }
+
+    /** Frees the editions' text held in the storage page. */
+    private fun release() { scope.launch { try { store(DataImport.forgetEditionsScript()) } catch (_: Exception) {} } }
 
     private fun displayName(uri: Uri): String = try {
         activity.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
@@ -104,8 +133,8 @@ internal class DataImportFlow(
             .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString()
     }
 
-    private fun sameEditionIds(s: Session) =
-        s.matches.filter { it.kind == DataImport.Kind.SAME }.associate { it.book.id to it.target!!.id }
+    private fun importedIds(s: Session) = s.matches
+        .filter { it.kind == DataImport.Kind.SAME || it.kind == DataImport.Kind.OTHER_EDITION }.associate { it.book.id to it.target!!.id }
 
     private fun colourName(id: String, palette: JSONObject): String {
         val colors = palette.getJSONArray("colors")
@@ -119,31 +148,33 @@ internal class DataImportFlow(
     }
 
     private suspend fun shelves(s: Session) = withContext(Dispatchers.IO) {
-        DataImport.shelves(ShelfStore(activity).all(), s.data.shelves, sameEditionIds(s), System.currentTimeMillis())
+        DataImport.shelves(ShelfStore(activity).all(), s.data.shelves, importedIds(s), System.currentTimeMillis())
     }
 
     private suspend fun preview(s: Session) {
         val shelfPlan = shelves(s)
         val fills = DataImport.fills(s.plan, s.matches)
-        val p = DataImport.preview(s.plan, s.matches, shelfPlan, s.colours, fills.progress.keys + fills.recency.keys)
+        val p = DataImport.preview(s.plan, s.matches, shelfPlan, s.colours, fills.progress.keys + fills.recency.keys, s.unread)
         // The file's UTC time, shown as the phone's local date.
         val exported = try {
             java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.ROOT).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
                 .parse(s.data.exported)?.let { ", exported " + DateFormat.getDateInstance(DateFormat.MEDIUM).format(it) }
         } catch (_: Exception) { null }.orEmpty()
         val dialog = LibraryDialog(activity, "Import data", s.name + exported)
-        dialog.setOnDismissListener { if (busy && !importing) busy = false }
+        dialog.setOnDismissListener { if (busy && !importing) { busy = false; release() } }
         val muted = LibraryDialog.muted
         fun line(text: String, color: Int = LibraryDialog.paper, size: Float = 15f, gap: Int = 6) =
             dialog.body.addView(dialog.label(text, size, color).apply { setLineSpacing(dialog.dp(2).toFloat(), 1f) },
                 LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dialog.dp(gap) })
         val lines = DataImport.lines(p)
-        if (p.nothing) line("Nothing to import: everything in this file that matches your library is already on this phone.", gap = 12)
+        if (p.nothing) line("Nothing to import: everything in this file that matches your library" +
+            (if (p.skipped.any { it.passages.isNotEmpty() }) " and can be placed" else "") + " is already on this phone.", gap = 12)
         else if (lines.isNotEmpty()) {
             dialog.section("Adds to this phone")
             lines.forEach { line("• $it") }
         }
         line(DataImport.matched(p), muted, 13f)
+        DataImport.editions(p)?.let { line(it, muted, 13f) }
         DataImport.present(p)?.let { line(it, muted, 13f) }
         val picks = mutableMapOf<String, RadioButton>()
         if (p.conflicts.isNotEmpty()) {
@@ -176,7 +207,14 @@ internal class DataImportFlow(
         }
         if (p.skipped.isNotEmpty()) {
             dialog.section("Not imported (${p.skipped.size})")
-            p.skipped.forEach { (title, why) -> line("$title: $why", muted, 13f, 4) }
+            p.skipped.forEach { skip ->
+                line("${skip.title}: ${skip.why}", muted, 13f, if (skip.passages.isEmpty()) 4 else 2)
+                skip.passages.forEachIndexed { i, passage ->
+                    dialog.body.addView(dialog.label(passage, 13f, muted), LinearLayout.LayoutParams(-1, -2).apply {
+                        marginStart = dialog.dp(12); bottomMargin = dialog.dp(if (i == skip.passages.lastIndex) 6 else 2)
+                    })
+                }
+            }
         }
         if (p.nothing) dialog.buttons("OK", cancel = false) { dialog.dismiss() }
         else dialog.buttons("Import") {
@@ -192,12 +230,13 @@ internal class DataImportFlow(
 
     private fun apply(s: Session, chosen: Set<String>) = scope.launch {
         try {
-            val plan = if (chosen.isEmpty()) s.plan else
-                DataImport.answer(store(DataImport.planScript(DataImport.planInput(s.matches, s.data, s.colours, "[]", chosen))))
+            val again = chosen.isNotEmpty() && (s.editions.isEmpty() || readEditions(s.editions, show = false) == s.unread)
+            val plan = if (chosen.isEmpty()) s.plan else (if (!again) null else
+                DataImport.answer(store(DataImport.planScript(DataImport.planInput(s.matches, s.data, s.colours, "[]", chosen, s.unread)))))
                     ?.takeIf { it.optBoolean("ok") } ?: run { problem("Nothing was imported", "The file couldn't be checked again."); return@launch }
             val shelfPlan = shelves(s)
             val fills = DataImport.fills(plan, s.matches)
-            val p = DataImport.preview(plan, s.matches, shelfPlan, s.colours, fills.progress.keys + fills.recency.keys)
+            val p = DataImport.preview(plan, s.matches, shelfPlan, s.colours, fills.progress.keys + fills.recency.keys, s.unread)
             val results = plan.getJSONArray("books")
             val replaced = (0 until results.length()).sumOf { results.getJSONObject(it).getJSONObject("highlights").getInt("replaced") }
             val writes = plan.getJSONArray("writes")
@@ -248,7 +287,7 @@ internal class DataImportFlow(
             if (e is CancellationException) throw e
             problem("Import stopped", "Something went wrong. Anything already imported can be taken back with Undo last import.")
             undoChanged()
-        } finally { importing = false; busy = false }
+        } finally { importing = false; busy = false; release() }
     }
 
     /** "Imported 27 Nov 2026, 03:40 from pensieve-data-2026-11-27.json"; null when there is nothing to undo. */

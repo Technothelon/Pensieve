@@ -54,6 +54,7 @@ class LibraryDialog(context: Context, title: String, subtitle: String? = null) :
     val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val inputs = mutableListOf<EditText>()
     private var actionBar: LinearLayout? = null
+    private var close: View? = null
     private val root: LinearLayout
     private val owner = context as? LifecycleOwner
     private val lifecycleObserver = object : DefaultLifecycleObserver {
@@ -101,6 +102,7 @@ class LibraryDialog(context: Context, title: String, subtitle: String? = null) :
             setPadding(dp(13), dp(13), dp(13), dp(13)); contentDescription = "Close"
             background = ripple(0xff303246.toInt(), 24); isFocusable = true
             setOnClickListener { dismiss() }
+            close = this
         }, LinearLayout.LayoutParams(dp(48), dp(48)))
         // The heading scrolls with the form: an IME or large system font must
         // never consume all the space reserved for the input. Actions stay visible.
@@ -129,6 +131,12 @@ class LibraryDialog(context: Context, title: String, subtitle: String? = null) :
     override fun dismiss() {
         owner?.lifecycle?.removeObserver(lifecycleObserver)
         super.dismiss()
+    }
+
+    /** A dialog that can't be cancelled (a wait message) shows no close button. */
+    override fun setCancelable(flag: Boolean) {
+        super.setCancelable(flag)
+        close?.visibility = if (flag) View.VISIBLE else View.GONE
     }
 
     fun section(title: String) {

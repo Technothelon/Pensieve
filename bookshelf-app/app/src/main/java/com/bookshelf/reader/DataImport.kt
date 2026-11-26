@@ -78,33 +78,48 @@ internal object DataImport {
         return FileData(root.opt("exported") as? String ?: "", palette, shelves, books)
     }
 
-    enum class Kind { SAME, OTHER_EDITION, MISSING, AMBIGUOUS }
+    /** SAME and OTHER_EDITION are imported; the rest are listed as skipped.
+     * OWN_EDITION_TOO: another edition of a book whose own edition is also in
+     * the file (that one is imported instead; user decision). ANOTHER_COPY:
+     * another file book takes the same library book. */
+    enum class Kind { SAME, OTHER_EDITION, MISSING, AMBIGUOUS, OWN_EDITION_TOO, ANOTHER_COPY }
 
     class Match(val book: FileBook, val kind: Kind, val target: DataExport.Book?)
 
     private fun norm(s: String) = s.lowercase(Locale.ROOT).replace(Regex("\\s+"), " ").trim()
 
-    /** Same edition: the same package-file fingerprint. The same identifier, or
-     * the same title and author, with another fingerprint is another edition.
-     * Each library book takes at most one file book: when two match, the one
-     * with the same id wins, otherwise both are skipped as ambiguous. */
+    /** Same edition: the same package-file fingerprint. Another edition: no
+     * fingerprint match, but the same identifier (preferred) or the same title
+     * and author. Two library books matching equally: the one with the same id,
+     * otherwise skipped as ambiguous. Each library book takes at most one file
+     * book: its own edition if the file has it, otherwise the one with the
+     * same id, otherwise none of them. */
     fun match(books: List<FileBook>, library: List<DataExport.Book>): List<Match> {
-        val first = books.map { fb ->
-            val same = if (fb.fingerprint.isBlank()) emptyList() else library.filter { it.fingerprint == fb.fingerprint }
-            when {
-                same.size == 1 -> Match(fb, Kind.SAME, same[0])
-                same.size > 1 -> same.firstOrNull { it.id == fb.id }?.let { Match(fb, Kind.SAME, it) } ?: Match(fb, Kind.AMBIGUOUS, null)
-                else -> library.firstOrNull {
-                    (fb.identifier.isNotBlank() && it.identifier == fb.identifier) ||
-                        (norm(it.title) == norm(fb.title) && norm(it.author) == norm(fb.author))
-                }?.let { Match(fb, Kind.OTHER_EDITION, it) } ?: Match(fb, Kind.MISSING, null)
-            }
+        fun pick(fb: FileBook, found: List<DataExport.Book>, kind: Kind) = when (found.size) {
+            0 -> null
+            1 -> Match(fb, kind, found[0])
+            else -> found.firstOrNull { it.id == fb.id }?.let { Match(fb, kind, it) } ?: Match(fb, Kind.AMBIGUOUS, null)
         }
-        val byTarget = first.filter { it.kind == Kind.SAME }.groupBy { it.target!!.id }
-        return first.map { m ->
-            if (m.kind != Kind.SAME) m
-            else if (byTarget.getValue(m.target!!.id).size == 1 || m.book.id == m.target.id) m
-            else Match(m.book, Kind.AMBIGUOUS, null)
+        val first = books.map { fb ->
+            pick(fb, if (fb.fingerprint.isBlank()) emptyList() else library.filter { it.fingerprint == fb.fingerprint }, Kind.SAME)
+                ?: pick(fb, library.filter { fb.identifier.isNotBlank() && it.identifier == fb.identifier }
+                    .ifEmpty { library.filter { norm(it.title) == norm(fb.title) && norm(it.author) == norm(fb.author) } }, Kind.OTHER_EDITION)
+                ?: Match(fb, Kind.MISSING, null)
+        }
+        fun keeps(m: Match, group: List<Match>) = group.size == 1 || m.book.id == m.target!!.id
+        val sameBy = first.filter { it.kind == Kind.SAME }.groupBy { it.target!!.id }
+        val resolved = first.map { m ->
+            if (m.kind == Kind.SAME && !keeps(m, sameBy.getValue(m.target!!.id))) Match(m.book, Kind.ANOTHER_COPY, null) else m
+        }
+        val own = resolved.filter { it.kind == Kind.SAME }.map { it.target!!.id }.toSet()
+        val otherBy = resolved.filter { it.kind == Kind.OTHER_EDITION && it.target!!.id !in own }.groupBy { it.target!!.id }
+        return resolved.map { m ->
+            when {
+                m.kind != Kind.OTHER_EDITION -> m
+                m.target!!.id in own -> Match(m.book, Kind.OWN_EDITION_TOO, m.target)
+                keeps(m, otherBy.getValue(m.target.id)) -> m
+                else -> Match(m.book, Kind.ANOTHER_COPY, null)
+            }
         }
     }
 
@@ -143,25 +158,38 @@ internal object DataImport {
         return Colours(map, if (added.isEmpty()) null else AnnotationPalette.validated(current.toString()).toString(), added)
     }
 
-    /** The engine's input: the same-edition books under their ids on this phone. */
-    fun planInput(matches: List<Match>, file: FileData, colours: Colours, removed: String, choices: Collection<String>): JSONObject =
+    /** The engine's input: the matched books under their ids on this phone;
+     * other editions are marked, except those whose text here couldn't be read. */
+    fun planInput(matches: List<Match>, file: FileData, colours: Colours, removed: String, choices: Collection<String>,
+                  unread: Set<String> = emptySet()): JSONObject =
         JSONObject()
             .put("removed", try { JSONArray(removed) } catch (_: Exception) { JSONArray() })
             .put("palette", file.palette)
             .put("colours", JSONObject(colours.map as Map<*, *>))
             .put("choices", JSONArray(choices.toList()))
             .put("books", JSONArray().apply {
-                matches.filter { it.kind == Kind.SAME }.forEach { m ->
-                    put(JSONObject().put("id", m.target!!.id).put("title", m.target.title).put("storage", m.book.storage))
+                matches.filter { it.kind == Kind.SAME || (it.kind == Kind.OTHER_EDITION && it.target!!.id !in unread) }.forEach { m ->
+                    put(JSONObject().put("id", m.target!!.id).put("title", m.target.title).put("storage", m.book.storage)
+                        .apply { if (m.kind == Kind.OTHER_EDITION) put("edition", "other") })
                 }
             })
 
     private fun wrap(call: String) =
         "JSON.stringify((()=>{try{return $call}catch(e){return {ok:false,error:String(e&&e.message||e)}}})())"
 
-    fun planScript(input: JSONObject) = wrap("AnnotationTools.importPlan(localStorage,JSON.parse(${JSONObject.quote(input.toString())}))")
+    fun planScript(input: JSONObject) = wrap("AnnotationTools.importPlan(localStorage,JSON.parse(${JSONObject.quote(input.toString())}),window.BookContent?BookContent.editions:{})")
     fun applyScript(writes: JSONArray) = wrap("AnnotationTools.applyImport(localStorage,JSON.parse(${JSONObject.quote(writes.toString())}))")
     fun undoScript(storage: JSONObject) = wrap("AnnotationTools.undoImport(localStorage,JSON.parse(${JSONObject.quote(storage.toString())}))")
+
+    /** Starts reading these library books' text (other editions) in the
+     * storage page, or reports how far it got: run again until none is
+     * "reading". Books already read in this import aren't read again. */
+    fun editionsScript(ids: JSONArray) = wrap("BookContent.readEditions(JSON.parse(${JSONObject.quote(ids.toString())}),'../../book/')")
+    fun forgetEditionsScript() = wrap("BookContent.forgetEditions()")
+
+    /** Library ids of other-edition books whose file data has highlights to place. */
+    fun editionIds(matches: List<Match>): List<String> =
+        matches.filter { it.kind == Kind.OTHER_EDITION && it.book.storage.has("highlights") }.map { it.target!!.id }.distinct()
 
     /** The engine's answer as `evaluateJavascript` hands it over; null if none. */
     fun answer(raw: String?): JSONObject? = try {
@@ -172,8 +200,9 @@ internal object DataImport {
         val changed get() = created.isNotEmpty() || added.isNotEmpty()
     }
 
-    /** Shelves merge by name (ignoring case); missing ones are created. Only
-     * same-edition books are added; nothing is removed. */
+    /** Shelves merge by name (ignoring case); missing ones are created. Books
+     * matched here are added, other editions too (user decision); nothing is
+     * removed. `ids` maps file book ids to library ids. */
     fun shelves(phone: List<Shelf>, file: List<FileShelf>, ids: Map<String, String>, now: Long): ShelfPlan {
         val result = phone.map { Shelf(it.id, it.name, it.books.toMutableList()) }.toMutableList()
         val created = mutableListOf<String>()
@@ -235,6 +264,10 @@ internal object DataImport {
 
     class Conflict(val key: String, val book: String, val text: String, val phone: JSONObject, val imported: JSONObject)
 
+    /** A book (or part of one) not imported, why, and for another edition the
+     * opening words of each highlight that couldn't be placed. */
+    class Skip(val title: String, val why: String, val passages: List<String> = emptyList())
+
     class Preview(
         val books: Int,
         val highlights: Int,
@@ -247,19 +280,25 @@ internal object DataImport {
         val shelfEntries: Int,
         val colours: Int,
         val conflicts: List<Conflict>,
-        val skipped: List<Pair<String, String>>,
+        val skipped: List<Skip>,
+        val otherEditions: Int = 0,
     ) {
         val nothing get() = highlights == 0 && bookmarks == 0 && filled == 0 && shelvesCreated == 0 &&
             shelfEntries == 0 && colours == 0 && conflicts.isEmpty()
     }
 
-    fun preview(plan: JSONObject, matches: List<Match>, shelves: ShelfPlan, colours: Colours, filledNative: Set<String>): Preview {
-        val titles = matches.filter { it.kind == Kind.SAME }.associate { it.target!!.id to it.target.title }
+    /** Passages listed per book before "and N more". */
+    const val PASSAGES = 10
+
+    fun preview(plan: JSONObject, matches: List<Match>, shelves: ShelfPlan, colours: Colours, filledNative: Set<String>,
+                unread: Set<String> = emptySet()): Preview {
+        val titles = matches.filter { it.kind == Kind.SAME || it.kind == Kind.OTHER_EDITION }.associate { it.target!!.id to it.target.title }
         val unreadable = plan.optJSONArray("skipped") ?: JSONArray()
         val unreadableIds = (0 until unreadable.length()).map { unreadable.getString(it) }.toSet()
         val results = plan.getJSONArray("books")
         var highlights = 0; var notes = 0; var bookmarks = 0; var presentHighlights = 0; var presentBookmarks = 0
         val filled = filledNative.toMutableSet()
+        val byId = (0 until results.length()).associate { results.getJSONObject(it).let { b -> b.getString("id") to b } }
         repeat(results.length()) { i ->
             val b = results.getJSONObject(i)
             val h = b.getJSONObject("highlights"); val m = b.getJSONObject("bookmarks")
@@ -274,15 +313,44 @@ internal object DataImport {
                 x.getJSONObject("phone"), x.getJSONObject("imported"))
         }
         val skipped = matches.mapNotNull { m ->
+            val title = m.book.title
             when (m.kind) {
-                Kind.SAME -> if (m.target!!.id in unreadableIds) m.book.title to "this phone's saved data for it can't be read" else null
-                Kind.OTHER_EDITION -> m.book.title to "a different edition from the one in your library"
-                Kind.MISSING -> m.book.title to "not in your library"
-                Kind.AMBIGUOUS -> m.book.title to "matches more than one book here"
+                Kind.SAME -> if (m.target!!.id in unreadableIds) Skip(title, "this phone's saved data for it can't be read") else null
+                Kind.OTHER_EDITION -> when {
+                    m.target!!.id in unreadableIds -> Skip(title, "this phone's saved data for it can't be read")
+                    m.target.id in unread -> Skip(title, "another edition, and the book here couldn't be read to find its highlights")
+                    else -> byId[m.target.id]?.let { otherEdition(title, it) }
+                }
+                Kind.MISSING -> Skip(title, "not in your library")
+                Kind.AMBIGUOUS -> Skip(title, "matches more than one book here")
+                Kind.OWN_EDITION_TOO -> Skip(title, "another edition; your edition, also in this file, is imported instead")
+                Kind.ANOTHER_COPY -> Skip(title, "another book in this file matches the same book here")
             }
         }
+        val others = (0 until results.length()).count { results.getJSONObject(it).optString("edition") == "other" }
         return Preview(results.length(), highlights, notes, bookmarks, presentHighlights, presentBookmarks, filled.size,
-            shelves.created.size, shelves.added.size, colours.added.size, conflicts, skipped)
+            shelves.created.size, shelves.added.size, colours.added.size, conflicts, skipped, others)
+    }
+
+    /** What of another edition isn't imported: highlights not found exactly
+     * once in this phone's edition, and its bookmarks and place; null if nothing. */
+    private fun otherEdition(title: String, result: JSONObject): Skip? {
+        val missed = result.getJSONObject("highlights").optJSONArray("missed") ?: JSONArray()
+        val left = result.optJSONObject("left") ?: JSONObject()
+        val rest = listOfNotNull(
+            if (left.optInt("bookmarks") > 0) count(left.optInt("bookmarks"), "bookmark") else null,
+            if (left.optBoolean("place")) "reading place and settings" else null,
+        )
+        if (missed.length() == 0 && rest.isEmpty()) return null
+        val why = "another edition: " + listOfNotNull(
+            if (missed.length() > 0) count(missed.length(), "highlight") + " not found exactly once in yours" else null,
+            if (rest.isNotEmpty()) "its " + rest.joinToString(", ") + " aren't imported" else null,
+        ).joinToString("; ")
+        val passages = (0 until missed.length()).map { missed.getJSONObject(it) }.take(PASSAGES).map { x ->
+            val text = x.getString("text").replace(Regex("\\s+"), " ").trim()
+            "“" + text.take(60).trimEnd() + (if (text.length > 60) "…" else "") + "” " + if (x.optInt("found") == 0) "(not found)" else "(found more than once)"
+        } + listOfNotNull(if (missed.length() > PASSAGES) "and ${missed.length() - PASSAGES} more" else null)
+        return Skip(title, why, passages)
     }
 
     private fun count(n: Int, one: String, many: String = one + "s") = "$n " + if (n == 1) one else many
@@ -309,6 +377,13 @@ internal object DataImport {
 
     /** "14 books in the file match your library." */
     fun matched(p: Preview) = count(p.books, "book") + " in the file match" + (if (p.books == 1) "es" else "") + " your library."
+
+    /** For other editions, how their highlights are placed; null when there are none. */
+    fun editions(p: Preview): String? = when (p.otherEditions) {
+        0 -> null
+        1 -> "1 of them is another edition: its highlights are placed where their text appears exactly once in yours."
+        else -> "${p.otherEditions} of them are other editions: their highlights are placed where their text appears exactly once in yours."
+    }
 }
 
 /** The last import's undo record, `files/import-undo.json`. It is written

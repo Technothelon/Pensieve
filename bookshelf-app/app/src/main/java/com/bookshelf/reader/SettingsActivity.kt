@@ -18,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import kotlinx.coroutines.*
 import org.json.JSONObject
+import java.io.File
 import java.util.UUID
 import java.util.Locale
 import kotlin.coroutines.resume
@@ -150,17 +151,26 @@ class SettingsActivity : AppCompatActivity() {
         data.addView(undoImport)
         refreshUndo()
         body.addView(data)
-        // Same private WebView origin as the reader; no external storage or book
-        // files are touched. This applies removals to every book immediately.
+        // Same private WebView origin as the reader; no external storage is
+        // touched. This applies removals to every book immediately. Book files
+        // are served read-only (/book/<id>/...) so Import data can find
+        // highlights from other editions by their text.
         val assets = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
+        val booksDir = File(filesDir, "books")
         colourStore = WebView(this).apply {
             settings.javaScriptEnabled = true; settings.domStorageEnabled = true
             settings.allowFileAccess = false; settings.allowContentAccess = false
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
                     if (!LocalOnlyWeb.isLocal(request.url.scheme, request.url.host)) return LocalOnlyWeb.blocked()
-                    return assets.shouldInterceptRequest(request.url)
-                        ?: WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+                    val notFound = WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+                    val path = request.url.encodedPath
+                    if (request.url.host.equals("appassets.androidplatform.net", ignoreCase = true) && path?.startsWith("/book/") == true) {
+                        val f = BookResourcePaths.resolve(booksDir, booksDir, path.removePrefix("/book/"))
+                        return if (f != null && f.isFile && request.method.equals("GET", ignoreCase = true))
+                            WebResourceResponse("text/plain", "utf-8", f.inputStream()) else notFound
+                    }
+                    return assets.shouldInterceptRequest(request.url) ?: notFound
                 }
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                     !LocalOnlyWeb.isLocal(request.url.scheme, request.url.host)
