@@ -337,6 +337,10 @@ class ReaderActivity : AppCompatActivity() {
         @JavascriptInterface
         fun getDefaultMarginPercent(): Double = appSettings.defaultMargin.toDouble()
 
+        /** Books removed since a page last asked; the engine deletes their data. */
+        @JavascriptInterface
+        fun takeRemovedBooks(): String = RemovedBooks(this@ReaderActivity).takeJson()
+
         @Volatile
         var latestProgressJson: String? = null
 

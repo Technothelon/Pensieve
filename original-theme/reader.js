@@ -27,6 +27,8 @@ try {
 } catch (_) {
   try { delete window.BookshelfNative; } catch (_) {}
 }
+// Books removed from the library: delete their data before anything here reads storage.
+try { AnnotationTools.purgeRemovedBooks(localStorage, NATIVE); } catch (_) {}
 const THEME_COLORS = {day:{background:"#ffffff",ink:"#202522",link:"#0066cc"},sepia:{background:"#f5ead6",ink:"#382e22",link:"#9c411e"},night:{background:"#171a18",ink:"#e7ebe6",link:"#f0df69"}};
 
 if (NATIVE && typeof NATIVE.getStatusBarHeight === "function") {

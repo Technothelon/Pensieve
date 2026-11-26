@@ -2,6 +2,7 @@
 /* No reader frames, media, layout, progress writes or book-recency updates. */
 window.AnnotationLibrary = (()=>{
   const query=new URLSearchParams(location.search),native=window.BookshelfNative||null;
+  try{AnnotationTools.purgeRemovedBooks(localStorage,native);}catch(_){} // removed books' data, before any read
   const bookId=query.get('book')||'',root=new URL((query.get('root')||'../books/')+encodeURIComponent(bookId)+'/',location.href).href;
   const key=`hp:${bookId}:highlights`,model={book:{title:'',author:'',identifier:''},spine:[],titles:{},types:{},palette:null,highlights:[],enhanced:false};
   let transfer=null,visible=true;

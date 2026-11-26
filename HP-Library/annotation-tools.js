@@ -48,6 +48,23 @@
     if(failed)throw Error(`${failed} books could not be updated; their saved annotations were retained`);
     return changed;
   }
+  /* Books removed from the library lose their data: positions, bookmarks,
+   * highlights and notes, per-book settings (hp:<id>:…) and the book's own
+   * script storage (book:<id>:…). The app keeps the removed ids and hands
+   * them over once (taking clears its list); pages call this before they
+   * read storage, so a re-imported copy with the same id starts clean. */
+  function purgeRemovedBooks(storage, native) {
+    let ids;
+    try { ids = JSON.parse(native?.takeRemovedBooks?.() || '[]'); } catch (_) { return 0; }
+    if (!Array.isArray(ids)) return 0;
+    const prefixes = ids.filter(id => typeof id === 'string' && id && !id.includes(':'))
+      .flatMap(id => ['hp:' + id + ':', 'book:' + id + ':']);
+    if (!prefixes.length) return 0;
+    const keys = Array.from({length: storage.length}, (_, i) => storage.key(i))
+      .filter(k => k && prefixes.some(p => k.startsWith(p)));
+    for (const k of keys) storage.removeItem(k);
+    return keys.length;
+  }
   function normalizer() {
     const parts=[],starts=[],ends=[];let space=false,base=0;
     return {
@@ -209,7 +226,7 @@
     if(!annotations.length) throw Error('No supported annotations found. Use a Pensieve export or Lithium HTML.');
     return validate({format:'pensieve.annotations',version:1,book:{title:doc.querySelector('h1')?.textContent||''},annotations});
   }
-  const api={defaults,palette,migrate,migrateStorage,normalizer,normalize,matches,findMatches,validate,exportFile,obsidianCSS,parseFile,hex};
+  const api={defaults,palette,migrate,migrateStorage,purgeRemovedBooks,normalizer,normalize,matches,findMatches,validate,exportFile,obsidianCSS,parseFile,hex};
   host.AnnotationTools=api;
   if(typeof module!=='undefined') module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

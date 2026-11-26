@@ -140,6 +140,7 @@ class AnnotationActivity : AppCompatActivity() {
             }
         } }
         @JavascriptInterface fun getAnnotationPalette(): String = settings.annotationPalette
+        @JavascriptInterface fun takeRemovedBooks(): String = RemovedBooks(this@AnnotationActivity).takeJson()
         @JavascriptInterface fun setAnnotationPalette(json: String): Boolean = try { settings.appendImportedColours(json); true } catch (_: Exception) { false }
         @JavascriptInterface fun close() { runOnUiThread { finish() } }
         @JavascriptInterface fun notify(message: String) { runOnUiThread { toast(message) } }

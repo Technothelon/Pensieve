@@ -855,10 +855,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun confirmDelete(meta: BookMeta) {
         LibraryDialog.confirm(this, "Remove book?",
-            "Remove \"${meta.title}\" from the library? The imported copy is deleted; your epub file stays where it is.",
+            "Remove \"${meta.title}\" from the library? The imported copy and its highlights, notes and bookmarks are deleted; your epub file stays where it is.",
             "Remove", destructive = true) {
             CoroutineScope(Dispatchers.IO).launch {
                 val ok = repo.delete(meta.id)
+                // Its reader data lives in WebView storage; the next reader or
+                // annotation page deletes it before reading anything.
+                if (ok) RemovedBooks(this@MainActivity).add(meta.id)
                 withContext(Dispatchers.Main) {
                     if (ok) {
                         recency.remove(meta.id)
