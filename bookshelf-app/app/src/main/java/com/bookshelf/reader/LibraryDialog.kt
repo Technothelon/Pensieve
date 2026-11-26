@@ -184,7 +184,8 @@ class LibraryDialog(context: Context, title: String, subtitle: String? = null) :
         input.imeOptions = input.imeOptions or android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
     }
 
-    fun buttons(primary: String, destructive: Boolean = false, commit: () -> Unit): TextView {
+    /** `cancel = false` for a message with only an OK. */
+    fun buttons(primary: String, destructive: Boolean = false, cancel: Boolean = true, commit: () -> Unit): TextView {
         val actions = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         fun button(title: String, fill: Int, color: Int) = label(title, 14f, color).apply {
             gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(12), dp(10), dp(12), dp(10))
@@ -196,9 +197,9 @@ class LibraryDialog(context: Context, title: String, subtitle: String? = null) :
                 }
             }
         }
-        val cancel = button("Cancel", 0xff343749.toInt(), paper).apply { setOnClickListener { dismiss() } }
         val submit = button(primary, if (destructive) coral else teal, ink).apply { setOnClickListener { commit() } }
-        actions.addView(cancel, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
+        if (cancel) actions.addView(button("Cancel", 0xff343749.toInt(), paper).apply { setOnClickListener { dismiss() } },
+            LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
         actions.addView(submit, LinearLayout.LayoutParams(0, -2, 1.2f))
         root.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) })
         actionBar = actions

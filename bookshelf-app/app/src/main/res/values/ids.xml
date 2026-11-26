@@ -30,4 +30,6 @@
     <item name="colour_name" type="id" />
     <item name="colour_hex" type="id" />
     <item name="export_data" type="id" />
+    <item name="import_data" type="id" />
+    <item name="undo_import" type="id" />
 </resources>

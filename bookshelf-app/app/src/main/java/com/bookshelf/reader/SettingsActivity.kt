@@ -43,6 +43,12 @@ class SettingsActivity : AppCompatActivity() {
         exporting = true
         whenStoreReady { writeExport(uri) }
     }
+    private lateinit var importFlow: DataImportFlow
+    private lateinit var undoImport: LinearLayout
+    private lateinit var undoImportLabel: TextView
+    private val importData = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) importFlow.cancelled() else importFlow.read(uri)
+    }
     private fun dp(n: Int) = (n * resources.displayMetrics.density + .5f).toInt()
     private fun shape(color: Int, radius: Int = 22, border: Int? = null) = GradientDrawable().apply {
         setColor(color); cornerRadius = dp(radius).toFloat()
@@ -126,14 +132,23 @@ class SettingsActivity : AppCompatActivity() {
         })
         body.addView(colours, lp(gap = 18))
         rebuildColours()
+        importFlow = DataImportFlow(this, settings, scope, { script -> awaitStore(); evaluate(script) }) { refreshUndo(); rebuildColours() }
         val data = card()
         data.addView(text("Your data", 21f).apply { typeface = Typeface.create("serif", Typeface.NORMAL) }, lp(gap = 8))
-        data.addView(text("Save your highlights, notes, bookmarks, reading places, book settings, shelves and annotation colours to a file. The books themselves aren’t included, so keep your EPUB files.", color = muted), lp(gap = 16))
-        data.addView(text("Export data", 16f, teal).apply {
-            id = R.id.export_data; gravity = Gravity.CENTER; minHeight = dp(48); isFocusable = true
+        data.addView(text("Save your highlights, notes, bookmarks, reading places, book settings, shelves and annotation colours to a file, or add them from one. Importing only adds; it never removes anything. The books themselves aren’t included, so keep your EPUB files.", color = muted), lp(gap = 16))
+        fun dataButton(label: String, viewId: Int, action: () -> Unit) = text(label, 16f, teal).apply {
+            id = viewId; gravity = Gravity.CENTER; minHeight = dp(48); isFocusable = true
             background = RippleDrawable(ColorStateList.valueOf(0x24ffffff), shape(0xff343749.toInt()), shape(Color.WHITE))
-            setOnClickListener { startExport() }
-        })
+            setOnClickListener { action() }
+        }
+        data.addView(dataButton("Export data", R.id.export_data) { startExport() }, lp(gap = 12))
+        data.addView(dataButton("Import data", R.id.import_data) { startImport() })
+        undoImport = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        undoImportLabel = text("", 12f, muted)
+        undoImport.addView(dataButton("Undo last import", R.id.undo_import) { importFlow.undo() }, lp().apply { topMargin = dp(12) })
+        undoImport.addView(undoImportLabel, lp().apply { topMargin = dp(8) })
+        data.addView(undoImport)
+        refreshUndo()
         body.addView(data)
         // Same private WebView origin as the reader; no external storage or book
         // files are touched. This applies removals to every book immediately.
@@ -310,8 +325,20 @@ class SettingsActivity : AppCompatActivity() {
     }
     private fun whenStoreReady(action: () -> Unit) { if (colourStoreReady) action() else storeWaiters += action }
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    private suspend fun awaitStore() = suspendCancellableCoroutine { done -> whenStoreReady { if (done.isActive) done.resume(Unit) } }
+    private fun refreshUndo() {
+        val label = importFlow.undoLabel()
+        undoImport.visibility = if (label == null) View.GONE else View.VISIBLE
+        undoImportLabel.text = label.orEmpty()
+    }
+    private fun startImport() {
+        if (exporting || importFlow.busy) return
+        importFlow.begin()
+        try { importData.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }
+        catch (_: android.content.ActivityNotFoundException) { importFlow.cancelled(); toast("No app is available to open files") }
+    }
     private fun startExport() {
-        if (exporting) return
+        if (exporting || importFlow.busy) return
         exporting = true
         try { exportData.launch(DataExport.fileName(System.currentTimeMillis())) }
         catch (_: android.content.ActivityNotFoundException) { exporting = false; toast("No app is available to save the file") }

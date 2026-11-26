@@ -1,0 +1,300 @@
+package com.bookshelf.reader
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.json.JSONTokener
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.IOException
+
+class DataImportTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private val palette = AnnotationPalette.defaults().toString()
+
+    private fun book(id: String, title: String = "Title $id", author: String = "Ann", identifier: String = "urn:$id",
+                     fingerprint: String = "sha256:$id", lastOpened: Long = 0, progress: JSONObject? = null) =
+        DataExport.Book(id, title, author, identifier, fingerprint, lastOpened, progress)
+
+    private fun fileText(books: List<DataExport.Book> = listOf(book("a")), storage: Map<String, Map<String, String>> = emptyMap(),
+                         shelves: List<Shelf> = emptyList(), edit: (JSONObject) -> Unit = {}): String =
+        DataExport.build(books, storage, shelves, palette, 0, "test").also(edit).toString()
+
+    private fun invalid(text: String): String =
+        try { DataImport.parse(text); fail("accepted"); "" } catch (e: DataImport.Invalid) { e.message!! }
+
+    private fun fileBook(id: String, fingerprint: String = "sha256:$id", identifier: String = "urn:$id", title: String = "Title $id",
+                         author: String = "Ann", lastOpened: Long = 0, progress: JSONObject? = null) =
+        DataImport.FileBook(id, title, author, identifier, fingerprint, lastOpened, progress, JSONObject())
+
+    // ---- parse
+
+    @Test fun anExportedFileIsReadBack() {
+        val text = fileText(listOf(book("a", lastOpened = 5, progress = JSONObject().put("chapter", 2)), book("b")),
+            mapOf("a" to mapOf("highlights" to "[]", "theme" to "night")),
+            listOf(Shelf("s1", "Fantasy", mutableListOf("a", "b"))))
+        val data = DataImport.parse(text)
+        assertEquals(listOf("a", "b"), data.books.map { it.id })
+        val a = data.books[0]
+        assertEquals("Title a", a.title); assertEquals("urn:a", a.identifier); assertEquals("sha256:a", a.fingerprint)
+        assertEquals(5, a.lastOpened); assertEquals(2, a.progress!!.getInt("chapter"))
+        assertEquals("night", a.storage.getString("theme"))
+        assertEquals(0, data.books[1].lastOpened); assertNull(data.books[1].progress)
+        assertEquals("Fantasy", data.shelves.single().name); assertEquals(listOf("a", "b"), data.shelves.single().books)
+        assertEquals("1970-01-01T00:00:00Z", data.exported)
+    }
+
+    @Test fun otherFilesAreRefused() {
+        val notOurs = "This isn't a Pensieve data file."
+        assertEquals(notOurs, invalid("not json"))
+        assertEquals(notOurs, invalid("[]"))
+        assertEquals(notOurs, invalid("""{"format":"pensieve.annotations","version":1}"""))
+        assertEquals(notOurs, invalid(fileText { it.put("version", "1") }))
+        assertEquals(notOurs, invalid(fileText { it.remove("books") }))
+        assertEquals("This file was made by a newer version of Pensieve.", invalid(fileText { it.put("version", 2) }))
+        assertEquals("The file's annotation colours are not valid.", invalid(fileText { it.put("palette", JSONObject().put("version", 1)) }))
+    }
+
+    @Test fun aDamagedBookOrShelfRefusesTheWholeFile() {
+        fun books(edit: (JSONObject) -> Unit) = fileText { edit(it.getJSONArray("books").getJSONObject(0)) }
+        assertTrue(invalid(books { it.getJSONObject("storage").put("theme", 3) }).contains("saved data that is not valid"))
+        assertTrue(invalid(books { it.getJSONObject("storage").put("", "x") }).contains("not valid"))
+        assertTrue(invalid(books { it.getJSONObject("storage").put("a\u0001b", "x") }).contains("not valid"))
+        assertTrue(invalid(books { it.put("id", "a:b") }).contains("not valid"))
+        assertTrue(invalid(books { it.put("id", "") }).contains("not valid"))
+        assertTrue(invalid(books { it.remove("fingerprint") }).contains("not valid"))
+        assertTrue(invalid(books { it.put("lastOpened", "yesterday") }).contains("not valid"))
+        assertTrue(invalid(books { it.put("progress", "half") }).contains("not valid"))
+        assertTrue(invalid(books { it.remove("storage") }).contains("not valid"))
+        assertTrue(invalid(fileText(listOf(book("a"), book("a")))).contains("not valid"))
+        assertTrue(invalid(fileText { it.put("shelves", JSONArray().put(JSONObject().put("name", " ").put("books", JSONArray()))) }).contains("Shelf 1"))
+        assertTrue(invalid(fileText { it.put("shelves", JSONArray().put(JSONObject().put("name", "A").put("books", JSONArray().put(3)))) }).contains("“A”"))
+    }
+
+    // ---- match
+
+    @Test fun theSameEditionIsMatchedByFingerprintNotById() {
+        val m = DataImport.match(listOf(fileBook("old-id", fingerprint = "sha256:x")), listOf(book("new-id", fingerprint = "sha256:x"), book("old-id")))
+        assertEquals(DataImport.Kind.SAME, m.single().kind)
+        assertEquals("new-id", m.single().target!!.id)
+    }
+
+    @Test fun anotherEditionOrAMissingBookIsNotMatched() {
+        val library = listOf(book("a", identifier = "isbn-1", fingerprint = "sha256:a"), book("b", title = "The  Dragonbone Chair", author = "Tad Williams"))
+        val m = DataImport.match(listOf(
+            fileBook("a", identifier = "isbn-1", fingerprint = "sha256:other"),
+            fileBook("b2", identifier = "", fingerprint = "sha256:b2", title = "the dragonbone chair", author = "TAD WILLIAMS"),
+            fileBook("c"),
+            fileBook("d", fingerprint = "", identifier = "")), library)
+        assertEquals(listOf(DataImport.Kind.OTHER_EDITION, DataImport.Kind.OTHER_EDITION, DataImport.Kind.MISSING, DataImport.Kind.MISSING), m.map { it.kind })
+        assertEquals("a", m[0].target!!.id); assertEquals("b", m[1].target!!.id)
+    }
+
+    @Test fun twoCopiesAreMatchedByIdOrSkipped() {
+        val library = listOf(book("a", fingerprint = "sha256:x"), book("a-2", fingerprint = "sha256:x"))
+        assertEquals("a-2", DataImport.match(listOf(fileBook("a-2", fingerprint = "sha256:x")), library).single().target!!.id)
+        assertEquals(DataImport.Kind.AMBIGUOUS, DataImport.match(listOf(fileBook("zz", fingerprint = "sha256:x")), library).single().kind)
+        // Two file books for one library book: the one with its id wins.
+        val one = listOf(book("a", fingerprint = "sha256:x"))
+        val m = DataImport.match(listOf(fileBook("a", fingerprint = "sha256:x"), fileBook("a-2", fingerprint = "sha256:x")), one)
+        assertEquals(listOf(DataImport.Kind.SAME, DataImport.Kind.AMBIGUOUS), m.map { it.kind })
+        val neither = DataImport.match(listOf(fileBook("b", fingerprint = "sha256:x"), fileBook("c", fingerprint = "sha256:x")), one)
+        assertEquals(listOf(DataImport.Kind.AMBIGUOUS, DataImport.Kind.AMBIGUOUS), neither.map { it.kind })
+    }
+
+    // ---- colours
+
+    private fun paletteWith(vararg colours: Triple<String, String, String>, rules: JSONObject = JSONObject()) =
+        JSONObject().put("version", 1).put("rules", rules).put("colors", JSONArray().apply {
+            colours.forEach { (id, name, hex) -> put(JSONObject().put("id", id).put("name", name).put("hex", hex)) }
+        })
+
+    @Test fun coloursMapToThisPhonesAndMissingOnesAreAdded() {
+        val phone = paletteWith(Triple("hl-y", "Yellow", "#f7ed7c"), Triple("hl-sea", "Sea", "#44ffc7"), Triple("hl-r", "Red", "#ff0000"),
+            rules = JSONObject().put("hl-old", "hl-r").put("hl-gone", JSONObject.NULL))
+        val file = paletteWith(Triple("hl-y", "Gold", "#ffd700"), Triple("hl-t", "Turquoise", "#44FFC7"), Triple("hl-old", "Old", "#123456"),
+            Triple("hl-gone", "Gone", "#654321"), Triple("hl-new", "New", "#abcdef"))
+        val c = DataImport.colours(phone.toString(), file) { "hl-fresh" }
+        assertEquals(mapOf("hl-y" to "hl-y", "hl-t" to "hl-sea", "hl-old" to "hl-r", "hl-gone" to "hl-fresh", "hl-new" to "hl-new"), c.map)
+        assertEquals(listOf("hl-fresh", "hl-new"), c.added)
+        val result = JSONObject(c.palette!!).getJSONArray("colors")
+        assertEquals(5, result.length())
+        assertEquals("#f7ed7c", result.getJSONObject(0).getString("hex"))   // this phone's colour wins
+        assertEquals("Gone", result.getJSONObject(3).getString("name")); assertEquals("#654321", result.getJSONObject(3).getString("hex"))
+        // Importing again adds nothing: the new colours are now found.
+        val again = DataImport.colours(c.palette, file) { "hl-other" }
+        assertTrue(again.added.isEmpty()); assertNull(again.palette)
+        assertEquals("hl-fresh", again.map["hl-gone"])
+    }
+
+    @Test fun moreThan64ColoursAreRefused() {
+        val phone = paletteWith(*Array(60) { Triple("hl-p$it", "P$it", "#0000%02x".format(it)) })
+        val file = paletteWith(*Array(10) { Triple("hl-f$it", "F$it", "#ff00%02x".format(it)) })
+        try { DataImport.colours(phone.toString(), file) { "hl-x" }; fail() }
+        catch (e: DataImport.Invalid) { assertTrue(e.message!!.contains("64")) }
+    }
+
+    // ---- engine input and scripts
+
+    @Test fun theEngineGetsOnlySameEditionBooksUnderThisPhonesIds() {
+        val fb = DataImport.FileBook("old", "T", "A", "", "sha256:x", 0, null, JSONObject().put("theme", "night"))
+        val matches = listOf(DataImport.Match(fb, DataImport.Kind.SAME, book("new")), DataImport.Match(fileBook("m"), DataImport.Kind.MISSING, null))
+        val data = DataImport.parse(fileText())
+        val colours = DataImport.Colours(mapOf("hl-y" to "hl-y"), null, emptyList())
+        val input = DataImport.planInput(matches, data, colours, """["gone"]""", setOf("new\nh1"))
+        assertEquals("""["gone"]""", input.getJSONArray("removed").toString())
+        assertEquals("""["new\nh1"]""", input.getJSONArray("choices").toString())
+        assertEquals("hl-y", input.getJSONObject("colours").getString("hl-y"))
+        val books = input.getJSONArray("books")
+        assertEquals(1, books.length())
+        assertEquals("new", books.getJSONObject(0).getString("id"))
+        assertEquals("night", books.getJSONObject(0).getJSONObject("storage").getString("theme"))
+        assertEquals("[]", DataImport.planInput(matches, data, colours, "nonsense", emptyList()).getJSONArray("removed").toString())
+    }
+
+    @Test fun scriptsCarryTheirDataAsOneQuotedString() {
+        val input = JSONObject().put("text", "quote \" and </script> and  ")
+        val script = DataImport.planScript(input)
+        assertTrue(script.startsWith("JSON.stringify((()=>{try{return AnnotationTools.importPlan(localStorage,JSON.parse(\""))
+        val quoted = script.substringAfter("JSON.parse(").substringBeforeLast("))}catch")
+        assertEquals(input.toString(), JSONTokener(quoted).nextValue() as String)
+        assertTrue(DataImport.applyScript(JSONArray()).contains("AnnotationTools.applyImport(localStorage,JSON.parse(\"[]\"))"))
+        assertTrue(DataImport.undoScript(JSONObject()).contains("AnnotationTools.undoImport(localStorage,JSON.parse(\"{}\"))"))
+        assertEquals(true, DataImport.answer(JSONObject.quote("""{"ok":true}"""))!!.getBoolean("ok"))
+        assertNull(DataImport.answer(null)); assertNull(DataImport.answer("null")); assertNull(DataImport.answer("\"nope\""))
+    }
+
+    // ---- shelves
+
+    @Test fun shelvesMergeByNameAndNothingIsRemoved() {
+        val phone = listOf(Shelf("s1", "Fantasy ", mutableListOf("x", "a")), Shelf("s100", "Other", mutableListOf("z")))
+        val file = listOf(DataImport.FileShelf("fantasy", listOf("fa", "fb", "unmatched")), DataImport.FileShelf("New one", listOf("fb")),
+            DataImport.FileShelf("Empty", emptyList()))
+        val plan = DataImport.shelves(phone, file, mapOf("fa" to "a", "fb" to "b"), 100)
+        assertEquals(listOf("x", "a", "b"), plan.shelves[0].books)
+        assertEquals(listOf("z"), plan.shelves[1].books)
+        assertEquals(listOf("New one", "Empty"), plan.shelves.drop(2).map { it.name })
+        assertEquals(listOf("s101", "s102"), plan.created)             // s100 is taken
+        assertEquals(listOf("b"), plan.shelves[2].books)
+        assertEquals(listOf("s1" to "b", "s101" to "b"), plan.added)
+        assertTrue(plan.changed)
+        assertEquals(listOf("x", "a"), phone[0].books)                   // the phone's list isn't modified
+        val again = DataImport.shelves(plan.shelves, file, mapOf("fa" to "a", "fb" to "b"), 200)
+        assertFalse(again.changed)
+    }
+
+    @Test fun undoTakesOutOnlyWhatTheImportAdded() {
+        val after = listOf(Shelf("s1", "Fantasy", mutableListOf("x", "a", "b")), Shelf("s101", "New one", mutableListOf("b")),
+            Shelf("s102", "Kept", mutableListOf("b", "later")))
+        val undone = DataImport.undoShelves(after, listOf("s101", "s102"), listOf("s1" to "b", "s101" to "b", "s102" to "b"))
+        assertEquals(listOf(Shelf("s1", "Fantasy", mutableListOf("x", "a")), Shelf("s102", "Kept", mutableListOf("later"))), undone)
+    }
+
+    // ---- fills, progress, preview
+
+    private fun planJson(vararg books: JSONObject, conflicts: JSONArray = JSONArray(), skipped: JSONArray = JSONArray()) =
+        JSONObject().put("ok", true).put("books", JSONArray(books.toList())).put("conflicts", conflicts).put("skipped", skipped)
+            .put("writes", JSONArray()).put("undo", JSONObject())
+
+    private fun result(id: String, opened: Boolean, filled: List<String> = emptyList(), added: Int = 0, notes: Int = 0, present: Int = 0, marks: Int = 0) =
+        JSONObject().put("id", id).put("opened", opened).put("filled", JSONArray(filled))
+            .put("highlights", JSONObject().put("added", added).put("notes", notes).put("present", present).put("conflicts", 0).put("replaced", 0))
+            .put("bookmarks", JSONObject().put("added", marks).put("present", 0))
+
+    @Test fun progressAndLastOpenedAreFilledOnlyForUnopenedBooksThatHaveNone() {
+        val p = JSONObject().put("chapter", 4)
+        val matches = listOf(
+            DataImport.Match(fileBook("a", lastOpened = 7, progress = p), DataImport.Kind.SAME, book("a")),
+            DataImport.Match(fileBook("b", lastOpened = 7, progress = p), DataImport.Kind.SAME, book("b", lastOpened = 3, progress = JSONObject())),
+            DataImport.Match(fileBook("c", lastOpened = 7, progress = p), DataImport.Kind.SAME, book("c")),
+            DataImport.Match(fileBook("d", lastOpened = 7, progress = p), DataImport.Kind.OTHER_EDITION, book("d")))
+        val fills = DataImport.fills(planJson(result("a", false), result("b", false), result("c", true)), matches)
+        assertEquals(mapOf("a" to p.toString()), fills.progress)
+        assertEquals(mapOf("a" to 7L), fills.recency)
+    }
+
+    @Test fun progressFilesStayInsideTheBookFolderAndAreReplacedWhole() {
+        val books = tmp.newFolder("books")
+        assertNull(DataImport.progressFile(books, "../x")); assertNull(DataImport.progressFile(books, "")); assertNull(DataImport.progressFile(books, ".."))
+        val file = DataImport.progressFile(books, "a")!!
+        assertFalse(DataImport.writeProgress(file, """{"chapter":1}"""))   // no book folder
+        file.parentFile!!.mkdirs(); file.writeText("old")
+        val failing = object : BookMetadata.AtomicFiles {
+            override fun writeAndSync(file: File, bytes: ByteArray) { file.writeBytes(bytes.copyOf(3)); throw IOException("disk full") }
+            override fun replace(staged: File, target: File) = true
+        }
+        assertFalse(DataImport.writeProgress(file, """{"chapter":1}""", failing))
+        assertEquals("old", file.readText())
+        assertTrue(DataImport.writeProgress(file, """{"chapter":1}"""))
+        assertEquals(1, JSONObject(file.readText()).getInt("chapter"))
+        assertFalse(File(file.parentFile, "progress.json.tmp").exists())
+    }
+
+    @Test fun thePreviewCountsWhatIsAddedAndListsWhatIsSkipped() {
+        val matches = listOf(
+            DataImport.Match(fileBook("a"), DataImport.Kind.SAME, book("a", title = "Alpha")),
+            DataImport.Match(fileBook("b"), DataImport.Kind.SAME, book("b")),
+            DataImport.Match(fileBook("c", title = "Gamma"), DataImport.Kind.OTHER_EDITION, book("c")),
+            DataImport.Match(fileBook("d", title = "Delta"), DataImport.Kind.MISSING, null),
+            DataImport.Match(fileBook("e", title = "Echo"), DataImport.Kind.AMBIGUOUS, null),
+            DataImport.Match(fileBook("f", title = "Foxtrot"), DataImport.Kind.SAME, book("f")))
+        val conflict = JSONObject().put("key", "a\nh1").put("book", "a").put("text", "words")
+            .put("phone", JSONObject().put("color", "hl-y")).put("imported", JSONObject().put("color", "hl-g"))
+        val plan = planJson(result("a", true, added = 3, notes = 1, present = 2, marks = 1), result("b", false, listOf("theme")),
+            conflicts = JSONArray().put(conflict), skipped = JSONArray().put("f"))
+        val shelves = DataImport.ShelfPlan(emptyList(), listOf("s1"), listOf("s1" to "a", "s1" to "b"))
+        val colours = DataImport.Colours(emptyMap(), "{}", listOf("hl-new"))
+        val p = DataImport.preview(plan, matches, shelves, colours, setOf("a"))
+        assertEquals(2, p.books); assertEquals(3, p.highlights); assertEquals(1, p.notes); assertEquals(1, p.bookmarks)
+        assertEquals(2, p.presentHighlights); assertEquals(0, p.presentBookmarks); assertEquals(2, p.filled)
+        assertEquals("Already on this phone: 2 highlights.", DataImport.present(p))
+        assertEquals("Alpha", p.conflicts.single().book)
+        assertEquals(listOf("Gamma" to "a different edition from the one in your library", "Delta" to "not in your library",
+            "Echo" to "matches more than one book here", "Foxtrot" to "this phone's saved data for it can't be read"), p.skipped)
+        assertEquals(listOf("3 highlights (1 note)", "1 bookmark", "Reading place and settings for 2 books not opened on this phone yet",
+            "1 new shelf", "2 books added to shelves", "1 annotation colour"), DataImport.lines(p))
+        assertFalse(p.nothing)
+        assertEquals(DataImport.lines(p) + "1 highlight replaced by the imported version", DataImport.result(p, 1))
+        assertEquals(DataImport.lines(p), DataImport.result(p, 0))
+        assertEquals("2 books in the file match your library.", DataImport.matched(p))
+    }
+
+    @Test fun aFileAlreadyOnThePhoneHasNothingToImport() {
+        val matches = listOf(DataImport.Match(fileBook("a"), DataImport.Kind.SAME, book("a")))
+        val p = DataImport.preview(planJson(result("a", true, present = 4)), matches,
+            DataImport.ShelfPlan(emptyList(), emptyList(), emptyList()), DataImport.Colours(emptyMap(), null, emptyList()), emptySet())
+        assertTrue(p.nothing)
+        assertTrue(DataImport.lines(p).isEmpty())
+        assertEquals("Already on this phone: 4 highlights.", DataImport.present(p))
+        val marks = DataImport.preview(planJson(result("a", true, present = 1, marks = 0).apply { getJSONObject("bookmarks").put("present", 1) }), matches,
+            DataImport.ShelfPlan(emptyList(), emptyList(), emptyList()), DataImport.Colours(emptyMap(), null, emptyList()), emptySet())
+        assertEquals("Already on this phone: 1 highlight and 1 bookmark.", DataImport.present(marks))
+        val none = DataImport.preview(planJson(result("a", true)), matches,
+            DataImport.ShelfPlan(emptyList(), emptyList(), emptyList()), DataImport.Colours(emptyMap(), null, emptyList()), emptySet())
+        assertNull(DataImport.present(none))
+        assertTrue(DataImport.result(p, 0).isEmpty())
+        assertEquals("1 book in the file matches your library.", DataImport.matched(p))
+    }
+
+    // ---- undo record
+
+    @Test fun theUndoRecordIsReplacedWholeOrNotAtAll() {
+        val file = File(tmp.root, "import-undo.json")
+        val undo = ImportUndo(file)
+        assertNull(undo.read())
+        assertTrue(undo.save(JSONObject().put("time", 1)))
+        assertEquals(1, undo.read()!!.getInt("time"))
+        val failing = object : BookMetadata.AtomicFiles {
+            override fun writeAndSync(file: File, bytes: ByteArray) { file.writeBytes(bytes.copyOf(2)); throw IOException("disk full") }
+            override fun replace(staged: File, target: File) = true
+        }
+        assertFalse(ImportUndo(file, failing).save(JSONObject().put("time", 2)))
+        assertEquals(1, undo.read()!!.getInt("time"))
+        assertFalse(File(tmp.root, "import-undo.json.tmp").exists())
+        file.writeText("{broken"); assertNull(undo.read())
+        assertTrue(undo.clear()); assertFalse(file.exists()); assertTrue(undo.clear())
+    }
+}

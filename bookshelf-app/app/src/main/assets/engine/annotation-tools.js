@@ -89,6 +89,163 @@
     }
     return books;
   }
+  /* Settings' Import data merges an exported file into this phone's storage;
+   * it never deletes and never overwrites a value without a choice.
+   *
+   * importPlan only reads. For each matched book it merges highlights and
+   * bookmarks record by record, and fills in everything else (reading place,
+   * book settings, search history) only for a book never opened on this
+   * phone, and only where the phone has no value. It returns the exact
+   * writes, the conflicts to choose, counts for the preview and what Undo
+   * needs. applyImport writes the plan only if nothing changed meanwhile;
+   * undoImport takes back what an import added or changed, keeping anything
+   * changed since. */
+  const RECORD_KEYS = ['highlights', 'bookmarks'];
+  const isInt = Number.isSafeInteger;
+  const isRecord = r => !!r && typeof r === 'object' && !Array.isArray(r);
+  const validHighlight = h => isRecord(h) && typeof h.id === 'string' && h.id.length > 0 && h.id.length <= 200 &&
+    isInt(h.ch) && isInt(h.start) && isInt(h.end) && typeof h.text === 'string' && h.text.length <= 200000 &&
+    typeof h.color === 'string' && h.color.length <= 100 && (h.pid === undefined || typeof h.pid === 'string') &&
+    (h.note === undefined || h.note === null || (typeof h.note === 'string' && h.note.length <= 200000)) &&
+    (h.style === undefined || h.style === 'highlight' || h.style === 'underline') &&
+    (h.sourceId === undefined || typeof h.sourceId === 'string');
+  const validBookmark = b => isRecord(b) && isInt(b.ch) && (b.y === undefined || typeof b.y === 'number') &&
+    (b.anchor === undefined || b.anchor === null || (isRecord(b.anchor) && typeof b.anchor.offset === 'number')) &&
+    (b.t === undefined || typeof b.t === 'string') && (b.at === undefined || typeof b.at === 'number');
+  // What a reader sees: the same text, note, colour, style and place.
+  const highlightContent = h => JSON.stringify([h.text, h.note || '', h.color, h.style || 'highlight', h.ch, h.pid ?? null, h.start, h.end, !!h.unplaced]);
+  // The same annotation: same id or source id, or exactly the same text position (made separately on each phone).
+  const sameHighlight = (p, f) => p.id === f.id || (!!f.sourceId && p.sourceId === f.sourceId) ||
+    (!f.unplaced && !p.unplaced && p.ch === f.ch && (p.pid ?? null) === (f.pid ?? null) && p.start === f.start && p.end === f.end);
+  // The reader's own rule for "a bookmark is already here".
+  const sameBookmark = (p, f) => p.ch === f.ch && ((f.at !== undefined && p.at === f.at) ||
+    (p.anchor && f.anchor ? Math.abs(p.anchor.offset - f.anchor.offset) < 80 : !p.anchor && !f.anchor && Math.abs((p.y || 0) - (f.y || 0)) < 300));
+  function bookKeys(storage, id) {
+    const prefix = 'hp:' + id + ':', found = {};
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (key && key.startsWith(prefix)) found[key.slice(prefix.length)] = storage.getItem(key);
+    }
+    return found;
+  }
+  function importPlan(storage, input) {
+    purgeRemovedBooks(storage, {takeRemovedBooks: () => JSON.stringify(Array.isArray(input.removed) ? input.removed : [])});
+    const filePalette = palette(input.palette), colours = isRecord(input.colours) ? input.colours : {};
+    const chosen = new Set(Array.isArray(input.choices) ? input.choices : []);
+    const books = [], conflicts = [], writes = [], undo = {keys: [], records: []}, skipped = [];
+    for (const book of input.books) {
+      const name = book.title || book.id;
+      if (typeof book.id !== 'string' || !book.id || book.id.includes(':') || !isRecord(book.storage)) throw Error(`“${name}” is not valid in this file`);
+      const file = book.storage;
+      if (Object.entries(file).some(([k, v]) => typeof k !== 'string' || !k || k.length > 300 || /[\u0000-\u001f]/.test(k) || typeof v !== 'string'))
+        throw Error(`“${name}” has saved data that is not valid`);
+      const parse = (raw, check, what) => {
+        if (raw === undefined) return [];
+        let list; try { list = JSON.parse(raw); } catch (_) { list = null; }
+        if (!Array.isArray(list) || list.length > 100000) throw Error(`“${name}”: its ${what} are not valid`);
+        list.forEach((r, i) => { if (!check(r)) throw Error(`“${name}”: ${what.replace(/s$/, '')} ${i + 1} is not valid`); });
+        return list;
+      };
+      const fileHighlights = migrate(parse(file.highlights, validHighlight, 'highlights'), filePalette)
+        .map(h => Object.prototype.hasOwnProperty.call(colours, h.color) ? {...h, color: colours[h.color]} : h);
+      const fileBookmarks = parse(file.bookmarks, validBookmark, 'bookmarks');
+      const phone = bookKeys(storage, book.id);
+      let phoneHighlights, phoneBookmarks;
+      try {
+        phoneHighlights = phone.highlights == null ? [] : JSON.parse(phone.highlights);
+        phoneBookmarks = phone.bookmarks == null ? [] : JSON.parse(phone.bookmarks);
+        if (!Array.isArray(phoneHighlights) || !Array.isArray(phoneBookmarks) || !phoneHighlights.every(isRecord) || !phoneBookmarks.every(isRecord)) throw Error();
+      } catch (_) { skipped.push(book.id); continue; }
+      const result = {id: book.id, opened: false, filled: [], highlights: {added: 0, notes: 0, present: 0, conflicts: 0, replaced: 0}, bookmarks: {added: 0, present: 0}};
+      // Highlights, record by record.
+      const merged = phoneHighlights.slice(), added = [], replaced = [];
+      for (const f of fileHighlights) {
+        const at = merged.findIndex(p => sameHighlight(p, f));
+        if (at < 0) {
+          merged.push(f); added.push(JSON.stringify(f)); result.highlights.added++;
+          if ((f.note || '').trim()) result.highlights.notes++;
+          continue;
+        }
+        const p = merged[at];
+        if (highlightContent(p) === highlightContent(f)) { result.highlights.present++; continue; }
+        const key = book.id + '\n' + f.id;
+        result.highlights.conflicts++;
+        conflicts.push({key, book: book.id, text: p.text,
+          phone: {color: p.color, style: p.style || 'highlight', note: p.note || ''},
+          imported: {color: f.color, style: f.style || 'highlight', note: f.note || ''}});
+        if (chosen.has(key)) {
+          const next = {...f, id: p.id};
+          replaced.push({before: JSON.stringify(p), after: JSON.stringify(next)});
+          merged[at] = next; result.highlights.replaced++;
+        }
+      }
+      if (added.length || replaced.length) {
+        writes.push({key: 'hp:' + book.id + ':highlights', before: phone.highlights ?? null, after: JSON.stringify(merged)});
+        undo.records.push({key: 'hp:' + book.id + ':highlights', kind: 'highlights', created: phone.highlights == null, added, replaced});
+      }
+      // Bookmarks: added unless one is already at that spot.
+      const marks = phoneBookmarks.slice(), addedMarks = [];
+      for (const f of fileBookmarks) {
+        if (marks.some(p => sameBookmark(p, f))) { result.bookmarks.present++; continue; }
+        marks.push(f); addedMarks.push(JSON.stringify(f)); result.bookmarks.added++;
+      }
+      if (addedMarks.length) {
+        writes.push({key: 'hp:' + book.id + ':bookmarks', before: phone.bookmarks ?? null, after: JSON.stringify(marks)});
+        undo.records.push({key: 'hp:' + book.id + ':bookmarks', kind: 'bookmarks', created: phone.bookmarks == null, added: addedMarks, replaced: []});
+      }
+      // Place, settings and the rest: only for a book never opened here.
+      result.opened = Object.keys(phone).some(k => !RECORD_KEYS.includes(k) && k !== 'word-counts');
+      if (!result.opened) {
+        for (const suffix of Object.keys(file).sort()) {
+          if (RECORD_KEYS.includes(suffix) || suffix === 'word-counts' || phone[suffix] != null) continue;
+          const key = 'hp:' + book.id + ':' + suffix;
+          writes.push({key, before: null, after: file[suffix]}); undo.keys.push({key, before: null, after: file[suffix]});
+          result.filled.push(suffix);
+        }
+      }
+      books.push(result);
+    }
+    return {ok: true, books, skipped, conflicts, writes, undo};
+  }
+  function applyImport(storage, writes) {
+    if (!Array.isArray(writes) || !writes.every(w => isRecord(w) && typeof w.key === 'string' && typeof w.after === 'string' && (w.before === null || typeof w.before === 'string')))
+      return {ok: false, error: 'invalid'};
+    if (writes.some(w => storage.getItem(w.key) !== w.before)) return {ok: false, error: 'changed'};
+    const done = [];
+    try {
+      for (const w of writes) { storage.setItem(w.key, w.after); done.push(w); }
+    } catch (e) {
+      for (const w of done.reverse()) { try { if (w.before === null) storage.removeItem(w.key); else storage.setItem(w.key, w.before); } catch (_) {} }
+      return {ok: false, error: String(e && e.message || e)};
+    }
+    return {ok: true, written: done.length};
+  }
+  function undoImport(storage, undo) {
+    let restored = 0, kept = 0;
+    for (const k of (undo && undo.keys) || []) {
+      const now = storage.getItem(k.key);
+      if (now === k.after) { if (k.before === null) storage.removeItem(k.key); else storage.setItem(k.key, k.before); restored++; }
+      else if (now !== k.before) kept++;
+    }
+    for (const r of (undo && undo.records) || []) {
+      let list; try { list = JSON.parse(storage.getItem(r.key) || '[]'); } catch (_) { list = null; }
+      if (!Array.isArray(list)) { kept += r.added.length + r.replaced.length; continue; }
+      let changed = false;
+      for (const s of r.added) {
+        const at = list.findIndex(x => JSON.stringify(x) === s);
+        if (at >= 0) { list.splice(at, 1); restored++; changed = true; }
+        else kept++;
+      }
+      for (const x of r.replaced) {
+        const at = list.findIndex(y => JSON.stringify(y) === x.after);
+        if (at >= 0) { list[at] = JSON.parse(x.before); restored++; changed = true; }
+        else kept++;
+      }
+      // A list the import created and Undo emptied goes, as it was before.
+      if (changed) { if (r.created && !list.length) storage.removeItem(r.key); else storage.setItem(r.key, JSON.stringify(list)); }
+    }
+    return {ok: true, restored, kept};
+  }
   function normalizer() {
     const parts=[],starts=[],ends=[];let space=false,base=0;
     return {
@@ -250,7 +407,7 @@
     if(!annotations.length) throw Error('No supported annotations found. Use a Pensieve export or Lithium HTML.');
     return validate({format:'pensieve.annotations',version:1,book:{title:doc.querySelector('h1')?.textContent||''},annotations});
   }
-  const api={defaults,palette,migrate,migrateStorage,purgeRemovedBooks,exportBookData,normalizer,normalize,matches,findMatches,validate,exportFile,obsidianCSS,parseFile,hex};
+  const api={defaults,palette,migrate,migrateStorage,purgeRemovedBooks,exportBookData,importPlan,applyImport,undoImport,normalizer,normalize,matches,findMatches,validate,exportFile,obsidianCSS,parseFile,hex};
   host.AnnotationTools=api;
   if(typeof module!=='undefined') module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
