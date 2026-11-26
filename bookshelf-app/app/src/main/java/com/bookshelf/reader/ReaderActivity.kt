@@ -43,6 +43,7 @@ class ReaderActivity : AppCompatActivity() {
     private var bookId: String = ""
     private lateinit var repo: BookRepository
     private val manifestMimes = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val obfuscatedFonts = java.util.concurrent.ConcurrentHashMap<String, List<FontObfuscation.Key>>()
     private val bridge = Bridge()
     private val appSettings by lazy { AppSettings(this) }
     private val originalReader by lazy { appSettings.originalReader }
@@ -73,6 +74,7 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun loadManifestMimes(bookId: String) {        manifestMimes.clear()
+        obfuscatedFonts.clear()
         val booksDirCanonical = File(filesDir.canonicalFile, "books")
         val bookDirCanonical = File(booksDirCanonical, bookId).canonicalFile
         if (!bookDirCanonical.isDirectory) return
@@ -119,6 +121,9 @@ class ReaderActivity : AppCompatActivity() {
                         // can collide with another resource's literal '%' name.
                         manifestMimes[itemFile.path] = mediaType
                     }
+                    // Fonts the publisher scrambled (META-INF/encryption.xml); respond() unscrambles them.
+                    try { obfuscatedFonts.putAll(FontObfuscation.plan(bookDirCanonical, doc)) }
+                    catch (e: Exception) { android.util.Log.w("ReaderActivity", "Failed to read font obfuscation", e) }
                 }
             }
         } catch (e: Exception) {
@@ -286,11 +291,13 @@ class ReaderActivity : AppCompatActivity() {
                 else if (ext == "css" || ext == "js") mime = MIME[ext] ?: mime
                 else if (ext in setOf("png", "jpg", "jpeg", "gif", "webp", "svg", "mp4", "m4v", "webm", "mp3", "m4a", "ogg", "wav", "otf", "ttf", "woff", "woff2")) mime = MIME[ext] ?: mime
             }
-            if (range == null) return WebResourceResponse(mime, null, 200, "OK", mapOf("Content-Length" to f.length().toString(), "Accept-Ranges" to "bytes"), FileInputStream(f))
+            // A publisher-scrambled font is served unscrambled (same length); everything else as stored.
+            fun body(): java.io.InputStream = obfuscatedFonts[f.path]?.let { FontObfuscation.open(f, it) } ?: FileInputStream(f)
+            if (range == null) return WebResourceResponse(mime, null, 200, "OK", mapOf("Content-Length" to f.length().toString(), "Accept-Ranges" to "bytes"), body())
             val size = f.length()
             val span = ByteRanges.parse(range, size)
             if (span == null) return WebResourceResponse(mime, null, 416, "Range Not Satisfiable", mapOf("Content-Range" to "bytes */$size"), java.io.ByteArrayInputStream(ByteArray(0)))
-            return WebResourceResponse(mime, null, 206, "Partial Content", mapOf("Content-Range" to "bytes ${span.start}-${span.end}/$size", "Content-Length" to span.length.toString(), "Accept-Ranges" to "bytes"), ByteRanges.prefix(FileInputStream(f), span.end))
+            return WebResourceResponse(mime, null, 206, "Partial Content", mapOf("Content-Range" to "bytes ${span.start}-${span.end}/$size", "Content-Length" to span.length.toString(), "Accept-Ranges" to "bytes"), ByteRanges.prefix(body(), span.end))
         }
 
         private fun notFound() = WebResourceResponse(
