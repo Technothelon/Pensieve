@@ -14,10 +14,13 @@ import android.webkit.WebViewClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import androidx.webkit.WebViewAssetLoader
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import kotlinx.coroutines.*
 import org.json.JSONObject
 import java.util.UUID
 import java.util.Locale
+import kotlin.coroutines.resume
 
 /** App defaults, separate from each book's Appearance preferences. */
 class SettingsActivity : AppCompatActivity() {
@@ -30,6 +33,16 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var colourRows: LinearLayout
     private lateinit var colourStore: WebView
     private var colourStoreReady = false
+    private val storeWaiters = mutableListOf<() -> Unit>()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var exporting = false
+    // The picker creates the file first; it's filled once the storage page is
+    // ready (after a rotation the page reloads) and removed again on failure.
+    private val exportData = registerForActivityResult(ActivityResultContracts.CreateDocument(DataExport.MIME)) { uri ->
+        if (uri == null) { exporting = false; return@registerForActivityResult }
+        exporting = true
+        whenStoreReady { writeExport(uri) }
+    }
     private fun dp(n: Int) = (n * resources.displayMetrics.density + .5f).toInt()
     private fun shape(color: Int, radius: Int = 22, border: Int? = null) = GradientDrawable().apply {
         setColor(color); cornerRadius = dp(radius).toFloat()
@@ -111,8 +124,17 @@ class SettingsActivity : AppCompatActivity() {
             gravity = Gravity.CENTER; minHeight = dp(48); isFocusable = true
             setOnClickListener { editColour(null) }
         })
-        body.addView(colours)
+        body.addView(colours, lp(gap = 18))
         rebuildColours()
+        val data = card()
+        data.addView(text("Your data", 21f).apply { typeface = Typeface.create("serif", Typeface.NORMAL) }, lp(gap = 8))
+        data.addView(text("Save your highlights, notes, bookmarks, reading places, book settings, shelves and annotation colours to a file. The books themselves aren’t included, so keep your EPUB files.", color = muted), lp(gap = 16))
+        data.addView(text("Export data", 16f, teal).apply {
+            id = R.id.export_data; gravity = Gravity.CENTER; minHeight = dp(48); isFocusable = true
+            background = RippleDrawable(ColorStateList.valueOf(0x24ffffff), shape(0xff343749.toInt()), shape(Color.WHITE))
+            setOnClickListener { startExport() }
+        })
+        body.addView(data)
         // Same private WebView origin as the reader; no external storage or book
         // files are touched. This applies removals to every book immediately.
         val assets = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
@@ -127,7 +149,10 @@ class SettingsActivity : AppCompatActivity() {
                 }
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                     !LocalOnlyWeb.isLocal(request.url.scheme, request.url.host)
-                override fun onPageFinished(view: WebView, url: String?) { colourStoreReady = true }
+                override fun onPageFinished(view: WebView, url: String?) {
+                    colourStoreReady = true
+                    val waiting = storeWaiters.toList(); storeWaiters.clear(); waiting.forEach { it() }
+                }
             }
             loadUrl("https://appassets.androidplatform.net/assets/engine/annotation-store.html")
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
@@ -283,5 +308,55 @@ class SettingsActivity : AppCompatActivity() {
             } catch (_: Exception) { Toast.makeText(this, "Could not remove colour", Toast.LENGTH_LONG).show() }
         }
     }
-    override fun onDestroy() { if(::colourStore.isInitialized) colourStore.destroy(); super.onDestroy() }
+    private fun whenStoreReady(action: () -> Unit) { if (colourStoreReady) action() else storeWaiters += action }
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    private fun startExport() {
+        if (exporting) return
+        exporting = true
+        try { exportData.launch(DataExport.fileName(System.currentTimeMillis())) }
+        catch (_: android.content.ActivityNotFoundException) { exporting = false; toast("No app is available to save the file") }
+    }
+    private suspend fun evaluate(script: String): String? = suspendCancellableCoroutine { done ->
+        colourStore.evaluateJavascript(script) { if (done.isActive) done.resume(it) }
+    }
+    private fun writeExport(uri: android.net.Uri) = scope.launch {
+        var writing = false
+        try {
+            val books = withContext(Dispatchers.IO) {
+                val recency = BookRecency(this@SettingsActivity)
+                BookRepository(this@SettingsActivity).all().map { DataExport.describe(it, recency.time(it.id)) }
+            }
+            val removed = withContext(Dispatchers.IO) { RemovedBooks(this@SettingsActivity).takeJson() }
+            val storage = DataExport.storage(evaluate(DataExport.script(books.map { it.id }, removed)), books.map { it.id }.toSet())
+                ?: error("Storage unavailable")
+            val palette = settings.annotationPalette
+            val summary = withContext(Dispatchers.IO) {
+                val file = DataExport.build(books, storage, ShelfStore(this@SettingsActivity).all(), palette,
+                    System.currentTimeMillis(), BuildConfig.VERSION_NAME)
+                val bytes = file.toString(2).toByteArray(Charsets.UTF_8)
+                writing = true
+                // "wt" truncates a file being replaced; not every provider accepts it.
+                val out = try { contentResolver.openOutputStream(uri, "wt") } catch (_: Exception) { null }
+                    ?: contentResolver.openOutputStream(uri, "w")
+                out?.use { it.write(bytes) } ?: error("No output stream")
+                DataExport.summary(file)
+            }
+            fun count(n: Int, one: String) = "$n $one" + if (n == 1) "" else "s"
+            toast("Data exported: ${count(summary.books, "book")}, ${count(summary.highlights, "highlight")}" +
+                " (${count(summary.notes, "note")}), ${count(summary.bookmarks, "bookmark")}")
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            // A half-written file is removed. Before writing, only the new empty
+            // file is: a file chosen to be replaced keeps its old contents.
+            withContext(NonCancellable + Dispatchers.IO) {
+                try {
+                    val empty = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)
+                        ?.use { it.moveToFirst() && !it.isNull(0) && it.getLong(0) == 0L } == true
+                    if (writing || empty) android.provider.DocumentsContract.deleteDocument(contentResolver, uri)
+                } catch (_: Exception) {}
+            }
+            toast("Could not export data")
+        } finally { exporting = false }
+    }
+    override fun onDestroy() { scope.cancel(); if(::colourStore.isInitialized) colourStore.destroy(); super.onDestroy() }
 }

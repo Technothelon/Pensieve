@@ -29,4 +29,5 @@
     <item name="default_margin_value" type="id" />
     <item name="colour_name" type="id" />
     <item name="colour_hex" type="id" />
+    <item name="export_data" type="id" />
 </resources>

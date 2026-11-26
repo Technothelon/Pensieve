@@ -65,6 +65,30 @@
     for (const k of keys) storage.removeItem(k);
     return keys.length;
   }
+  /* Settings' Export data: each library book's reader data exactly as stored
+   * (hp:<id>:<suffix> → raw string), keyed by book id, then by suffix in
+   * sorted order. Removals still pending (`removed`) are applied first, so a
+   * re-imported book can't carry its removed copy's data into the file.
+   * Left out: word counts, which are rebuilt from the book; the book's own
+   * script storage (book:<id>:…); and app-wide keys, which aren't exported. */
+  function exportBookData(storage, ids, removed) {
+    purgeRemovedBooks(storage, {takeRemovedBooks: () => JSON.stringify(Array.isArray(removed) ? removed : [])});
+    const wanted = new Set((Array.isArray(ids) ? ids : []).filter(id => typeof id === 'string' && id && !id.includes(':')));
+    const found = {};
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i), m = /^hp:([^:]+):(.+)$/.exec(key || '');
+      if (!m || !wanted.has(m[1]) || m[2] === 'word-counts') continue;
+      const value = storage.getItem(key);
+      if (typeof value !== 'string') continue;
+      (found[m[1]] = found[m[1]] || {})[m[2]] = value;
+    }
+    const books = {};
+    for (const id of Object.keys(found).sort()) {
+      books[id] = {};
+      for (const suffix of Object.keys(found[id]).sort()) books[id][suffix] = found[id][suffix];
+    }
+    return books;
+  }
   function normalizer() {
     const parts=[],starts=[],ends=[];let space=false,base=0;
     return {
@@ -226,7 +250,7 @@
     if(!annotations.length) throw Error('No supported annotations found. Use a Pensieve export or Lithium HTML.');
     return validate({format:'pensieve.annotations',version:1,book:{title:doc.querySelector('h1')?.textContent||''},annotations});
   }
-  const api={defaults,palette,migrate,migrateStorage,purgeRemovedBooks,normalizer,normalize,matches,findMatches,validate,exportFile,obsidianCSS,parseFile,hex};
+  const api={defaults,palette,migrate,migrateStorage,purgeRemovedBooks,exportBookData,normalizer,normalize,matches,findMatches,validate,exportFile,obsidianCSS,parseFile,hex};
   host.AnnotationTools=api;
   if(typeof module!=='undefined') module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
