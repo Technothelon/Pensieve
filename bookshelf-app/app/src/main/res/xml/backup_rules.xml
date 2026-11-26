@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Auto Backup on Android 11 and lower. Imported books (files/books, hundreds
+     of MB) can be re-imported from the reader's own EPUB files, and they push
+     the app far past Auto Backup's 25 MB limit, which skips the whole app.
+     Everything else stays in: the reader's WebView storage (highlights, notes,
+     bookmarks, positions, per-book settings), shelves, preferences. -->
+<full-backup-content>
+    <exclude domain="file" path="books/" />
+</full-backup-content>

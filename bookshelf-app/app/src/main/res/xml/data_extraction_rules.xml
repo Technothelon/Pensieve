@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later. Cloud backup leaves out the imported books, as in
+     backup_rules.xml: they can be re-imported, and with them the app exceeds the
+     25 MB cloud limit and nothing is backed up. Device-to-device transfer has
+     no such limit, so it has no rules and moves everything, books included. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="books/" />
+    </cloud-backup>
+</data-extraction-rules>
