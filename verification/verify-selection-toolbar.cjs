@@ -11,7 +11,12 @@ fs.mkdirSync(out, { recursive: true });
 const priorReader = process.env.SOL_READER_REF ? execFileSync('git', ['show', `${process.env.SOL_READER_REF}:HP-Library/reader.js`], {cwd:root}) : null;
 const chapter = `<!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Toolbar fixture</title></head><body>
   ${Array.from({length: 24}, (_, i) => `<p id="p${i}">${('Selection toolbar behavior with ordinary readable prose and enough text to span several lines. ').repeat(8)}</p>`).join('\n')}
+  <p id="words">They couldn’t agree on a well-known answer.</p>
   </body></html>`;
+// select() takes 100 characters, which ends inside "Selec|tion". The reader
+// saves whole words (104 characters) and leaves the native selection at 100;
+// after a colour choice it re-selects the saved range, so it reads 104.
+const SNAPPED_100 = 104;
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://localhost');
   if (u.pathname.startsWith('/__selection/book/')) {
@@ -134,7 +139,7 @@ async function trackWheelFrames(page) {
       await page.evaluate(()=>{clearTimeout(tbTimer);hideToolbarNow()});await page.waitForTimeout(400);
       await select(page);
       await button(page,'hl-g');let s=await inspect(page);
-      check(!s.hidden&&s.active&&s.selected.length===100&&s.highlights.length===1, `${prefix}: color click saves one highlight while preserving toolbar and native selection`,s);
+      check(!s.hidden&&s.active&&s.selected.length===SNAPPED_100&&s.highlights.length===1, `${prefix}: color click saves one highlight while preserving toolbar and native selection`,s);
       check(s.color==='hl-g'&&s.pressed.includes('hl-g'),`${prefix}: active swatch and preview update`,s);
       await button(page,'hl-b');s=await inspect(page);
       check(!s.hidden&&s.active&&s.color==='hl-b'&&s.highlights.length===1,`${prefix}: repeated color changes stay in the same selection`,s);
@@ -143,7 +148,7 @@ async function trackWheelFrames(page) {
         if(!sel.isCollapsed){const r=sel.getRangeAt(0);sel.collapse(r.startContainer,r.startOffset);}
         document.querySelector('#sel-bar [data-selact="hl-b"]').click();
       });await page.waitForTimeout(160);s=await inspect(page);
-      check(!s.hidden&&s.active&&s.selected.length===100,`${prefix}: color click restores a range collapsed by iframe focus`,s);
+      check(!s.hidden&&s.active&&s.selected.length===SNAPPED_100,`${prefix}: color click restores a range collapsed by iframe focus`,s);
       await outside(page);s=await inspect(page);
       check(s.hidden&&!s.pending&&s.highlights.length===1&&s.highlights[0].color==='hl-b',`${prefix}: outside tap closes without duplicating the chosen highlight`,s);
 
@@ -272,6 +277,61 @@ async function trackWheelFrames(page) {
       await page.evaluate(()=>finalizeSelection('discard'));
       check(errors.length===0,`${prefix}: no reader errors`,errors);
       await context.close();
+    }
+    // Whole words: a selection end inside a word moves out to that word's edge,
+    // so a saved highlight never splits a word (which re-flows hyphenated text).
+    {
+      const page=await browser.newPage({viewport:{width:412,height:732}});
+      const errors=[];page.on('pageerror', e=>errors.push(e.stack || String(e)));
+      await page.addInitScript(()=>localStorage.setItem('hp:book:flow','scroll'));
+      const prefix='HP-Library/whole words';
+      await page.goto(`http://127.0.0.1:${server.address().port}/HP-Library/reader.html?book=book&root=/__selection/`);
+      await page.waitForFunction(()=>typeof curFrame==='function'&&curFrame()?._readerReady&&!activeNavigation);
+      await page.evaluate(()=>{clearTimeout(tbTimer);hideToolbarNow()});await page.waitForTimeout(400);
+      const pick=async(id,from,to)=>{
+        await page.evaluate(({id,from,to})=>{
+          finalizeSelection('discard');for(const h of highlights)removeHlSpan(h.id);highlights=[];saveHighlights();
+          const doc=curFrame().contentDocument,p=doc.getElementById(id);p.scrollIntoView({block:'center'});
+          const node=[...ReadingLayout.textNodes(doc)].find(n=>p.contains(n));
+          const range=doc.createRange();range.setStart(node,from);range.setEnd(node,to);
+          const sel=doc.getSelection();sel.removeAllRanges();sel.addRange(range);
+        },{id,from,to});
+        await page.waitForTimeout(400);
+        return page.evaluate(()=>({pending:pendingSel?.text??null,selected:curFrame().contentDocument.getSelection().toString(),hidden:selBar.hidden,mode:barMode}));
+      };
+      let w=await pick('p2',0,100);
+      check(w.pending==='Selection toolbar behavior with ordinary readable prose and enough text to span several lines. Selection'&&!w.hidden&&w.mode==='sel',
+        `${prefix}: an end inside a word moves to the end of that word`,w);
+      check(w.selected.length===100,`${prefix}: the native selection is left as it was made, so Android keeps its handles`,w);
+      const saved=await page.evaluate(()=>{finalizeSelection('commit');return highlights.map(h=>h.text)});
+      check(saved.length===1&&saved[0].endsWith('lines. Selection'),`${prefix}: the confirmed highlight holds the whole word`,saved);
+      w=await pick('p2',3,26);
+      check(w.pending==='Selection toolbar behavior',`${prefix}: a start inside a word moves back to the word's beginning`,w);
+      w=await pick('p2',10,17);
+      check(w.pending==='toolbar'&&w.selected==='toolbar',`${prefix}: a selection already on word edges is left as it is`,w);
+      w=await pick('words',5,11);
+      check(w.pending==='couldn’t',`${prefix}: an apostrophe inside a word belongs to the word`,w);
+      w=await pick('words',25,29);
+      check(w.pending==='well',`${prefix}: a hard hyphen is a word edge, so "well" of "well-known" stays "well"`,w);
+      w=await pick('words',25,32);
+      check(w.pending==='well-known',`${prefix}: only the word the end falls in is completed`,w);
+      const kept=await page.evaluate(async()=>{
+        finalizeSelection('discard');for(const h of highlights)removeHlSpan(h.id);highlights=[];saveHighlights();
+        const doc=curFrame().contentDocument,p=doc.getElementById('p2');
+        const node=[...ReadingLayout.textNodes(doc)].find(n=>p.contains(n));
+        const r=doc.createRange();r.setStart(node,3);r.setEnd(node,100);
+        const {start,end}=getRangeOffsets(doc,r);
+        const h={id:'hnmid',ch:current,pid:'document',start,end,text:r.toString(),color:'hl-y',style:'highlight'};
+        highlights.push(h);saveHighlights();await renderHighlights(doc);
+        activeHlId=selectedHlId=h.id;barMode='hl';restoreToolbarSelection(doc);showSelBar(getHighlightVisibleRect(doc,h.id),'hl');
+        await new Promise(r=>setTimeout(r,400));
+        const out={mode:barMode,pending:!!pendingSel,active:activeHlId,selected:doc.getSelection().toString(),text:h.text,count:highlights.length};
+        finalizeSelection('discard');return out;
+      });
+      check(kept.mode==='hl'&&!kept.pending&&kept.active==='hnmid'&&kept.selected===kept.text&&kept.count===1,
+        `${prefix}: a saved highlight that starts and ends inside words keeps its own range when selected`,kept);
+      check(errors.length===0,`${prefix}: no reader errors`,errors);
+      await page.close();
     }
   } finally {
     fs.writeFileSync(path.join(out,'browser-results.json'),JSON.stringify({passed,failed,results},null,2));

@@ -141,9 +141,10 @@ async function styleState(page) {
    check(await page.locator('#annotations-export,#annotations-import').count()===0,`${prefix}: reader drawer has no import/export actions`);
    await legacyStyleChecks(page,prefix);
    await page.evaluate(()=>{clearTimeout(tbTimer);hideToolbarNow()});await page.waitForTimeout(400);
-   await select(page);await button(page,'underline');let s=await inspect(page);
+   // select() takes 100 characters, ending inside "Selec|tion"; the reader widens it to the whole word (104).
+  await select(page);await button(page,'underline');let s=await inspect(page);
    const underline=await page.evaluate(()=>({styles:[...curFrame().contentDocument.querySelectorAll('.hp-hl')].map(n=>({background:n.style.background,decoration:n.style.textDecorationLine,color:n.style.textDecorationColor})),h:highlights[0],range:curFrame().contentDocument.getSelection().toString()}));
-   check(underline.h?.style==='underline'&&underline.styles.length&&underline.styles.every(n=>n.decoration==='underline'&&n.background==='transparent')&&underline.range.length===100,`${prefix}: real selected text becomes an underline without losing its range`,underline);
+   check(underline.h?.style==='underline'&&underline.styles.length&&underline.styles.every(n=>n.decoration==='underline'&&n.background==='transparent')&&underline.range.length===104,`${prefix}: real selected text becomes an underline without losing its range`,underline);
    await button(page,'hl-p');s=await inspect(page);
    check(s.highlights.length===1&&s.highlights[0].style==='underline'&&s.color==='hl-p'&&!s.hidden,`${prefix}: recolouring an underline retains the annotation and toolbar`,s);
    await page.evaluate(()=>{highlights[0].note='A literal <script> tag & emoji 🟩\nSecond line.';saveHighlights();restyleHl(highlights[0]);});

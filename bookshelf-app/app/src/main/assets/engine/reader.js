@@ -3947,6 +3947,47 @@ function captureSelection() {
   if (end <= start) return null;
   return { ch: current, pid: 'document', start, end, text, style:lastAnnotationStyle, range: range.cloneRange() };
 }
+/* Whole words only. Chrome lets a handle stop inside a word where automatic
+ * hyphenation broke it across two lines. Saving such a range splits the word
+ * between elements, Chrome stops hyphenating it, and the paragraph re-flows:
+ * the page below jumps a line (justified, hyphenated HP books). An end inside
+ * a word moves out to that word's edge in what the bar acts on and saves.
+ * The native selection is left alone: changing it from script takes away
+ * Android's selection handles (seen on the phone, 28 Nov). */
+const __wordSegmenter = (() => {
+  try { return new Intl.Segmenter(undefined, { granularity: "word" }); } catch (_) { return null; }
+})();
+function snapSelectionToWords(doc, s) {
+  if (!s || !__wordSegmenter || !doc) return s;
+  const R = 48, want = [[Math.max(0, s.start - R), s.start + R], [Math.max(0, s.end - R), s.end + R]];
+  const parts = [[], []];
+  let base = 0;
+  for (const n of ReadingLayout.textNodes(doc)) {
+    const len = n.length, next = base + len;
+    for (let i = 0; i < 2; i++) {
+      const [a, b] = want[i];
+      if (next > a && base < b) parts[i].push(n.data.slice(Math.max(0, a - base), Math.min(len, b - base)));
+    }
+    base = next;
+    if (base >= want[1][1]) break;
+  }
+  // The word around a boundary, when the boundary falls strictly inside it.
+  const wordAround = (i, at) => {
+    const text = parts[i].join(""), p = at - want[i][0];
+    if (p <= 0 || p >= text.length) return null;
+    const seg = __wordSegmenter.segment(text).containing(p);
+    return seg && seg.isWordLike && seg.index < p ? { start: want[i][0] + seg.index, end: want[i][0] + seg.index + seg.segment.length } : null;
+  };
+  const first = wordAround(0, s.start), last = wordAround(1, s.end);
+  const start = first ? first.start : s.start, end = last ? last.end : s.end;
+  if (start === s.start && end === s.end) return s;
+  const range = ReadingLayout.rangeAt(doc, start, end - start);
+  if (!range) return s;
+  // The added letters sit inside one word, so they join the selected text as they are.
+  const piece = (i, a, b) => parts[i].join("").slice(a - want[i][0], b - want[i][0]);
+  const text = piece(0, start, s.start) + s.text + piece(1, s.end, end);
+  return { ...s, start, end, text, range };
+}
 function paintTextHighlight(doc,h) {
   const pending=AnnotationRenderer.pending(doc);
   AnnotationRenderer.cancel(doc);
@@ -4430,15 +4471,19 @@ function wireSelection(doc) {
   }
   function settleSelection() {
     if (isPointerDown || isSelBarScrolling(doc) || doc !== curFrame()?.contentDocument) return;
-    const s = captureSelection();
+    let s = captureSelection();
     if(s && window.PensieveAnnotations?.attachSelection(s)) return;
     if (s) {
       const h = activeHlId && selectedHlId === activeHlId ? highlights.find(h => h.id === activeHlId) : null;
       // Recoloring/focus restoration keeps the same saved highlight selected;
       // its queued selectionchange must not open a second pending selection.
       if (h && h.ch === s.ch && h.start === s.start && h.end === s.end) return;
-      if (pendingSel && pendingSel.ch === s.ch && pendingSel.start === s.start && pendingSel.end === s.end &&
-          pendingSel.range?.startContainer.ownerDocument === doc) return;
+      const shown = x => pendingSel && pendingSel.ch === x.ch && pendingSel.start === x.start && pendingSel.end === x.end &&
+          pendingSel.range?.startContainer.ownerDocument === doc;
+      if (shown(s)) return;
+      // After the saved-highlight check, so a saved range is never widened.
+      s = snapSelectionToWords(doc, s);
+      if (shown(s)) return;
       pendingSel = s;
       pendingSel.color = lastHighlightColor;
       barMode = "sel";
