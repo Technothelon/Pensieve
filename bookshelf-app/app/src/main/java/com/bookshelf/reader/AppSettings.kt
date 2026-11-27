@@ -4,7 +4,11 @@ import android.content.Context
 
 /** Global defaults. Explicit per-book choices remain in the reader's own store. */
 class AppSettings(context: Context) {
-    companion object { private val paletteLock = Any() }
+    companion object {
+        private val paletteLock = Any()
+        /** The reader's Text size steps: 80% to 250% in 10% steps. */
+        fun textSize(percent: Int): Int = (percent.coerceIn(80, 250) + 5) / 10 * 10
+    }
     private val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
     var originalReader: Boolean
         get() = prefs.getBoolean("original_reader", false)
@@ -12,6 +16,10 @@ class AppSettings(context: Context) {
     var defaultMargin: Float
         get() = prefs.getFloat("default_margin", 5f).coerceIn(0f, 10f)
         set(value) { prefs.edit().putFloat("default_margin", value.coerceIn(0f, 10f)).apply() }
+    /** Text size in percent for books with no saved size of their own. */
+    var defaultTextSize: Int
+        get() = textSize(prefs.getInt("default_text_size", 100))
+        set(value) { prefs.edit().putInt("default_text_size", textSize(value)).apply() }
     var annotationPalette: String
         get() = prefs.getString("annotation_palette", null)?.let {
             try { AnnotationPalette.validated(it).toString() } catch (_: Exception) { null }

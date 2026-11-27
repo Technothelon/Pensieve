@@ -337,6 +337,10 @@ class ReaderActivity : AppCompatActivity() {
         @JavascriptInterface
         fun getDefaultMarginPercent(): Double = appSettings.defaultMargin.toDouble()
 
+        /** Text size (1 = 100%) for a book with no saved size of its own. */
+        @JavascriptInterface
+        fun getDefaultFontScale(): Double = appSettings.defaultTextSize / 100.0
+
         /** Books removed since a page last asked; the engine deletes their data. */
         @JavascriptInterface
         fun takeRemovedBooks(): String = RemovedBooks(this@ReaderActivity).takeJson()

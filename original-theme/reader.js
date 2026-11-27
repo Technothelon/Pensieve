@@ -271,7 +271,17 @@ let spineGuid = {};             // opf itemref id -> spine index
 let spineFile = {};             // spine index -> file name (for search jumps)
 let tocTitles = {};             // href -> title
 let current = -1;
-let fontScale = parseFloat(localStorage.getItem(K("font-scale")) || "1");
+// Read the app's default text size once. A size saved for this book wins;
+// using the default never stamps it into that book's preferences.
+let fontScale = 1;
+if (NATIVE && typeof NATIVE.getDefaultFontScale === "function") {
+  try {
+    const defaultScale = Number(NATIVE.getDefaultFontScale());
+    if (Number.isFinite(defaultScale)) fontScale = Math.max(0.8, Math.min(2.5, Math.round(defaultScale * 10) / 10));
+  } catch (_) {}
+}
+const savedFontScale = parseFloat(localStorage.getItem(K("font-scale")));
+if (Number.isFinite(savedFontScale)) fontScale = savedFontScale;
 const THEMES = ["day", "sepia", "night"];
 let theme = localStorage.getItem(K("theme")) || "day";
 

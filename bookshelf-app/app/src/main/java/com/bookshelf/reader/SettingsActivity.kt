@@ -122,6 +122,39 @@ class SettingsActivity : AppCompatActivity() {
             setOnClickListener { settings.defaultMargin = 5f; slider.progress = 10; label(5f) }
         })
         body.addView(margin, lp(gap = 18))
+        val size = card()
+        size.addView(text("Default text size", 21f).apply { typeface = Typeface.create("serif", Typeface.NORMAL) }, lp(gap = 8))
+        size.addView(text("Used when a book has no saved text size. A size you set in that book’s Appearance menu takes priority.", color = muted), lp(gap = 20))
+        val sizeValue = text("", 30f, teal).apply { id = R.id.default_text_size_value; gravity = Gravity.CENTER }
+        fun sizeLabel(n: Int) { sizeValue.text = String.format(Locale.getDefault(), "%d%%", n) }
+        sizeLabel(settings.defaultTextSize)
+        size.addView(sizeValue, lp(gap = 12))
+        val sizeSlider = SeekBar(this).apply {
+            id = R.id.default_text_size; max = 17; progress = (settings.defaultTextSize - 80) / 10
+            progressTintList = ColorStateList.valueOf(teal); thumbTintList = ColorStateList.valueOf(teal)
+            progressBackgroundTintList = ColorStateList.valueOf(0xff53566d.toInt())
+            contentDescription = "Default text size"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val n = 80 + progress * 10
+                    sizeLabel(n)
+                    if (fromUser) settings.defaultTextSize = n
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        }
+        size.addView(sizeSlider, lp(dp(48)))
+        val sizeEnds = LinearLayout(this)
+        sizeEnds.addView(text("80%", 12f, muted), LinearLayout.LayoutParams(0, -2, 1f))
+        sizeEnds.addView(text("250%", 12f, muted).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(0, -2, 1f))
+        size.addView(sizeEnds, lp(gap = 20))
+        size.addView(text("Reset to 100%", 14f, teal).apply {
+            gravity = Gravity.CENTER; minHeight = dp(48); isFocusable = true
+            background = RippleDrawable(ColorStateList.valueOf(0x24ffffff), shape(0xff343749.toInt()), shape(Color.WHITE))
+            setOnClickListener { settings.defaultTextSize = 100; sizeSlider.progress = 2; sizeLabel(100) }
+        })
+        body.addView(size, lp(gap = 18))
         val colours = card()
         colours.addView(text("Annotation colours", 21f), lp(gap = 8))
         colours.addView(text("Lithium’s six default colours, plus Pink. Edit a colour to recolour all annotations using it across your books.", color = muted), lp(gap = 16))

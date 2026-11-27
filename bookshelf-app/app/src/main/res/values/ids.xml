@@ -27,6 +27,8 @@
     <item name="reader_original" type="id" />
     <item name="default_margin" type="id" />
     <item name="default_margin_value" type="id" />
+    <item name="default_text_size" type="id" />
+    <item name="default_text_size_value" type="id" />
     <item name="colour_name" type="id" />
     <item name="colour_hex" type="id" />
     <item name="export_data" type="id" />
