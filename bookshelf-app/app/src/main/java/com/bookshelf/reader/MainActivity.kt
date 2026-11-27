@@ -10,6 +10,7 @@ import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.content.res.ColorStateList
+import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -63,6 +64,8 @@ class MainActivity : AppCompatActivity() {
     private var selectedId: String? = null
     private var searchVisible = false
     private var gridMode = false
+    /** Ink's Library shows a grid or a ruled list, as on its board; Paper's is always the list. */
+    private var inkList = false
     private var gridAnchorId: String? = null
     private var gridAnchorOffset = 0
     private var gridAnchorColumns = 0
@@ -114,7 +117,9 @@ class MainActivity : AppCompatActivity() {
         shelfStore = ShelfStore(this)
         recency = BookRecency(this)
         sortOrder = getSharedPreferences("shelf", MODE_PRIVATE).getString("sort", "recent") ?: "recent"
-        gridMode = getSharedPreferences("shelf", MODE_PRIVATE).getString("library_view", "covers") == "grid"
+        // Ink and Paper have no cover carousel: their Library is a grid or a list. Classic keeps its own choice.
+        gridMode = boards || getSharedPreferences("shelf", MODE_PRIVATE).getString("library_view", "covers") == "grid"
+        inkList = getSharedPreferences("shelf", MODE_PRIVATE).getString("ink_library_view", "grid") == "list"
         gridAnchorId = savedInstanceState?.getString("gridAnchor")
         gridAnchorOffset = savedInstanceState?.getInt("gridOffset") ?: 0
         gridAnchorColumns = savedInstanceState?.getInt("gridColumns") ?: 0
@@ -203,11 +208,33 @@ class MainActivity : AppCompatActivity() {
         contentDescription = "Cover of ${book.meta.title}"
         bindCover(this, book)
     }
+    /** The boards' covers stand off the page on a soft shadow; Ink's also carry a faint light edge. */
+    private fun liftCover(view: ImageView, radius: Int, small: Boolean = false) {
+        if (!boards) return
+        // A tappable cover keeps its ripple, whose shape gives the same outline.
+        if (view.background !is RippleDrawable) view.background = shape(t.coverWash, radius)
+        view.clipToOutline = true
+        view.elevation = dp(if (small) 2 else if (ink) 10 else 7).toFloat()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            view.outlineAmbientShadowColor = Color.BLACK; view.outlineSpotShadowColor = Color.BLACK
+        }
+        if (ink && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) view.foreground = shape(Color.TRANSPARENT, radius, 0x14ffffff)
+    }
     private fun bindCover(view: ImageView, book: LibraryBook) {
         view.tag = book.meta.id
-        view.setImageResource(R.drawable.ic_library)
-        view.imageTintList = ColorStateList.valueOf(t.sub)
-        val file = book.meta.cover ?: return
+        val file = book.meta.cover
+        if (boards) {
+            // Ink and Paper: a cover fills its frame as on the boards, and a book without one
+            // gets a typeset cover; one still loading shows the frame's own wash.
+            view.scaleType = ImageView.ScaleType.CENTER_CROP
+            view.imageTintList = null
+            if (file == null) view.setImageDrawable(TypesetCover(book.meta.title, book.meta.author, t.title(this), t.medium(this)))
+            else view.setImageDrawable(null)
+        } else {
+            view.setImageResource(R.drawable.ic_library)
+            view.imageTintList = ColorStateList.valueOf(t.sub)
+        }
+        if (file == null) return
         val cached = covers.get(file.absolutePath)
         if (cached != null) { view.imageTintList = null; view.setImageBitmap(cached); return }
         scope.launch {
@@ -222,6 +249,9 @@ class MainActivity : AppCompatActivity() {
             }
             if (bmp != null) covers.put(file.absolutePath, bmp)
             if (view.tag == book.meta.id && bmp != null) { view.imageTintList = null; view.setImageBitmap(bmp) }
+            // A cover file that won't decode is drawn as a book without one.
+            else if (view.tag == book.meta.id && boards)
+                view.setImageDrawable(TypesetCover(book.meta.title, book.meta.author, t.title(this@MainActivity), t.medium(this@MainActivity)))
         }
     }
 
@@ -275,7 +305,9 @@ class MainActivity : AppCompatActivity() {
             if (boards) setBackgroundColor(t.ground)
             else { background = shape(t.bar, 40); setPadding(dp(8), dp(6), dp(8), dp(6)); elevation = dp(6).toFloat() }
         }
-        val destinations = listOf(Triple("home", "Home", R.drawable.ic_home), Triple("library", "Library", R.drawable.ic_library), Triple("shelves", "Shelves", R.drawable.ic_shelves), Triple("settings", "Settings", R.drawable.ic_settings))
+        val destinations = if (boards) listOf(Triple("home", "Home", R.drawable.ic_board_home), Triple("library", "Library", R.drawable.ic_board_library),
+                Triple("shelves", "Shelves", R.drawable.ic_board_shelves), Triple("settings", "Settings", R.drawable.ic_board_settings))
+            else listOf(Triple("home", "Home", R.drawable.ic_home), Triple("library", "Library", R.drawable.ic_library), Triple("shelves", "Shelves", R.drawable.ic_shelves), Triple("settings", "Settings", R.drawable.ic_settings))
         for ((key, label, drawable) in destinations) {
             val tab = column().apply {
                 gravity = Gravity.CENTER; setPadding(dp(2), dp(4), dp(2), dp(4))
@@ -297,7 +329,7 @@ class MainActivity : AppCompatActivity() {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, lp(-1, dp(18)))
             nav[key] = tab; navIcons[key] = image
-            navigation.addView(tab, if (landscape) lp(dp(70), dp(70)) else LinearLayout.LayoutParams(0, dp(if (boards) 70 else 66), 1f))
+            navigation.addView(tab, if (landscape) lp(dp(70), dp(70)) else LinearLayout.LayoutParams(0, dp(if (boards) 74 else 66), 1f))
         }
         if (boards) {
             root.addView(View(this).apply { setBackgroundColor(t.hairline) }, if (landscape) LinearLayout.LayoutParams(dp(1), -1) else LinearLayout.LayoutParams(-1, dp(1)))
@@ -327,7 +359,7 @@ class MainActivity : AppCompatActivity() {
                 }, null, null, null)
             }
         }
-        if (paper) galleryPage.addView(searchInput, lp(-1, dp(44), 4).apply { marginStart = dp(20); marginEnd = dp(20); topMargin = dp(4) })
+        if (paper) galleryPage.addView(searchInput, lp(-1, dp(44), 4).apply { marginStart = dp(20); marginEnd = dp(20); topMargin = dp(12) })
         else galleryPage.addView(searchInput, lp(-1, dp(48), 8).apply { marginStart = dp(18); marginEnd = dp(18) })
         searchInput.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable?) { if (::galleryAdapter.isInitialized && dataLoaded) updateGallery() }
@@ -362,13 +394,17 @@ class MainActivity : AppCompatActivity() {
             sortRow.addView(sortButton, lp(-2, dp(44)))
         }
         val viewSwitch = row().apply { if (!boards) background = shape(t.bar, 22) }
-        coverViewButton = icon(R.drawable.ic_cover_view, "Cover view") { setLibraryView(false) }.apply { id = R.id.library_cover_view }
-        // Paper's second view is a list, as on its Library board; the others use a grid.
-        gridViewButton = icon(if (paper) R.drawable.ic_list else R.drawable.ic_grid, if (paper) "List view" else "Grid view") { setLibraryView(true) }
+        // Ink's board offers a grid and a list; Classic its cover carousel and a grid.
+        coverViewButton = icon(if (ink) R.drawable.ic_board_grid else R.drawable.ic_cover_view, if (ink) "Show as grid" else "Cover view") {}
+            .apply { id = R.id.library_cover_view }
+        gridViewButton = icon(if (ink) R.drawable.ic_list else R.drawable.ic_grid, if (ink) "Show as list" else "Grid view") {}
             .apply { id = R.id.library_grid_view }
         viewSwitch.addView(coverViewButton, lp(dp(44), dp(44)))
         viewSwitch.addView(gridViewButton, lp(dp(44), dp(44)))
-        sortRow.addView(viewSwitch, lp(-2, dp(44)).apply { marginStart = dp(6) })
+        // Paper's Library is only the list; its sort row names the column on the right instead.
+        if (paper) sortRow.addView(text("Progress", 12f, t.sub).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO },
+            lp(-2, -2).apply { marginEnd = dp(8) })
+        else sortRow.addView(viewSwitch, lp(-2, dp(44)).apply { marginStart = dp(6) })
         if (landscape) {
             val controls = row()
             controls.addView(scroller, LinearLayout.LayoutParams(0, dp(42), 1f))
@@ -444,8 +480,7 @@ class MainActivity : AppCompatActivity() {
             }
             override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
                 super.onSizeChanged(w, h, oldw, oldh)
-                val minimum = (dp(if (ink) 100 else 148) * resources.configuration.fontScale.coerceAtLeast(1f)).toInt()
-                val columns = if (paper) 1 else ((w - paddingLeft - paddingRight) / minimum.coerceAtLeast(1)).coerceIn(1, 6)
+                val columns = gridColumns(w)
                 val manager = layoutManager as? GridLayoutManager ?: return
                 if (gridAnchorColumns > 0 && gridAnchorColumns != columns) gridAnchorOffset = 0
                 gridAnchorColumns = columns
@@ -457,13 +492,9 @@ class MainActivity : AppCompatActivity() {
         }.apply {
             id = R.id.book_grid; layoutManager = GridLayoutManager(this@MainActivity, 2)
             clipToPadding = false; itemAnimator = null
-            // Ink: 20 dp edges, 14 dp between columns and 22 dp between rows, as on its board.
-            // Paper: one ruled row per book, on the page's 20 dp edges.
-            if (ink) setPadding(dp(13), dp(8), dp(13), dp(20)) else if (paper) setPadding(dp(20), 0, dp(20), dp(20))
-            else setPadding(dp(12), dp(8), dp(12), dp(20))
             if (!paper) addItemDecoration(object : RecyclerView.ItemDecoration() {
                 override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
-                    if (ink) outRect.set(dp(7), 0, dp(7), dp(22)) else outRect.set(dp(6), 0, dp(6), dp(18))
+                    if (ink && inkList) outRect.setEmpty() else if (ink) outRect.set(dp(7), 0, dp(7), dp(22)) else outRect.set(dp(6), 0, dp(6), dp(18))
                 }
             })
             addOnScrollListener(object : RecyclerView.OnScrollListener() {
@@ -473,6 +504,7 @@ class MainActivity : AppCompatActivity() {
             })
         }
         gridAdapter = BookGridAdapter(); bookGrid.adapter = gridAdapter
+        applyGridPadding()
         contentHost.addView(bookGrid, FrameLayout.LayoutParams(-1, -1))
         contentHost.addView(galleryEmpty, FrameLayout.LayoutParams(-1, -1))
         applyLibraryPresentation()
@@ -488,6 +520,30 @@ class MainActivity : AppCompatActivity() {
         gridAnchorOffset = (manager.findViewByPosition(first)?.top ?: bookGrid.paddingTop) - bookGrid.paddingTop
         gridAnchorColumns = manager.spanCount
     }
+    /** Rows of the boards' ruled list instead of cover tiles. */
+    private val listRows get() = paper || (ink && inkList)
+    private fun gridColumns(width: Int): Int {
+        if (listRows) return 1
+        val minimum = (dp(if (ink) 100 else 148) * resources.configuration.fontScale.coerceAtLeast(1f)).toInt()
+        return ((width - bookGrid.paddingLeft - bookGrid.paddingRight) / minimum.coerceAtLeast(1)).coerceIn(1, 6)
+    }
+    private fun applyGridPadding() {
+        // Ink's grid: 20 dp edges, 14 dp between columns and 22 dp between rows, as on its board.
+        // The ruled lists: one row per book on the page's 20 dp edges.
+        if (listRows) bookGrid.setPadding(dp(20), 0, dp(20), dp(20))
+        else if (ink) bookGrid.setPadding(dp(13), dp(8), dp(13), dp(20))
+        else bookGrid.setPadding(dp(12), dp(8), dp(12), dp(20))
+    }
+    private fun setInkList(list: Boolean) {
+        if (inkList == list) return
+        bookGrid.stopScroll(); captureGridAnchor(); gridAnchorOffset = 0
+        inkList = list
+        getSharedPreferences("shelf", MODE_PRIVATE).edit().putString("ink_library_view", if (list) "list" else "grid").apply()
+        applyGridPadding()
+        (bookGrid.layoutManager as GridLayoutManager).spanCount = gridColumns(bookGrid.width)
+        bookGrid.invalidateItemDecorations()
+        gridAdapter.notifyDataSetChanged(); applyLibraryPresentation(); bookGrid.post { positionGrid() }
+    }
     private fun setLibraryView(grid: Boolean) {
         if (gridMode == grid) return
         cancelTransition(); carousel.stopScroll(); bookGrid.stopScroll()
@@ -502,11 +558,12 @@ class MainActivity : AppCompatActivity() {
         galleryStage.visibility = if (!gridMode && !empty) View.VISIBLE else View.GONE
         bookGrid.visibility = if (gridMode && !empty) View.VISIBLE else View.GONE
         galleryEmpty.visibility = if (empty) View.VISIBLE else View.GONE
-        for ((button, selected) in listOf(coverViewButton to !gridMode, gridViewButton to gridMode)) {
+        val choices = if (ink) listOf(coverViewButton to !inkList, gridViewButton to inkList) else listOf(coverViewButton to !gridMode, gridViewButton to gridMode)
+        for ((button, selected) in choices) {
             button.isSelected = selected
             if (boards) {
                 button.imageTintList = ColorStateList.valueOf(if(selected) t.accent else t.faint)
-                clickable(button, Color.TRANSPARENT, 22) { setLibraryView(button === gridViewButton) }
+                clickable(button, Color.TRANSPARENT, 22) { setInkList(button === gridViewButton) }
             } else {
                 button.imageTintList = ColorStateList.valueOf(if(selected) t.onLink else t.sub)
                 clickable(button, if(selected) t.link else Color.TRANSPARENT, 22) { setLibraryView(button === gridViewButton) }
@@ -578,11 +635,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Ink's and Paper's Library title carries the counts: "14 books · 13 opened". */
+    /** Ink's and Paper's page titles carry the counts: "14 books · 13 opened", "2 shelves · 9 books shelved". */
     private fun updateHeadingSub() {
-        val show = boards && page == "library" && dataLoaded
+        val show = boards && (page == "library" || page == "shelves") && dataLoaded
         headingSub.visibility = if (show) View.VISIBLE else View.GONE
-        if (show) headingSub.text = "${books.size} ${if (books.size == 1) "book" else "books"} · ${books.count { it.started }} opened"
+        fun bookCount(n: Int) = "$n ${if (n == 1) "book" else "books"}"
+        if (show && page == "library") headingSub.text = "${bookCount(books.size)} · ${books.count { it.started }} opened"
+        if (show && page == "shelves") {
+            val shelved = books.count { b -> shelves.any { b.meta.id in it.books } }
+            headingSub.text = "${shelves.size} ${if (shelves.size == 1) "shelf" else "shelves"} · ${bookCount(shelved)} shelved"
+        }
     }
 
     private fun refresh() {
@@ -652,11 +714,12 @@ class MainActivity : AppCompatActivity() {
         homeContent.addView(shelfRow, lp(-1, -2, 8))
     }
     /* Ink, from its Round 1 boards: covers carry the colour, lists are ruled by hairlines. */
-    private fun inkSection(label: String, link: String, action: () -> Unit) = row().apply {
+    private fun inkSection(label: String, link: String?, linkId: Int = View.NO_ID, action: (() -> Unit)?) = row().apply {
+        minimumHeight = dp(44)
         addView(text(label, 19f, t.text, true).apply { androidx.core.view.ViewCompat.setAccessibilityHeading(this, true) },
             LinearLayout.LayoutParams(0, -2, 1f))
-        addView(text(link, 14f, t.accent).apply {
-            typeface = t.medium(this@MainActivity); gravity = Gravity.CENTER; minHeight = dp(44); setPadding(dp(8), 0, 0, 0)
+        if (link != null && action != null) addView(text(link, 14f, t.accent).apply {
+            id = linkId; typeface = t.medium(this@MainActivity); gravity = Gravity.CENTER; minHeight = dp(44); setPadding(dp(8), 0, 0, 0)
             clickable(this, Color.TRANSPARENT, 8, action)
         })
     }
@@ -664,8 +727,9 @@ class MainActivity : AppCompatActivity() {
         homeContent.addView(text(if (resume.started) "Continue reading" else "Your next read", 13f, t.sub), lp(-1, -2, 12))
         val hero = row().apply { gravity = Gravity.TOP; id = R.id.resume_card }
         val image = cover(resume, 104, 156).apply {
-            background = shape(t.coverWash, 4); resumeCover = this
+            resumeCover = this
             clickable(this, t.coverWash, 4) { openBook(resume.meta) }
+            liftCover(this, 4)
             setOnLongClickListener { bookActions(resume.meta); true }
             contentDescription = "Open ${resume.meta.title}"
         }
@@ -675,9 +739,15 @@ class MainActivity : AppCompatActivity() {
         info.addView(text(resume.meta.author, 14f, t.sub).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }, lp(-1, -2).apply { topMargin = dp(4) })
         info.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
         info.addView(text(resume.locationLabel, 13f, t.quiet).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
-        info.addView(progress(t.accent).apply { progress = resume.chapterProgress }, lp(-1, dp(3)).apply { topMargin = dp(10) })
-        // The chapter count stands in for the board's percentage: the app tracks chapters, not pages.
-        if (resume.started && resume.chapters > 0 && resume.chapterTitle.isNotBlank())
+        info.addView(progress(t.accent).apply { progress = resume.progress }, lp(-1, dp(3)).apply { topMargin = dp(10) })
+        // The board's "34%" and "2 h 10 min left", once the reader has counted the book's words;
+        // until then the section count says where you are.
+        val percent = resume.percentLabel
+        if (percent != null) info.addView(row().apply {
+            addView(text(percent, 12f, t.sub).apply { fontFeatureSettings = "tnum" }, LinearLayout.LayoutParams(0, -2, 1f))
+            resume.timeLeftLabel?.let { addView(text(it, 12f, t.sub)) }
+        }, lp(-1, -2).apply { topMargin = dp(7) })
+        else if (resume.started && resume.chapters > 0 && resume.chapterTitle.isNotBlank())
             info.addView(text("Section ${resume.chapter + 1} of ${resume.chapters}", 12f, t.sub), lp(-1, -2).apply { topMargin = dp(7) })
         hero.addView(info, LinearLayout.LayoutParams(0, -1, 1f))
         homeContent.addView(hero, lp(-1, -2))
@@ -698,15 +768,15 @@ class MainActivity : AppCompatActivity() {
         val recent = LibraryCatalog.select(books, sort = "recent").filter { it.meta.id != resume.meta.id }.take(10)
         if (recent.isNotEmpty()) {
             homeContent.addView(inkSection("Recently opened", "See all") { showLibrary() }, lp(-1, -2, 8).apply { topMargin = dp(26) })
-            val strip = row().apply { gravity = Gravity.TOP; id = R.id.recent_books; setPadding(0, 0, dp(20), 0) }
+            val strip = row().apply { gravity = Gravity.TOP; id = R.id.recent_books; setPadding(0, 0, dp(20), dp(4)); clipToPadding = false }
             recent.forEachIndexed { i, book ->
                 val tile = column().apply {
                     isFocusable = true; contentDescription = "Open ${book.meta.title}"
                     clickable(this, Color.TRANSPARENT, 6) { openBook(book.meta) }
                     setOnLongClickListener { bookActions(book.meta); true }
                 }
-                tile.addView(cover(book, 84, 126).apply { background = shape(t.coverWash, 4); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO })
-                tile.addView(progress(t.accent).apply { progress = book.chapterProgress }, lp(dp(84), dp(2)).apply { topMargin = dp(8) })
+                tile.addView(cover(book, 84, 126).apply { liftCover(this, 4); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO })
+                tile.addView(progress(t.accent).apply { progress = book.progress }, lp(dp(84), dp(2)).apply { topMargin = dp(8) })
                 tile.addView(text(book.meta.title, 12f, t.quiet).apply {
                     maxLines = 2; ellipsize = TextUtils.TruncateAt.END; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }, lp(dp(84), -2).apply { topMargin = dp(7) })
@@ -727,12 +797,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     /* Paper, from its Round 1 boards: white, editorial type, strong rules over lists. */
-    private fun paperSection(label: String, link: String, action: () -> Unit) = column().apply {
-        val top = row()
+    private fun paperSection(label: String, link: String?, linkId: Int = View.NO_ID, action: (() -> Unit)?) = column().apply {
+        val top = row().apply { minimumHeight = dp(44) }
         top.addView(text(label, 21f, t.text, true).apply { androidx.core.view.ViewCompat.setAccessibilityHeading(this, true) },
             LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(text(link, 14f, t.accent).apply {
-            typeface = t.medium(this@MainActivity); gravity = Gravity.CENTER; minHeight = dp(44); setPadding(dp(8), 0, 0, 0)
+        if (link != null && action != null) top.addView(text(link, 14f, t.accent).apply {
+            id = linkId; typeface = t.medium(this@MainActivity); gravity = Gravity.CENTER; minHeight = dp(44); setPadding(dp(8), 0, 0, 0)
             clickable(this, Color.TRANSPARENT, 8, action)
         })
         addView(top)
@@ -744,21 +814,27 @@ class MainActivity : AppCompatActivity() {
         }, lp(-1, -2, 12).apply { topMargin = dp(14) })
         val hero = row().apply { gravity = Gravity.TOP; id = R.id.resume_card }
         val info = column()
-        info.addView(text(resume.meta.title, 30f, t.text, true).apply { maxLines = 3; ellipsize = TextUtils.TruncateAt.END; setLineSpacing(0f, 1.05f) })
+        info.addView(text(resume.meta.title, 30f, t.text, true).apply {
+            maxLines = 3; ellipsize = TextUtils.TruncateAt.END; setLineSpacing(0f, 1.05f); letterSpacing = -0.01f
+        })
         info.addView(text(resume.meta.author, 15f, t.sub).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }, lp(-1, -2).apply { topMargin = dp(6) })
         info.addView(text(resume.locationLabel, 16f, t.quiet).apply {
             typeface = t.titleItalic(this@MainActivity); maxLines = 2; ellipsize = TextUtils.TruncateAt.END
-        }, lp(-1, -2).apply { topMargin = dp(14) })
-        // As on Ink, the chapter count stands in for the board's percentage.
-        if (resume.started && resume.chapters > 0 && resume.chapterTitle.isNotBlank())
-            info.addView(text("Section ${resume.chapter + 1} of ${resume.chapters}", 13f, t.sub), lp(-1, -2).apply { topMargin = dp(4) })
+        }, lp(-1, -2).apply { topMargin = dp(12) })
+        // "34% · 2 h 10 min left" once the reader has counted the words; the section count until then.
+        val percent = resume.percentLabel
+        if (percent != null) info.addView(text(listOfNotNull(percent, resume.timeLeftLabel).joinToString(" · "), 13f, t.sub)
+            .apply { fontFeatureSettings = "tnum" }, lp(-1, -2).apply { topMargin = dp(3) })
+        else if (resume.started && resume.chapters > 0 && resume.chapterTitle.isNotBlank())
+            info.addView(text("Section ${resume.chapter + 1} of ${resume.chapters}", 13f, t.sub), lp(-1, -2).apply { topMargin = dp(3) })
         hero.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
         hero.addView(cover(resume, 104, 156).apply {
-            background = shape(t.coverWash, 2); resumeCover = this
-            clickable(this, t.coverWash, 2) { openBook(resume.meta) }
+            resumeCover = this
+            clickable(this, t.coverWash, 3) { openBook(resume.meta) }
+            liftCover(this, 3)
             setOnLongClickListener { bookActions(resume.meta); true }
             contentDescription = "Open ${resume.meta.title}"
-        }, lp(dp(104), dp(156)).apply { marginStart = dp(16) })
+        }, lp(dp(104), dp(156)).apply { marginStart = dp(18) })
         homeContent.addView(hero, lp(-1, -2))
         val actions = row()
         actions.addView(text(if (resume.started) "Resume" else "Start", 15f, t.onAccent).apply {
@@ -766,17 +842,17 @@ class MainActivity : AppCompatActivity() {
             contentDescription = (if (resume.started) "Resume " else "Start ") + resume.meta.title
             clickable(this, t.accent, 22) { openBook(resume.meta) }
         }, lp(-2, dp(44)))
-        if (resume.started) actions.addView(progress(t.accent).apply { progress = resume.chapterProgress },
+        if (resume.started) actions.addView(progress(t.accent).apply { progress = resume.progress },
             LinearLayout.LayoutParams(0, dp(2), 1f).apply { marginStart = dp(16) })
-        homeContent.addView(actions, lp(-1, -2).apply { topMargin = dp(20) })
+        homeContent.addView(actions, lp(-1, -2).apply { topMargin = dp(18) })
 
         val recent = LibraryCatalog.select(books, sort = "recent").filter { it.meta.id != resume.meta.id }.take(3)
         if (recent.isNotEmpty()) {
             homeContent.addView(paperSection("Recently opened", "All books") { showLibrary() }, lp(-1, -2).apply { topMargin = dp(30) })
             val list = column().apply { id = R.id.recent_books }
             recent.forEachIndexed { i, book ->
-                val row = paperRow(38, 57, 17f, place = false, rule = i < recent.size - 1)
-                bindPaperRow(row, book)
+                val row = bookRow(38, 57, 17f, place = false, rule = i < recent.size - 1)
+                bindBookRow(row, book)
                 row.view.setOnClickListener { openBook(book.meta) }
                 row.view.setOnLongClickListener { bookActions(book.meta); true }
                 list.addView(row.view, lp(-1, -2))
@@ -789,7 +865,7 @@ class MainActivity : AppCompatActivity() {
         val unread = books.count { !it.started }
         strip.addView(paperShelfChip("Unread", unread) { showLibrary(filter = "unread") })
         for (sh in shelves) strip.addView(paperShelfChip(sh.name, LibraryCatalog.shelfCount(books, sh), { manageShelf(sh) }) { showLibrary(shelfId = sh.id) },
-            lp(-2, -2).apply { marginStart = dp(8) })
+            lp(-2, -2).apply { marginStart = dp(10) })
         homeContent.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(strip) },
             lp(-1, -2).apply { marginEnd = -dp(20) })
     }
@@ -803,15 +879,16 @@ class MainActivity : AppCompatActivity() {
         addView(text(count.toString(), 14f, t.sub).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO },
             lp(-2, -2).apply { marginStart = dp(8) })
     }
-    /** One of Paper's ruled book rows: cover, title, author, where you are, and a status on the right. */
-    private class PaperRow(val view: LinearLayout, val image: ImageView, val title: TextView, val author: TextView,
-                           val place: TextView?, val bar: ProgressBar, val badge: TextView)
-    private fun paperRow(coverW: Int, coverH: Int, titleSize: Float, place: Boolean, rule: Boolean): PaperRow {
+    /** One of the boards' ruled book rows (Paper's lists, Ink's list view): cover, title, author,
+     *  where you are, and on the right how far: the percentage, "New", or a bar until the words are counted. */
+    private class BookRow(val view: LinearLayout, val image: ImageView, val title: TextView, val author: TextView,
+                          val place: TextView?, val bar: ProgressBar, val badge: TextView, val percent: TextView)
+    private fun bookRow(coverW: Int, coverH: Int, titleSize: Float, place: Boolean, rule: Boolean): BookRow {
         val outer = column().apply { isFocusable = true; background = RippleDrawable(ColorStateList.valueOf(t.ripple), null, shape(Color.WHITE, 0)) }
         val line = row().apply { setPadding(0, dp(12), 0, dp(12)) }
         val image = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER; background = shape(t.coverWash, 2); clipToOutline = true
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            scaleType = ImageView.ScaleType.FIT_CENTER; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            liftCover(this, if (paper) 2 else 3, small = true)
         }
         line.addView(image, lp(dp(coverW), dp(coverH)).apply { marginEnd = dp(14) })
         val labels = column().apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
@@ -819,42 +896,102 @@ class MainActivity : AppCompatActivity() {
         labels.addView(title)
         val author = text("", 13f, t.sub).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         labels.addView(author, lp(-1, -2).apply { topMargin = dp(2) })
-        val where = if (place) text("", 14f, t.quiet).apply {
-            typeface = t.titleItalic(this@MainActivity); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-        }.also { labels.addView(it, lp(-1, -2).apply { topMargin = dp(4) }) } else null
+        // Paper sets where you are in italic serif; Ink in its quiet sans.
+        val where = if (place) text("", if (paper) 14f else 13f, t.quiet).apply {
+            if (paper) typeface = t.titleItalic(this@MainActivity); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+        }.also { labels.addView(it, lp(-1, -2).apply { topMargin = dp(if (paper) 4 else 3) }) } else null
         line.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
         val status = FrameLayout(this).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
         val bar = progress(t.accent)
         status.addView(bar, FrameLayout.LayoutParams(dp(36), dp(3), Gravity.CENTER_VERTICAL or Gravity.END))
         val badge = text("New", 13f, t.accent).apply { typeface = t.strong(this@MainActivity) }
         status.addView(badge, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_VERTICAL or Gravity.END))
+        val percent = text("", 13f, t.sub).apply { fontFeatureSettings = "tnum" }
+        status.addView(percent, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_VERTICAL or Gravity.END))
         line.addView(status, lp(dp(44), -2).apply { marginStart = dp(12) })
         outer.addView(line, lp(-1, -2))
         if (rule) outer.addView(View(this).apply { setBackgroundColor(t.hairline) }, lp(-1, dp(1)))
-        return PaperRow(outer, image, title, author, where, bar, badge)
+        return BookRow(outer, image, title, author, where, bar, badge, percent)
     }
-    private fun bindPaperRow(row: PaperRow, book: LibraryBook) {
+    private fun bindBookRow(row: BookRow, book: LibraryBook) {
         row.title.text = book.meta.title; row.author.text = book.meta.author; row.place?.text = book.locationLabel
-        row.bar.progress = book.chapterProgress
-        row.bar.visibility = if (book.started) View.VISIBLE else View.GONE
+        val percent = book.percentLabel
+        row.bar.progress = book.progress
+        row.bar.visibility = if (book.started && percent == null) View.VISIBLE else View.GONE
+        row.percent.text = percent ?: ""
+        row.percent.visibility = if (percent != null) View.VISIBLE else View.GONE
         row.badge.visibility = if (book.started) View.GONE else View.VISIBLE
-        row.view.contentDescription = "${book.meta.title}, ${book.meta.author}, ${if (book.started) book.locationLabel else "new"}"
+        val how = if (!book.started) "new" else listOfNotNull(book.locationLabel, percent?.let { "$it read" }).joinToString(", ")
+        row.view.contentDescription = "${book.meta.title}, ${book.meta.author}, $how"
         bindCover(row.image, book)
         // Long press opens the book's options; screen readers hear it named.
         androidx.core.view.ViewCompat.replaceAccessibilityAction(row.view,
             androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK, "Book options", null)
     }
 
-    /** Ink's and Paper's Shelves page: ruled rows, each with a cover from the shelf. */
+    /** Ink's and Paper's Shelves page in the boards' language: the Library's progress lists, then your
+     *  own shelves under a ruled heading with its "New shelf" link, each row fanning out its latest covers. */
     private fun buildRuledShelves() {
-        collectionContent.addView(text("Give your books a place", 22f, t.text, true), lp(-1, -2, 8))
-        collectionContent.addView(text("Your shelves appear here and on Home.", 13f, t.sub), lp(-1, -2, 20))
-        collectionContent.addView(button("＋ New shelf") { createShelfDialog() }.apply { id = R.id.new_shelf }, lp(-1, dp(48), 12))
-        addRuled(collectionContent, shelves.map { sh ->
-            shelfRow(sh.name, LibraryCatalog.shelfCount(books, sh), books.firstOrNull { it.meta.id in sh.books },
-                onLong = { manageShelf(sh) }, manage = true) { showLibrary(shelfId = sh.id) }
+        fun head(label: String, link: String? = null, linkId: Int = View.NO_ID, action: (() -> Unit)? = null) =
+            if (paper) paperSection(label, link, linkId, action) else inkSection(label, link, linkId, action)
+        fun bookCount(n: Int) = "$n ${if (n == 1) "book" else "books"}"
+
+        collectionContent.addView(head("Your shelves", "New shelf", R.id.new_shelf) { createShelfDialog() }, lp(-1, -2, if (paper) 2 else 0))
+        if (shelves.isEmpty()) {
+            addRuled(collectionContent, listOf(fanRow("No shelves yet", emptyList(), "Make one for a series, a genre or a reading list.") { createShelfDialog() }))
+        } else addRuled(collectionContent, shelves.map { sh ->
+            val inShelf = LibraryCatalog.select(books, shelf = sh)
+            val reading = inShelf.count { it.started && !it.finished }
+            val detail = if (inShelf.isEmpty()) "No books yet" else bookCount(inShelf.size) + if (reading > 0) " · $reading reading" else ""
+            fanRow(sh.name, inShelf, detail, onLong = { manageShelf(sh) }, manage = true) { showLibrary(shelfId = sh.id) }
         })
-        if (shelves.isEmpty()) collectionContent.addView(text("Create shelves for any genre, series or reading list you like.", 14f, t.sub).apply { setPadding(0, dp(12), 0, 0) })
+
+        // The Library's own lists, kept by how far you've read.
+        collectionContent.addView(head("By progress"), lp(-1, -2, if (paper) 2 else 0).apply { topMargin = dp(30) })
+        data class Progress(val name: String, val filter: String, val how: String, val none: String)
+        addRuled(collectionContent, listOf(
+            Progress("Reading", "current", "in progress", "Nothing in progress"),
+            Progress("Unread", "unread", "not opened yet", "Every book has been opened"),
+            Progress("Finished", "finished", "read to the end", "Nothing finished yet"),
+        ).map { p ->
+            val picks = LibraryCatalog.select(books, status = p.filter)
+            fanRow(p.name, picks, if (picks.isEmpty()) p.none else "${bookCount(picks.size)} ${p.how}") { showLibrary(filter = p.filter) }
+        })
+    }
+    /** One row of the Shelves page: up to three covers fanned out with the latest in front, the name, and a count. */
+    private fun fanRow(name: String, picks: List<LibraryBook>, detail: String, onLong: (() -> Unit)? = null,
+                       manage: Boolean = false, action: () -> Unit): View {
+        val row = row().apply {
+            minimumHeight = dp(80); setPadding(0, dp(14), 0, dp(14)); isFocusable = true; contentDescription = "$name, $detail"
+            clickable(this, Color.TRANSPARENT, 0, action)
+            onLong?.let { long -> setOnLongClickListener { long(); true } }
+        }
+        val w = 34; val h = 51; val step = 14
+        val fan = FrameLayout(this).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS; clipChildren = false }
+        val shown = picks.take(3)
+        if (shown.isEmpty()) fan.addView(View(this).apply {
+            background = GradientDrawable().apply { cornerRadius = dp(3).toFloat(); setStroke(dp(1), t.choiceEdge, dp(3).toFloat(), dp(3).toFloat()) }
+        }, FrameLayout.LayoutParams(dp(w), dp(h)))
+        // Added back to front, so the most recent cover lies on top at the left.
+        for (k in shown.indices.reversed()) fan.addView(cover(shown[k], w, h).apply {
+            liftCover(this, if (paper) 2 else 3, small = true)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            // The covers behind step back a little, as books leaning on a shelf.
+            if (k > 0) { scaleX = 1f - .07f * k; scaleY = 1f - .07f * k; pivotX = dp(w).toFloat(); pivotY = dp(h).toFloat() }
+        }, FrameLayout.LayoutParams(dp(w), dp(h)).apply { leftMargin = dp(step * k) })
+        row.addView(fan, LinearLayout.LayoutParams(dp(w + 2 * step), dp(h)).apply { marginEnd = dp(16) })
+        val labels = column().apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
+        labels.addView(text(name, if (paper) 19f else 17f, t.text, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        labels.addView(text(detail, 13f, t.sub).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }, lp(-1, -2).apply { topMargin = dp(3) })
+        row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+        if (manage) row.addView(icon(R.drawable.ic_more, "Manage shelf $name") { onLong?.invoke() }.apply {
+            background = null; imageTintList = ColorStateList.valueOf(t.quiet)
+        }, lp(dp(48), dp(48)))
+        else row.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_chevron_down); rotation = -90f; imageTintList = ColorStateList.valueOf(t.faint)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, lp(dp(18), dp(18)).apply { marginEnd = dp(6) })
+        return row
     }
     /** Rows separated by hairlines, none after the last. */
     private fun addRuled(parent: LinearLayout, rows: List<View>) = rows.forEachIndexed { i, row ->
@@ -870,7 +1007,7 @@ class MainActivity : AppCompatActivity() {
             onLong?.let { long -> setOnLongClickListener { long(); true } }
         }
         val thumb = FrameLayout(this).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
-        if (sample != null) thumb.addView(cover(sample, 26, 38).apply { background = shape(t.coverWash, 2) }, FrameLayout.LayoutParams(dp(26), dp(38)))
+        if (sample != null) thumb.addView(cover(sample, 26, 38).apply { liftCover(this, 2, small = true) }, FrameLayout.LayoutParams(dp(26), dp(38)))
         else thumb.background = GradientDrawable().apply { cornerRadius = dp(3).toFloat(); setStroke(dp(1), t.choiceEdge, dp(3).toFloat(), dp(3).toFloat()) }
         row.addView(thumb, LinearLayout.LayoutParams(dp(40), dp(38)).apply { marginEnd = dp(14) })
         val labels = column().apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
@@ -960,8 +1097,10 @@ class MainActivity : AppCompatActivity() {
             chips.addView(chip, lp(-2, dp(38)).apply { marginEnd = dp(8) })
         }
         chip(if (boards) "All" else "All books", activeShelf == null && status == "all") { activeShelf = null; status = "all"; updateGallery() }
-        if (boards) chip("Opened", activeShelf == null && status == "reading") { activeShelf = null; status = "reading"; updateGallery() }
+        // The boards' filters: books under way, not yet opened, and read to the end.
+        if (boards) chip("Reading", activeShelf == null && status == "current") { activeShelf = null; status = "current"; updateGallery() }
         chip("Unread", activeShelf == null && status == "unread") { activeShelf = null; status = "unread"; updateGallery() }
+        if (boards) chip("Finished", activeShelf == null && status == "finished") { activeShelf = null; status = "finished"; updateGallery() }
         if (!boards) chip("Opened", activeShelf == null && status == "reading") { activeShelf = null; status = "reading"; updateGallery() }
         shelves.forEach { sh -> chip(sh.name, activeShelf == sh.id) { activeShelf = sh.id; status = "all"; updateGallery() } }
     }
@@ -1104,12 +1243,13 @@ class MainActivity : AppCompatActivity() {
 
     private inner class BookGridAdapter : RecyclerView.Adapter<BookGridAdapter.Holder>() {
         override fun getItemCount() = shown.size
+        override fun getItemViewType(position: Int) = if (listRows) 1 else 0
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-            if (paper) {
-                // Paper's list row, as on its Library board.
-                val row = paperRow(44, 66, 18f, place = true, rule = true)
+            if (viewType == 1) {
+                // The ruled list row, as on Paper's Library board; Ink's list view uses it in Ink's type.
+                val row = bookRow(44, 66, if (paper) 18f else 17f, place = true, rule = true)
                 row.view.id = R.id.grid_book_tile; row.title.id = R.id.grid_book_title; row.image.id = R.id.grid_book_cover
-                return Holder(row.view, row.image, row.title, row.author, row.place, row.bar, null, row)
+                return Holder(row.view, row.image, row.title, row.author, row.place, row.bar, null, bookRow = row)
             }
             val tile = column().apply { id = R.id.grid_book_tile }
             val image = object : ImageView(this@MainActivity) {
@@ -1122,6 +1262,7 @@ class MainActivity : AppCompatActivity() {
                 id = R.id.grid_book_cover; scaleType = ImageView.ScaleType.FIT_CENTER
                 background = shape(if (ink) t.coverWash else t.coverBlank, if (ink) 4 else 10); clipToOutline = true
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                liftCover(this, 4)
             }
             if (ink) {
                 // Ink's grid tile: cover, a thin progress line, the title and where you are.
@@ -1133,11 +1274,14 @@ class MainActivity : AppCompatActivity() {
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }
                 tile.addView(title, lp(-1, -2).apply { topMargin = dp(7) })
-                val place = text("", 12f, t.sub).apply {
-                    maxLines = 1; ellipsize = TextUtils.TruncateAt.END; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                }
-                tile.addView(place, lp(-1, -2).apply { topMargin = dp(2) })
-                return Holder(tile, image, title, place, null, bar, null)
+                // "Chapter I · 34%": a long chapter name gives way, the percentage stays.
+                val caption = row().apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
+                val place = text("", 12f, t.sub).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+                caption.addView(place, LinearLayout.LayoutParams(-2, -2, 1f))
+                val percent = text("", 12f, t.sub).apply { maxLines = 1; fontFeatureSettings = "tnum" }
+                caption.addView(percent, lp(-2, -2))
+                tile.addView(caption, lp(-2, -2).apply { topMargin = dp(2) })
+                return Holder(tile, image, title, place, null, bar, null, percent = percent)
             }
             tile.addView(image, lp(-1, -2, 5))
             val titleRow = row()
@@ -1157,12 +1301,15 @@ class MainActivity : AppCompatActivity() {
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val book = shown[position]
             holder.itemView.layoutParams = RecyclerView.LayoutParams(-1, -2)
-            holder.title.text = book.meta.title; holder.bar.progress = book.chapterProgress
-            val paperRow = holder.paperRow
-            if (paperRow != null) bindPaperRow(paperRow, book)
+            holder.title.text = book.meta.title; holder.bar.progress = if (boards) book.progress else book.chapterProgress
+            val bookRow = holder.bookRow
+            if (bookRow != null) bindBookRow(bookRow, book)
             else if (ink) {
-                holder.author.text = book.locationLabel
-                holder.itemView.contentDescription = "${book.meta.title}, ${book.locationLabel}"
+                val percent = book.percentLabel
+                holder.author.text = if (percent != null) book.chapterLabel else book.locationLabel
+                holder.percent?.text = when { percent == null -> ""; book.chapterLabel.isBlank() -> percent; else -> " · $percent" }
+                holder.percent?.visibility = if (percent != null) View.VISIBLE else View.GONE
+                holder.itemView.contentDescription = listOfNotNull(book.meta.title, book.locationLabel, percent?.let { "$it read" }).joinToString(", ")
                 // No options button on Ink's tile: long press opens them, and screen readers hear it named.
                 androidx.core.view.ViewCompat.replaceAccessibilityAction(holder.itemView,
                     androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK, "Book options", null)
@@ -1170,7 +1317,7 @@ class MainActivity : AppCompatActivity() {
                 holder.author.text = book.meta.author; holder.location?.text = book.locationLabel
             }
             holder.options?.contentDescription = "Book options for ${book.meta.title}"
-            if (paperRow == null) bindCover(holder.image, book)
+            if (bookRow == null) bindCover(holder.image, book)
             clickable(holder.itemView, Color.TRANSPARENT, if (ink) 4 else if (paper) 0 else 10) {
                 shown.getOrNull(holder.bindingAdapterPosition)?.let { selectedId = it.meta.id; openBook(it.meta) }
             }
@@ -1181,7 +1328,7 @@ class MainActivity : AppCompatActivity() {
         }
         inner class Holder(view: View, val image: ImageView, val title: TextView, val author: TextView,
                           val location: TextView?, val bar: ProgressBar, val options: ImageView?,
-                          val paperRow: PaperRow? = null) : RecyclerView.ViewHolder(view)
+                          val bookRow: BookRow? = null, val percent: TextView? = null) : RecyclerView.ViewHolder(view)
     }
 
     private fun createShelfDialog() {

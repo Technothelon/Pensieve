@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ink and Paper boards: Settings, three sliders. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M4,6 H13 M17,6 H20 M4,12 H7 M11,12 H20 M4,18 H15 M19,18 H20 M17,6 A2,2 0 1 1 13,6 A2,2 0 1 1 17,6 Z M11,12 A2,2 0 1 1 7,12 A2,2 0 1 1 11,12 Z M19,18 A2,2 0 1 1 15,18 A2,2 0 1 1 19,18 Z" />
+</vector>

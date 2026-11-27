@@ -4,8 +4,9 @@
  * reader.html loads this sheet only for chrome=ink or chrome=paper, after the
  * base sheet: Ink sits on reader.css (Blue & mint), Paper on reader-original.css
  * (White & green). Classic's two interfaces never load it. Colours and type
- * follow the Round 1 boards (Ink-Reader, Paper-Reader); the markup and the
- * engine are unchanged, so only colour, type and spacing move.
+ * follow the Round 1 boards (Ink-Reader, Paper-Reader). reader-app.js moves
+ * the Appearance controls into each board's order and adds the header
+ * bookmark; the engine is unchanged.
  *
  * The fonts are the app's own (assets/ui-fonts/). Opened from HP-Library in a
  * browser they are not there, and the system fonts stand in.
@@ -31,6 +32,7 @@ html[data-app="ink"] {
   --app-control-edge: transparent;
   --app-edge: #2A2D36;
   --app-handle: #3A3D48;
+  --app-track: #2E313B;
   --app-quiet: #CFCAC2;
   --app-tint: rgba(232, 180, 100, 0.12);
   --app-pick: #E8B464;
@@ -58,6 +60,7 @@ html[data-app="paper"] {
   --app-control-edge: #DADAD4;
   --app-edge: #E4E4DF;
   --app-handle: #DADAD4;
+  --app-track: #DADAD4;
   --app-quiet: #3D3D39;
   --app-tint: #EAF1EC;
   /* Paper's selected segment is filled with ink, as on its board. */
@@ -95,6 +98,21 @@ html[data-app] #topbar .icon-button:hover,
 html[data-app] #topbar .icon-button:active {
   background: var(--chrome-hover);
   color: var(--chrome-fg);
+}
+html[data-app] #topbar .icon-button svg {
+  width: 20px;
+  height: 20px;
+}
+html[data-app] #topbar #btn-back svg {
+  width: 22px;
+  height: 22px;
+}
+/* The header bookmark fills in once the page is marked. */
+html[data-app] #topbar .app-bookmark.on {
+  color: var(--chrome-accent);
+}
+html[data-app] #topbar .app-bookmark.on path {
+  fill: currentColor;
 }
 html[data-app="ink"] #chapter-title {
   font-weight: 500;
@@ -239,24 +257,24 @@ html[data-app] #aa-panel #aa-close svg {
   height: 20px;
 }
 
-/* Text / Page: the Library's filter tabs, a text label over an accent rule. */
-html[data-app] .appearance-tabs {
-  border-bottom: 1px solid var(--app-edge);
+/* reader-app.js lays the sheet out as one list in the board's order; the
+ * Text / Page tabs and their two pages go, and the sheet grows to hold it. */
+html[data-app] #aa-panel {
+  max-height: 80vh;
 }
-html[data-app] .appearance-tabs button {
-  color: var(--chrome-muted);
-  font-weight: 500;
+html[data-app] .appearance-tabs,
+html[data-app] #aa-panel [data-appearance-page] {
+  display: none !important;
 }
-html[data-app] .appearance-tabs button:hover {
-  color: var(--chrome-fg);
+html[data-app] .app-sheet [hidden] {
+  display: none !important;
 }
-html[data-app] .appearance-tabs button.active {
-  color: var(--chrome-fg);
-  font-weight: 600;
+html[data-app] .appearance-body {
+  padding: 0 20px calc(18px + env(safe-area-inset-bottom));
 }
-html[data-app] .appearance-tabs button.active:after {
-  height: 2px;
-  background: var(--chrome-accent);
+html[data-app] .app-sheet {
+  display: flex;
+  flex-direction: column;
 }
 
 /* Labels: Ink's plain row labels; Paper's small spaced capitals. */
@@ -280,9 +298,26 @@ html[data-app] .preset-custom {
   text-transform: none;
 }
 
-/* Font picker. The options keep previewing in their own faces. */
+/* Rows. Ink: 52px rows, label left and control right. Paper: the same for
+ * its two switches, with room above each. */
+html[data-app] .app-sheet .setting-row {
+  gap: 12px;
+}
+html[data-app="ink"] .app-sheet .setting-row {
+  min-height: 52px;
+}
+html[data-app="paper"] .app-sheet > .setting-row {
+  min-height: 40px;
+  margin-top: 16px;
+}
+
+/* Font picker (Ink). The options keep previewing in their own faces. */
 html[data-app] .custom-select-trigger {
   height: 38px;
+  min-width: 0;
+  max-width: 190px;
+  gap: 8px;
+  padding: 0 12px 0 14px;
   border: 1px solid var(--app-control-edge);
   background: var(--app-control);
   color: var(--chrome-fg);
@@ -296,6 +331,9 @@ html[data-app] .custom-select-trigger[aria-expanded="true"] {
   box-shadow: 0 0 0 1px var(--chrome-accent);
 }
 html[data-app] .custom-select-trigger .chevron-icon {
+  width: 16px;
+  height: 16px;
+  margin-left: 0;
   color: var(--chrome-fg);
 }
 html[data-app] .custom-popover {
@@ -324,6 +362,169 @@ html[data-app] .popover-option .check-icon {
   color: var(--chrome-accent);
 }
 
+/* Font tiles (Paper): "Aa" in each face over its name, scrolling off the right edge. */
+html[data-app] .app-font-tiles {
+  display: flex;
+  gap: 8px;
+  margin: 8px -20px 0 0;
+  padding: 0 20px 2px 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+html[data-app] .app-font-tiles::-webkit-scrollbar {
+  display: none;
+}
+html[data-app] .app-font-tile {
+  flex: none;
+  min-width: 72px;
+  height: 66px;
+  padding: 0 8px;
+  border: 1px solid var(--app-control-edge);
+  border-radius: 10px;
+  background: var(--app-control);
+  color: var(--chrome-fg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+}
+html[data-app] .app-font-tile:active {
+  background: var(--app-control-press);
+}
+html[data-app] .app-font-tile b {
+  font-family: var(--app-title);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 28px;
+}
+html[data-app] .app-font-tile span {
+  color: var(--chrome-muted);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+html[data-app] .app-font-tile.on {
+  padding: 0 7px;
+  border: 2px solid var(--chrome-accent);
+}
+
+/* Paper's blocks: a capital label, then its control. */
+html[data-app] .app-block {
+  margin-top: 18px;
+}
+html[data-app] .app-sheet > .app-block:first-child {
+  margin-top: 4px;
+}
+html[data-app] .app-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+html[data-app] .app-value {
+  color: var(--chrome-fg);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+html[data-app] .app-slider {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--chrome-fg);
+}
+html[data-app] .app-small-a,
+html[data-app] .app-big-a {
+  flex: none;
+  font-family: var(--app-title);
+  line-height: 1;
+}
+html[data-app] .app-small-a {
+  font-size: 15px;
+}
+html[data-app] .app-big-a {
+  font-size: 25px;
+}
+html[data-app] .app-slider svg {
+  flex: none;
+}
+html[data-app] .app-slider .brightness-wrapper,
+html[data-app] .app-sheet .brightness-wrapper {
+  height: 44px;
+  margin: 0;
+}
+html[data-app="ink"] .app-sheet .brightness-wrapper {
+  margin-left: 24px;
+}
+
+/* Sliders: a thin track filled with the accent up to a round thumb, as on Paper's board. */
+html[data-app] input.app-range,
+html[data-app] #brightness.app-range {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+html[data-app] input.app-range::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(to right, var(--chrome-accent) 0 var(--fill, 50%), var(--app-track) var(--fill, 50%) 100%);
+}
+html[data-app] input.app-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -10px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--chrome-accent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+html[data-app] input.app-range::-moz-range-track {
+  height: 2px;
+  background: var(--app-track);
+}
+html[data-app] input.app-range::-moz-range-progress {
+  height: 2px;
+  background: var(--chrome-accent);
+}
+html[data-app] input.app-range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--chrome-accent);
+}
+html[data-app] input.app-range:focus-visible {
+  outline: 2px solid var(--chrome-accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+/* Line spacing and Margins side by side (Paper), each label over its stepper. */
+html[data-app] .app-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 14px;
+}
+html[data-app] .app-pair .setting-row {
+  min-height: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
 /* Steppers: quiet buttons either side of a bare value. */
 html[data-app] .stepper {
   gap: 0;
@@ -337,14 +538,20 @@ html[data-app] .stepper button {
 html[data-app="ink"] .stepper button {
   width: 44px;
   height: 38px;
+  border: 0;
 }
 html[data-app="paper"] .stepper button {
   width: 40px;
   height: 36px;
 }
+html[data-app] .stepper button svg {
+  width: 15px;
+  height: 15px;
+}
 html[data-app] .stepper button:hover,
 html[data-app] .stepper button:active {
   background: var(--app-control-press);
+  transform: none;
 }
 html[data-app] .stepper button:disabled {
   border-color: var(--app-control-edge);
@@ -353,6 +560,7 @@ html[data-app] .stepper button:disabled {
 }
 html[data-app] .stepper output {
   height: 38px;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--chrome-fg);
@@ -364,13 +572,16 @@ html[data-app="ink"] .stepper output {
 }
 html[data-app="paper"] .stepper output {
   min-width: 52px;
+  height: 36px;
 }
 
-/* Alignment and Flow: one segmented control each, as the boards' Layout switch. */
+/* Alignment and Layout: the boards' switch, one container with the choice filled. */
 html[data-app] .seg-pill-group,
 html[data-app] .preset-group {
+  display: flex;
   gap: 0;
   height: auto;
+  margin: 0;
   padding: var(--app-seg-pad);
   border: 1px solid var(--app-control-edge);
   border-radius: var(--app-seg-radius);
@@ -393,6 +604,10 @@ html[data-app] .preset-group .seg-btn {
   font-size: 13px;
   font-weight: 500;
 }
+html[data-app="paper"] .seg-pill-group .seg-btn,
+html[data-app="paper"] .preset-group button {
+  color: var(--chrome-fg);
+}
 html[data-app] .seg-pill-group .seg-btn:hover,
 html[data-app] .preset-group button:hover,
 html[data-app] .preset-group .seg-btn:hover {
@@ -408,12 +623,21 @@ html[data-app] .preset-group .seg-btn.on {
   color: var(--app-on-pick);
   font-weight: 600;
 }
+html[data-app="paper"] .seg-pill-group .seg-btn.on,
+html[data-app="paper"] .preset-group button.on {
+  font-weight: 500;
+}
 
-/* Reading modes. Ink: large swatches with their names under them. */
+/* Page colours. Ink: large swatches with their names under them, over a rule. */
+html[data-app="ink"] .app-swatches {
+  padding: 8px 0 14px;
+  border-bottom: 1px solid var(--app-edge);
+  margin-bottom: 6px;
+}
 html[data-app="ink"] .theme-options {
   display: flex;
   gap: 14px;
-  margin-top: 8px;
+  margin: 0;
 }
 html[data-app="ink"] .theme-dot {
   width: 64px;
@@ -443,10 +667,19 @@ html[data-app="ink"] .theme-dot.on {
 html[data-app="ink"] .dot-fill {
   width: 40px;
   height: 40px;
+  border: 0;
+}
+html[data-app="ink"] .dot-fill.night {
   border: 1px solid #3A3D48;
 }
 html[data-app="ink"] .theme-dot.on .dot-fill {
   box-shadow: 0 0 0 2px var(--app-sheet), 0 0 0 4px var(--chrome-accent);
+}
+html[data-app] .app-note {
+  margin: 6px 0 0;
+  color: var(--chrome-muted);
+  font-size: 12px;
+  line-height: 1.4;
 }
 /* Paper: outlined pills with a small swatch; the chosen one ringed in green. */
 html[data-app="paper"] .theme-options {

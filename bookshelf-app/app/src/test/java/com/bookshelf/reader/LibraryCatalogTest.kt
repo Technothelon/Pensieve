@@ -61,6 +61,52 @@ class LibraryCatalogTest {
         assertEquals(listOf("opened"), LibraryCatalog.select(listOf(opened, unopened), status = "reading").map { it.meta.id })
         assertEquals(listOf("unopened"), LibraryCatalog.select(listOf(opened, unopened), status = "unread").map { it.meta.id })
     }
+    @Test fun percentAndTimeLeftComeFromTheReaderOnceItHasCountedTheWords() {
+        val counted = book("counted", progress = """{"chapter":0,"chapters":20,"frac":0.5,"title":"Mount Arngor","percent":0.347,"minutesLeft":130}""")
+        assertEquals("34%", counted.percentLabel)
+        assertEquals("2 h 10 min left", counted.timeLeftLabel)
+        assertEquals(347, counted.progress)
+        assertEquals(25, counted.chapterProgress)
+        assertEquals("Mount Arngor", counted.chapterLabel)
+        // Before the reader has counted every chapter it writes neither, and the bar stays chapter-based.
+        val uncounted = book("uncounted", progress = """{"chapter":4,"chapters":10,"frac":0.5}""")
+        assertNull(uncounted.percentLabel); assertNull(uncounted.timeLeftLabel)
+        assertEquals(450, uncounted.progress)
+        assertEquals("Section 5", uncounted.chapterLabel)
+        assertEquals("Not started", book("new").chapterLabel)
+    }
+    @Test fun timeLeftReadsNaturally() {
+        fun left(minutes: Int) = book("m$minutes", progress = """{"chapter":0,"chapters":2,"percent":0.5,"minutesLeft":$minutes}""").timeLeftLabel
+        assertEquals("45 min left", left(45))
+        assertEquals("1 h left", left(60))
+        assertEquals("1 h 1 min left", left(61))
+        // Minutes without a percentage are not trusted.
+        assertNull(book("orphan", progress = """{"chapter":0,"chapters":2,"minutesLeft":12}""").timeLeftLabel)
+    }
+    @Test fun badPercentagesAreClampedOrIgnored() {
+        assertEquals("100%", book("over", progress = """{"chapter":0,"chapters":2,"percent":3}""").percentLabel)
+        assertEquals("0%", book("under", progress = """{"chapter":0,"chapters":2,"percent":-1}""").percentLabel)
+        assertNull(book("text", progress = """{"chapter":0,"chapters":2,"percent":"most"}""").percentLabel)
+    }
+    @Test fun finishedMeansReadToTheEnd() {
+        val byWords = book("words", progress = """{"chapter":18,"chapters":20,"frac":0.9,"percent":0.996,"minutesLeft":1}""")
+        assertTrue(byWords.finished); assertNull(byWords.timeLeftLabel)
+        assertFalse(book("almost", progress = """{"chapter":19,"chapters":20,"frac":1,"percent":0.99}""").finished)
+        // Without counts, the end of the last section.
+        assertTrue(book("sections", progress = """{"chapter":9,"chapters":10,"frac":0.99}""").finished)
+        assertFalse(book("last", progress = """{"chapter":9,"chapters":10,"frac":0.5}""").finished)
+        assertFalse(book("unopened").finished)
+    }
+    @Test fun readingAndFinishedSplitTheOpenedBooks() {
+        val reading = book("reading", progress = """{"chapter":2,"chapters":10,"frac":0.1}""")
+        val done = book("done", progress = """{"chapter":9,"chapters":10,"frac":1}""")
+        val fresh = book("fresh")
+        val list = listOf(reading, done, fresh)
+        assertEquals(listOf("reading"), LibraryCatalog.select(list, status = "current").map { it.meta.id })
+        assertEquals(listOf("done"), LibraryCatalog.select(list, status = "finished").map { it.meta.id })
+        // Classic's Opened filter still takes both.
+        assertEquals(setOf("reading", "done"), LibraryCatalog.select(list, status = "reading").map { it.meta.id }.toSet())
+    }
     @Test fun sortAndSearchAreStableAcrossLocaleAndTies() {
         val original = Locale.getDefault()
         try {

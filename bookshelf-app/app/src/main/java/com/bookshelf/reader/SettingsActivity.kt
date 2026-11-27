@@ -2,7 +2,9 @@ package com.bookshelf.reader
 
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
 import android.view.Gravity
@@ -61,6 +63,54 @@ class SettingsActivity : AppCompatActivity() {
         orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(20))
         background = shape(t.card, border = t.cardEdge)
     }
+    /** Ink and Paper set Settings in their boards' language; Classic keeps its cards. */
+    private val boards get() = t.id != AppTheme.CLASSIC
+    private val paper get() = t.id == AppTheme.PAPER
+    /** One group of settings: Classic's card, or an open section headed as on Ink's and Paper's Home. */
+    private fun group(title: String, detail: String, detailGap: Int): LinearLayout {
+        if (!boards) return card().apply {
+            addView(text(title, 21f).apply { typeface = t.title(this@SettingsActivity) }, lp(gap = 8))
+            addView(text(detail, color = t.sub), lp(gap = detailGap))
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text(title, if (paper) 21f else 19f).apply {
+                typeface = t.title(this@SettingsActivity); androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+            })
+            // Paper rules its section heads in ink, as over its lists.
+            if (paper) addView(View(this@SettingsActivity).apply { setBackgroundColor(t.text) }, lp(dp(1)).apply { topMargin = dp(8) })
+            addView(text(detail, 13f, t.sub).apply { setLineSpacing(dp(2).toFloat(), 1f) },
+                lp(gap = 12).apply { topMargin = dp(if (paper) 12 else 6) })
+        }
+    }
+    /** A hairline between rows of a list. */
+    private fun rule() = View(this).apply { setBackgroundColor(t.hairline) }
+    /** The boards' slider: a 2 dp track filled with the accent up to a 22 dp round thumb. */
+    private fun boardSlider(bar: SeekBar) {
+        fun line(color: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(1).toFloat() }
+        val layers = LayerDrawable(arrayOf(line(t.track), ClipDrawable(line(t.accent), Gravity.START, ClipDrawable.HORIZONTAL)))
+        layers.setId(0, android.R.id.background); layers.setId(1, android.R.id.progress)
+        for (i in 0..1) { layers.setLayerHeight(i, dp(2)); layers.setLayerGravity(i, Gravity.CENTER_VERTICAL or Gravity.FILL_HORIZONTAL) }
+        bar.progressDrawable = layers
+        bar.thumb = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(t.accent); setSize(dp(22), dp(22)) }
+        bar.splitTrack = false; bar.progressTintList = null; bar.thumbTintList = null; bar.progressBackgroundTintList = null
+        // The track runs to the thumb's centre at either end, under the 0% and 10% labels.
+        bar.setPadding(dp(11), 0, dp(11), 0); bar.thumbOffset = dp(11)
+    }
+    /** The boards' buttons: the accent filled, or quiet (Ink) / outlined (Paper) for the second choice. */
+    private fun boardButton(label: String, primary: Boolean, viewId: Int, action: () -> Unit) = text(label, 15f, if (primary) t.onAccent else t.text).apply {
+        id = viewId; gravity = Gravity.CENTER; minHeight = dp(48); isFocusable = true
+        typeface = if (primary) t.strong(this@SettingsActivity) else t.medium(this@SettingsActivity)
+        val radius = if (paper) 24 else 12
+        background = if (primary) ripple(t.accent, radius) else if (paper) ripple(t.ground, radius, t.choiceEdge) else ripple(t.control, radius)
+        setOnClickListener { action() }
+    }
+    /** An accent text link, such as Reset or Add colour. */
+    private fun boardLink(label: String, action: () -> Unit) = text(label, 14f, t.accent).apply {
+        typeface = t.medium(this@SettingsActivity); gravity = Gravity.CENTER_VERTICAL; minHeight = dp(44); isFocusable = true
+        setPadding(dp(8), 0, dp(8), 0); background = ripple(Color.TRANSPARENT, 8)
+        setOnClickListener { action() }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         settings = AppSettings(this)
         t = AppTheme.byId(settings.theme)
@@ -68,25 +118,33 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         t.applyTo(this)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(t.ground) }
-        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), dp(8), dp(20), dp(12)) }
+        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), dp(8), dp(20), dp(if (boards) 0 else 12)) }
         val back = ImageView(this).apply {
-            setImageResource(R.drawable.ic_arrow); rotation = 180f
+            if (boards) setImageResource(R.drawable.ic_board_back) else { setImageResource(R.drawable.ic_arrow); rotation = 180f }
             imageTintList = ColorStateList.valueOf(t.text); setPadding(dp(12), dp(12), dp(12), dp(12))
             contentDescription = "Back"; isFocusable = true
             background = ripple(t.ground)
             setOnClickListener { finish() }
         }
         header.addView(back, LinearLayout.LayoutParams(dp(48), dp(48)))
-        header.addView(text("Settings", 28f), LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) })
+        if (!boards) header.addView(text("Settings", 28f), LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) })
         root.addView(header)
-        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(4), dp(18), dp(24)) }
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL
+            if (boards) setPadding(dp(20), 0, dp(20), dp(32)) else setPadding(dp(18), dp(4), dp(18), dp(24)) }
+        // Ink and Paper: the back chevron over a page title set like the Library's, scrolling with the page.
+        if (boards) body.addView(text("Settings", if (paper) 36f else 30f).apply {
+            typeface = t.title(this@SettingsActivity); androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+        }, lp(gap = 20))
         val scroll = ScrollView(this).apply { isFillViewport = true; addView(body); isVerticalScrollBarEnabled = false }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f)); setContentView(root)
-        val look = card()
-        look.addView(text("Theme", 21f).apply { typeface = t.title(this@SettingsActivity) }, lp(gap = 8))
-        look.addView(text("How the app looks. Ink and Paper also dress the toolbars and menus inside your books.", color = t.sub), lp(gap = 18))
-        AppTheme.all.forEachIndexed { i, theme -> look.addView(themeChoice(theme), lp(gap = if (i < AppTheme.all.lastIndex) 12 else 0)) }
-        body.addView(look, lp(gap = 18))
+        val look = group("Theme", "How the app looks. Ink and Paper also dress the toolbars and menus inside your books.", 18)
+        val groupGap = if (boards) 34 else 18
+        AppTheme.all.forEachIndexed { i, theme ->
+            // Ink and Paper list the themes as ruled rows.
+            if (boards && i > 0) look.addView(rule(), lp(dp(1)))
+            look.addView(themeChoice(theme), lp(gap = if (!boards && i < AppTheme.all.lastIndex) 12 else 0))
+        }
+        body.addView(look, lp(gap = groupGap))
         // Only Classic leaves the reader's toolbars to this choice; Ink and Paper bring their own.
         if (t.id == AppTheme.CLASSIC) {
             val reader = card()
@@ -98,13 +156,11 @@ class SettingsActivity : AppCompatActivity() {
             body.addView(reader, lp(gap = 18))
             updateChoices()
         }
-        val margin = card()
-        margin.addView(text("Default reading margin", 21f).apply { typeface = t.title(this@SettingsActivity) }, lp(gap = 8))
-        margin.addView(text("Used when a book has no saved margin choice. A margin you set in that book’s Appearance menu takes priority.", color = t.sub), lp(gap = 20))
+        val margin = group("Default reading margin", "Used when a book has no saved margin choice. A margin you set in that book’s Appearance menu takes priority.", 20)
         val value = text("", 30f, t.link).apply { id = R.id.default_margin_value; gravity = Gravity.CENTER }
         fun label(n: Float) { value.text = String.format(Locale.getDefault(), if (n % 1f == 0f) "%.0f%% per side" else "%.1f%% per side", n) }
         label(settings.defaultMargin)
-        margin.addView(value, lp(gap = 12))
+        if (!boards) margin.addView(value, lp(gap = 12))
         val slider = SeekBar(this).apply {
             id = R.id.default_margin; max = 20; progress = (settings.defaultMargin * 2).toInt()
             progressTintList = ColorStateList.valueOf(t.link); thumbTintList = ColorStateList.valueOf(t.link)
@@ -120,24 +176,34 @@ class SettingsActivity : AppCompatActivity() {
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {}
             })
         }
-        margin.addView(slider, lp(dp(48)))
         val ends = LinearLayout(this)
         ends.addView(text("0%", 12f, t.sub), LinearLayout.LayoutParams(0, -2, 1f))
         ends.addView(text("10%", 12f, t.sub).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(0, -2, 1f))
-        margin.addView(ends, lp(gap = 20))
-        margin.addView(text("Reset to 5%", 14f, t.link).apply {
-            gravity = Gravity.CENTER; minHeight = dp(48); isFocusable = true
-            background = ripple(t.control)
-            setOnClickListener { settings.defaultMargin = 5f; slider.progress = 10; label(5f) }
-        })
-        body.addView(margin, lp(gap = 18))
-        val size = card()
-        size.addView(text("Default text size", 21f).apply { typeface = t.title(this@SettingsActivity) }, lp(gap = 8))
-        size.addView(text("Used when a book has no saved text size. A size you set in that book’s Appearance menu takes priority.", color = t.sub), lp(gap = 20))
+        if (boards) {
+            // The value and its reset on one line, then the slider, as Paper's Text size row.
+            boardSlider(slider)
+            val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            top.addView(value.apply { textSize = 15f; setTextColor(t.text); gravity = Gravity.START; typeface = t.medium(this@SettingsActivity) },
+                LinearLayout.LayoutParams(0, -2, 1f))
+            top.addView(boardLink("Reset to 5%") { settings.defaultMargin = 5f; slider.progress = 10; label(5f) }.apply { id = R.id.default_margin_reset })
+            margin.addView(top)
+            margin.addView(slider, lp(dp(44)))
+            margin.addView(ends)
+        } else {
+            margin.addView(slider, lp(dp(48)))
+            margin.addView(ends, lp(gap = 20))
+            margin.addView(text("Reset to 5%", 14f, t.link).apply {
+                gravity = Gravity.CENTER; minHeight = dp(48); isFocusable = true
+                background = ripple(t.control)
+                setOnClickListener { settings.defaultMargin = 5f; slider.progress = 10; label(5f) }
+            })
+        }
+        body.addView(margin, lp(gap = groupGap))
+        val size = group("Default text size", "Used when a book has no saved text size. A size you set in that book’s Appearance menu takes priority.", 20)
         val sizeValue = text("", 30f, t.link).apply { id = R.id.default_text_size_value; gravity = Gravity.CENTER }
         fun sizeLabel(n: Int) { sizeValue.text = String.format(Locale.getDefault(), "%d%%", n) }
         sizeLabel(settings.defaultTextSize)
-        size.addView(sizeValue, lp(gap = 12))
+        if (!boards) size.addView(sizeValue, lp(gap = 12))
         val sizeSlider = SeekBar(this).apply {
             id = R.id.default_text_size; max = 17; progress = (settings.defaultTextSize - 80) / 10
             progressTintList = ColorStateList.valueOf(t.link); thumbTintList = ColorStateList.valueOf(t.link)
@@ -153,38 +219,53 @@ class SettingsActivity : AppCompatActivity() {
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {}
             })
         }
-        size.addView(sizeSlider, lp(dp(48)))
         val sizeEnds = LinearLayout(this)
         sizeEnds.addView(text("80%", 12f, t.sub), LinearLayout.LayoutParams(0, -2, 1f))
         sizeEnds.addView(text("250%", 12f, t.sub).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(0, -2, 1f))
-        size.addView(sizeEnds, lp(gap = 20))
-        size.addView(text("Reset to 100%", 14f, t.link).apply {
-            gravity = Gravity.CENTER; minHeight = dp(48); isFocusable = true
-            background = ripple(t.control)
-            setOnClickListener { settings.defaultTextSize = 100; sizeSlider.progress = 2; sizeLabel(100) }
-        })
-        body.addView(size, lp(gap = 18))
-        val colours = card()
-        colours.addView(text("Annotation colours", 21f).apply { typeface = t.title(this@SettingsActivity) }, lp(gap = 8))
-        colours.addView(text("Lithium’s six default colours, plus Pink. Edit a colour to recolour all annotations using it across your books.", color = t.sub), lp(gap = 16))
+        if (boards) {
+            boardSlider(sizeSlider)
+            val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            top.addView(sizeValue.apply { textSize = 15f; setTextColor(t.text); gravity = Gravity.START; typeface = t.medium(this@SettingsActivity) },
+                LinearLayout.LayoutParams(0, -2, 1f))
+            top.addView(boardLink("Reset to 100%") { settings.defaultTextSize = 100; sizeSlider.progress = 2; sizeLabel(100) }.apply { id = R.id.default_text_size_reset })
+            size.addView(top)
+            // A small and a large A either side of the slider, as on Paper's Appearance sheet.
+            val slide = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            slide.addView(text("A", 15f).apply { typeface = t.title(this@SettingsActivity); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO })
+            slide.addView(sizeSlider, LinearLayout.LayoutParams(0, dp(44), 1f))
+            slide.addView(text("A", 25f).apply { typeface = t.title(this@SettingsActivity); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO })
+            size.addView(slide)
+            size.addView(sizeEnds.apply { setPadding(dp(14), 0, dp(20), 0) })
+        } else {
+            size.addView(sizeSlider, lp(dp(48)))
+            size.addView(sizeEnds, lp(gap = 20))
+            size.addView(text("Reset to 100%", 14f, t.link).apply {
+                gravity = Gravity.CENTER; minHeight = dp(48); isFocusable = true
+                background = ripple(t.control)
+                setOnClickListener { settings.defaultTextSize = 100; sizeSlider.progress = 2; sizeLabel(100) }
+            })
+        }
+        body.addView(size, lp(gap = groupGap))
+        val colours = group("Annotation colours", "Lithium’s six default colours, plus Pink. Edit a colour to recolour all annotations using it across your books.", 16)
         colourRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         colours.addView(colourRows)
-        colours.addView(text("＋ Add colour", 16f, t.link).apply {
+        if (boards) colours.addView(LinearLayout(this).apply {
+            addView(boardLink("＋ Add colour") { editColour(null) }.apply { id = R.id.add_colour; setPadding(0, 0, dp(8), 0) })
+        }, lp().apply { topMargin = dp(4) })
+        else colours.addView(text("＋ Add colour", 16f, t.link).apply {
             gravity = Gravity.CENTER; minHeight = dp(48); isFocusable = true
             setOnClickListener { editColour(null) }
         })
-        body.addView(colours, lp(gap = 18))
+        body.addView(colours, lp(gap = groupGap))
         rebuildColours()
         importFlow = DataImportFlow(this, settings, scope, { script -> awaitStore(); evaluate(script) }) { refreshUndo(); rebuildColours() }
-        val data = card()
-        data.addView(text("Your data", 21f).apply { typeface = t.title(this@SettingsActivity) }, lp(gap = 8))
-        data.addView(text("Save your highlights, notes, bookmarks, reading places, book settings, shelves and annotation colours to a file, or add them from one. Importing only adds; it never removes anything. The books themselves aren’t included, so keep your EPUB files.", color = t.sub), lp(gap = 16))
-        fun dataButton(label: String, viewId: Int, action: () -> Unit) = text(label, 16f, t.link).apply {
+        val data = group("Your data", "Save your highlights, notes, bookmarks, reading places, book settings, shelves and annotation colours to a file, or add them from one. Importing only adds; it never removes anything. The books themselves aren’t included, so keep your EPUB files.", 16)
+        fun dataButton(label: String, viewId: Int, primary: Boolean = false, action: () -> Unit) = if (boards) boardButton(label, primary, viewId, action) else text(label, 16f, t.link).apply {
             id = viewId; gravity = Gravity.CENTER; minHeight = dp(48); isFocusable = true
             background = ripple(t.control)
             setOnClickListener { action() }
         }
-        data.addView(dataButton("Export data", R.id.export_data) { startExport() }, lp(gap = 12))
+        data.addView(dataButton("Export data", R.id.export_data, primary = true) { startExport() }, lp(gap = if (boards) 10 else 12))
         data.addView(dataButton("Import data", R.id.import_data) { startImport() })
         undoImport = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         undoImportLabel = text("", 12f, t.sub)
@@ -232,9 +313,11 @@ class SettingsActivity : AppCompatActivity() {
         val selected = theme.id == t.id
         val option = LinearLayout(this).apply {
             id = when (theme.id) { AppTheme.INK -> R.id.theme_ink; AppTheme.PAPER -> R.id.theme_paper; else -> R.id.theme_classic }
-            gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(14), dp(14), dp(14))
+            gravity = Gravity.CENTER_VERTICAL
+            if (boards) { setPadding(0, dp(12), 0, dp(12)); minimumHeight = dp(76) } else setPadding(dp(14), dp(14), dp(14), dp(14))
             isFocusable = true; isSelected = selected; contentDescription = "${theme.name} theme, ${theme.summary}"
-            background = ripple(t.ground, 16, if (selected) t.link else t.choiceEdge)
+            // Ink and Paper: a plain ruled row; the tick says which is chosen.
+            background = if (boards) ripple(Color.TRANSPARENT, 0) else ripple(t.ground, 16, if (selected) t.link else t.choiceEdge)
             setOnClickListener {
                 if (selected) return@setOnClickListener
                 // Rebuilding mid-transfer would drop the storage page the export or import is using.
@@ -254,9 +337,15 @@ class SettingsActivity : AppCompatActivity() {
         preview.addView(View(this).apply { background = shape(theme.accent, 4) }, LinearLayout.LayoutParams(-1, dp(8)))
         option.addView(preview, LinearLayout.LayoutParams(dp(48), dp(62)).apply { marginEnd = dp(14) })
         val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        labels.addView(text(theme.name, 16f)); labels.addView(text(theme.summary, 12f, t.sub), lp().apply { topMargin = dp(4) })
+        labels.addView(text(theme.name, 16f).apply { if (boards) typeface = t.medium(this@SettingsActivity) })
+        labels.addView(text(theme.summary, if (boards) 13f else 12f, t.sub), lp().apply { topMargin = dp(if (boards) 2 else 4) })
         option.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
-        option.addView(text(if (selected) "✓" else "○", 20f, t.link).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(28), dp(40)))
+        if (boards) option.addView(ImageView(this).apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            if (selected) { setImageResource(R.drawable.ic_check); imageTintList = ColorStateList.valueOf(t.accent) }
+            else { background = shape(Color.TRANSPARENT, 11, t.ring); setPadding(dp(4), dp(4), dp(4), dp(4)) }
+        }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginStart = dp(12); marginEnd = dp(4) })
+        else option.addView(text(if (selected) "✓" else "○", 20f, t.link).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(28), dp(40)))
         return option
     }
     private fun readerChoice(original: Boolean, title: String, subtitle: String, bar: Int, accent: Int): LinearLayout {
@@ -299,9 +388,12 @@ class SettingsActivity : AppCompatActivity() {
         val colors = JSONObject(settings.annotationPalette).getJSONArray("colors")
         repeat(colors.length()) { i ->
             val c = colors.getJSONObject(i)
+            // Ink and Paper rule the colours off like their book lists.
+            if (boards && i > 0) colourRows.addView(rule(), lp(dp(1)))
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(56) }
-            row.addView(View(this).apply { background = shape(Color.parseColor(c.getString("hex")), 16) }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(12) })
-            row.addView(text(c.getString("name"), 16f).apply {
+            row.addView(View(this).apply { background = shape(Color.parseColor(c.getString("hex")), 16) },
+                LinearLayout.LayoutParams(dp(if (boards) 24 else 28), dp(if (boards) 24 else 28)).apply { marginEnd = dp(if (boards) 14 else 12) })
+            row.addView(text(c.getString("name"), if (boards) 15f else 16f).apply {
                 gravity = Gravity.CENTER_VERTICAL; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
                 isFocusable = true; setOnClickListener { editColour(c) }
             }, LinearLayout.LayoutParams(0, dp(48), 1f))
@@ -312,7 +404,7 @@ class SettingsActivity : AppCompatActivity() {
                 background = ripple(Color.TRANSPARENT, 24)
                 setOnClickListener { action() }
             }
-            row.addView(colourAction(R.drawable.ic_edit, "Edit", t.link) { editColour(c) }, LinearLayout.LayoutParams(dp(48), dp(48)))
+            row.addView(colourAction(R.drawable.ic_edit, "Edit", if (boards) t.quiet else t.link) { editColour(c) }, LinearLayout.LayoutParams(dp(48), dp(48)))
             row.addView(colourAction(R.drawable.ic_delete, "Remove", t.sub) { removeColour(c) }, LinearLayout.LayoutParams(dp(48), dp(48)))
             colourRows.addView(row)
         }
@@ -323,7 +415,7 @@ class SettingsActivity : AppCompatActivity() {
             else "Changing this colour recolours its annotations across all books.")
         val form = dialog.body
         fun fieldLabel(value: String) {
-            form.addView(text(value, 12f, t.sub), lp().apply { topMargin = dp(12); bottomMargin = dp(8) })
+            form.addView(dialog.fieldLabel(value), lp().apply { topMargin = dp(12); bottomMargin = dp(8) })
         }
         val name = EditText(this).apply {
             id = R.id.colour_name; hint = "e.g. Sea green"; setSingleLine()
@@ -342,8 +434,20 @@ class SettingsActivity : AppCompatActivity() {
         form.addView(nameError, lp().apply { topMargin = dp(8) })
         fieldLabel("Choose a colour")
         val swatches = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        // Ink and Paper ring the chosen swatch, as the reader's page swatches do.
+        val rings = mutableListOf<Pair<String, FrameLayout>>()
+        fun markSwatch(value: String) {
+            if (!boards) return
+            for ((colour, cell) in rings) {
+                val on = colour.equals(value.trim(), ignoreCase = true)
+                cell.foreground = if (on) android.graphics.drawable.InsetDrawable(GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL; setStroke(dp(2), t.accent); setColor(Color.TRANSPARENT)
+                }, dp(4)) else null
+                cell.isSelected = on
+            }
+        }
         listOf("#f7ed7c", "#adf77c", "#44ffc7", "#7cc6f7", "#f77c7c", "#b699ff", "#5495ff", "#54fcff", "#f23535", "#f28c59", "#ff75b7").forEach { colour ->
-            swatches.addView(FrameLayout(this).apply {
+            val cell = FrameLayout(this).apply {
                 contentDescription = "Choose $colour"; isFocusable = true
                 background = ripple(Color.TRANSPARENT, 24)
                 addView(View(this@SettingsActivity).apply {
@@ -351,8 +455,11 @@ class SettingsActivity : AppCompatActivity() {
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
                 setOnClickListener { hex.setText(colour) }
-            }, LinearLayout.LayoutParams(dp(48), dp(48)))
+            }
+            rings += colour to cell
+            swatches.addView(cell, LinearLayout.LayoutParams(dp(48), dp(48)))
         }
+        markSwatch(hex.text.toString())
         form.addView(HorizontalScrollView(this).apply { addView(swatches); isHorizontalScrollBarEnabled = false }, lp(dp(52)))
         fieldLabel("Hex colour"); form.addView(hex, lp())
         val hexError = text("", 12f, t.danger).apply { visibility = View.GONE }
@@ -360,7 +467,7 @@ class SettingsActivity : AppCompatActivity() {
         form.addView(preview, lp(dp(42)).apply { topMargin = dp(12) })
         hex.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { try { preview.background = shape(Color.parseColor(s.toString()), 12) } catch (_: Exception) {} }
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { try { preview.background = shape(Color.parseColor(s.toString()), 12) } catch (_: Exception) {}; markSwatch(s.toString()) }
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
         dialog.buttons("Save") save@{

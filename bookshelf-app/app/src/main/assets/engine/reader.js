@@ -4889,12 +4889,26 @@ window.__readingState = function () {
   try { rsFinalize(); } catch (e) {}
   const w = curFrame().contentWindow;
   const max = Math.max(1, docH(w) - w.innerHeight);
-  return {
+  const state = {
     chapter: current,
     chapters: spine.length,
     frac: isPaged() ? pageOf(w)/Math.max(1,measurePages(w)-1) : Math.max(0, Math.min(1, w.scrollY / max)),
     title: (tocTitles[spine[current]] || "")
   };
+  /* The whole-book share and minutes left, by the same word math as the
+   * progress readout, and only once every chapter is counted: until then
+   * the library keeps to the chapter it is in rather than guess. */
+  try {
+    if (wordCounts && totalWords > 0 && cacheComplete("counts") && current >= 0) {
+      let before = 0;
+      for (let i = 0; i < current; i++) before += wordCounts[i] || 0;
+      const local = Math.max(0, Math.min(1, Number(state.frac) || 0));
+      const read = before + (wordCounts[current] || 0) * local;
+      state.percent = Math.max(0, Math.min(1, read / totalWords));
+      state.minutesLeft = Math.max(1, Math.round((totalWords - read) / readingSpeed.wpm));
+    }
+  } catch (e) {}
+  return state;
 };
 /* ---------- navigation history stack ---------- */
 let navBackStack = [];

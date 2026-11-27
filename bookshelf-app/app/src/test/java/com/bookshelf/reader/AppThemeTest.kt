@@ -110,6 +110,16 @@ class AppThemeTest {
             if (param != "current") assertTrue(param, html.contains("\"$param\""))
         }
         assertTrue(html.contains("reader-app.css"))
+        // The board layout script comes after the engine and its interface layer, which it rearranges.
+        assertTrue(html.indexOf("reader-app.js") > html.indexOf("reader-ui.js"))
+    }
+
+    @Test fun boardLayoutLeavesClassicAlone() {
+        val js = File(engine, "reader-app.js").readText()
+        // It must stop at once without Ink's or Paper's data-app, so Classic's two interfaces never change.
+        val guard = js.indexOf("if (app !== \"ink\" && app !== \"paper\") return;")
+        assertTrue(guard > 0)
+        assertTrue(guard < js.indexOf("document.createElement") && guard < js.indexOf("innerHTML"))
     }
 
     @Test fun readerThemeSheetUsesTheBundledFonts() {
@@ -136,9 +146,12 @@ class AppThemeTest {
     @Test fun engineCopiesMatchTheirSource() {
         // tools/build-reader.sh copies HP-Library into the app; the theme sheet travels with it.
         val source = File("../../HP-Library")
-        for (name in listOf("reader.html", "reader-app.css", "reader.css", "reader-original.css"))
+        for (name in listOf("reader.html", "reader-app.css", "reader-app.js", "reader.js", "reader.css", "reader-original.css"))
             assertTrue(name, File(source, name).readBytes().contentEquals(File(engine, name).readBytes()))
-        assertTrue(File("../../tools/build-reader.sh").readText().contains(" reader-app.css "))
+        // The White & green copy runs the same engine.
+        assertTrue(File("../../original-theme/reader.js").readBytes().contentEquals(File(engine, "reader.js").readBytes()))
+        val build = File("../../tools/build-reader.sh").readText()
+        assertTrue(build.contains(" reader-app.css ") && build.contains(" reader-app.js "))
     }
 
     @Test fun everyFontFileIsBundledWithItsLicence() {
