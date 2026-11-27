@@ -50,7 +50,7 @@ internal class DataImportFlow(
 
     private fun toast(message: String) = Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
     private fun problem(title: String, message: String) = LibraryDialog(activity, title).apply {
-        body.addView(label(message, 16f, LibraryDialog.paper).apply { setLineSpacing(dp(4).toFloat(), 1f) })
+        body.addView(label(message, 16f, t.text).apply { setLineSpacing(dp(4).toFloat(), 1f) })
         buttons("OK", cancel = false) { dismiss() }
         show()
     }
@@ -96,7 +96,7 @@ internal class DataImportFlow(
      * (kept there until [release]); returns the ids whose text couldn't be read. */
     private suspend fun readEditions(ids: List<String>, show: Boolean): Set<String> {
         val wait = if (!show) null else LibraryDialog(activity, "Import data").apply {
-            body.addView(label("Finding highlights from other editions in your books…", 16f, LibraryDialog.paper))
+            body.addView(label("Finding highlights from other editions in your books…", 16f, t.text))
             setCancelable(false); show()
         }
         try {
@@ -162,8 +162,8 @@ internal class DataImportFlow(
         } catch (_: Exception) { null }.orEmpty()
         val dialog = LibraryDialog(activity, "Import data", s.name + exported)
         dialog.setOnDismissListener { if (busy && !importing) { busy = false; release() } }
-        val muted = LibraryDialog.muted
-        fun line(text: String, color: Int = LibraryDialog.paper, size: Float = 15f, gap: Int = 6) =
+        val muted = dialog.t.sub
+        fun line(text: String, color: Int = dialog.t.text, size: Float = 15f, gap: Int = 6) =
             dialog.body.addView(dialog.label(text, size, color).apply { setLineSpacing(dialog.dp(2).toFloat(), 1f) },
                 LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dialog.dp(gap) })
         val lines = DataImport.lines(p)
@@ -182,9 +182,9 @@ internal class DataImportFlow(
             dialog.section(if (p.conflicts.size == 1) "1 highlight differs" else "${p.conflicts.size} highlights differ")
             line("Choose the version to keep. This phone's is kept unless you choose the imported one.", muted, 13f, 10)
             val all = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
-            fun bulk(label: String, imported: Boolean) = dialog.label(label, 14f, LibraryDialog.teal).apply {
+            fun bulk(label: String, imported: Boolean) = dialog.label(label, 14f, dialog.t.link).apply {
                 gravity = Gravity.CENTER; minHeight = dialog.dp(48); isFocusable = true
-                background = dialog.shape(0xff303246.toInt(), 24)
+                background = dialog.shape(dialog.t.tile, 24)
                 setOnClickListener { picks.values.forEach { b -> (b.parent as RadioGroup).check(if (imported) b.id else (b.parent as RadioGroup).getChildAt(0).id) } }
             }
             all.addView(bulk("Keep all from phone", false), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dialog.dp(8) })
@@ -195,8 +195,8 @@ internal class DataImportFlow(
                 line("“" + c.text.trim().take(160) + (if (c.text.trim().length > 160) "…" else "") + "”", size = 15f, gap = 4)
                 val group = RadioGroup(activity)
                 fun option(label: String) = RadioButton(activity).apply {
-                    id = View.generateViewId(); text = label; textSize = 14f; setTextColor(LibraryDialog.paper)
-                    buttonTintList = ColorStateList.valueOf(LibraryDialog.teal); minHeight = dialog.dp(48)
+                    id = View.generateViewId(); text = label; textSize = 14f; setTextColor(dialog.t.text); dialog.t.ui(activity)?.let { typeface = it }
+                    buttonTintList = ColorStateList.valueOf(dialog.t.link); minHeight = dialog.dp(48)
                 }
                 val phone = option("This phone: " + describe(c.phone, palette))
                 val imported = option("Imported: " + describe(c.imported, palette))

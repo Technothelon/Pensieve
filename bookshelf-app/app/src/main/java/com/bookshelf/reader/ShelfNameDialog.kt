@@ -14,7 +14,7 @@ import android.widget.LinearLayout
 object ShelfNameDialog {
     fun show(context: Context, initial: String? = null, save: (String) -> Unit) {
         val dialog = LibraryDialog(context, if (initial == null) "New shelf" else "Rename shelf", "Give your collection a name.")
-        dialog.body.addView(dialog.label("Shelf name", 12f, LibraryDialog.muted),
+        dialog.body.addView(dialog.label("Shelf name", 12f, dialog.t.sub),
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dialog.dp(8) })
         val input = EditText(context).apply {
             id = R.id.shelf_name; hint = "e.g. Favorite novels"

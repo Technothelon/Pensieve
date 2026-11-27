@@ -34,4 +34,7 @@
     <item name="export_data" type="id" />
     <item name="import_data" type="id" />
     <item name="undo_import" type="id" />
+    <item name="theme_classic" type="id" />
+    <item name="theme_ink" type="id" />
+    <item name="theme_paper" type="id" />
 </resources>

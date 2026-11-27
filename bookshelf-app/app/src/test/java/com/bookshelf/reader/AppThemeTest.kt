@@ -1,0 +1,101 @@
+package com.bookshelf.reader
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import kotlin.math.pow
+
+class AppThemeTest {
+    private fun luminance(color: Int): Double {
+        fun channel(shift: Int): Double {
+            val c = (color shr shift and 0xff) / 255.0
+            return if (c <= 0.03928) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+        }
+        return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+    }
+    private fun contrast(a: Int, b: Int): Double {
+        val (hi, lo) = listOf(luminance(a), luminance(b)).sortedDescending()
+        return (hi + 0.05) / (lo + 0.05)
+    }
+
+    @Test fun classicKeepsEveryOriginalColour() {
+        val c = AppTheme.classic
+        // The values the screens used before themes existed.
+        assertEquals(0xff14151d.toInt(), c.ground)
+        assertEquals(0xfff8f1e8.toInt(), c.text)
+        assertEquals(0xffa9acc3.toInt(), c.sub)
+        assertEquals(0xffff9478.toInt(), c.accent)
+        assertEquals(0xff93d5d5.toInt(), c.link)
+        assertEquals(0xffff9478.toInt(), c.danger)
+        assertEquals(c.ground, c.onAccent)
+        assertEquals(c.ground, c.onLink)
+        assertEquals(0xff252738.toInt(), c.bar)
+        assertEquals(0xff242637.toInt(), c.card)
+        assertNull(c.cardEdge)
+        assertEquals(0xff343749.toInt(), c.control)
+        assertEquals(0xff303246.toInt(), c.tile)
+        assertEquals(0xff414458.toInt(), c.edge)
+        assertEquals(0xff45485d.toInt(), c.choiceEdge)
+        assertEquals(0xff53566d.toInt(), c.field)
+        assertEquals(0xff666a80.toInt(), c.ring)
+        assertEquals(0xff263d43.toInt(), c.picked)
+        assertEquals(0xff20212c.toInt(), c.coverBlank)
+        assertEquals(0x24ffffff, c.coverWash)
+        assertEquals(0x36ffffff, c.track)
+        assertEquals(0x24ffffff, c.ripple)
+        assertEquals(0xff183b3d.toInt(), c.hero)
+        assertEquals(listOf(0xff202e36.toInt(), 0xff302639.toInt()), c.stats)
+        assertEquals(listOf(0xff292447.toInt(), 0xff352329.toInt(), 0xff302a20.toInt(), 0xff25313b.toInt()), c.tiles)
+        assertNull(c.titleFont); assertNull(c.uiFont)
+    }
+
+    @Test fun unknownOrMissingIdsReadAsClassic() {
+        assertSame(AppTheme.classic, AppTheme.byId(null))
+        assertSame(AppTheme.classic, AppTheme.byId(""))
+        assertSame(AppTheme.classic, AppTheme.byId("Ink"))
+        assertSame(AppTheme.ink, AppTheme.byId(AppTheme.INK))
+        assertSame(AppTheme.paper, AppTheme.byId(AppTheme.PAPER))
+        assertEquals(listOf("classic", "ink", "paper"), AppTheme.all.map { it.id })
+    }
+
+    @Test fun textIsReadableOnEverySurfaceItSitsOn() {
+        for (t in AppTheme.all) {
+            for (fg in listOf(t.text, t.sub, t.link, t.danger))
+                for (bg in listOf(t.ground, t.card, t.bar, t.hero, t.control, t.tile) + t.stats + t.tiles)
+                    assertTrue("${t.id}: ${Integer.toHexString(fg)} on ${Integer.toHexString(bg)}", contrast(fg, bg) >= 4.5)
+            assertTrue("${t.id}: on accent", contrast(t.onAccent, t.accent) >= 4.5)
+            assertTrue("${t.id}: on link", contrast(t.onLink, t.link) >= 4.5)
+            assertTrue("${t.id}: destructive button", contrast(t.onAccent, t.danger) >= 4.5)
+        }
+    }
+
+    @Test fun inkAndPaperOutlinesAreVisible() {
+        // Classic's outlines are kept as they were; the new themes meet 3:1.
+        for (t in listOf(AppTheme.ink, AppTheme.paper)) {
+            assertTrue(t.id, contrast(t.field, t.card) >= 3.0)
+            assertTrue(t.id, contrast(t.ring, t.card) >= 3.0)
+        }
+    }
+
+    @Test fun inkAndPaperLetCoversCarryTheColour() {
+        for (t in listOf(AppTheme.ink, AppTheme.paper))
+            assertEquals(t.id, setOf(t.hero), (t.stats + t.tiles).toSet())
+    }
+
+    @Test fun lightAndDarkMatchTheGround() {
+        for (t in AppTheme.all) assertEquals(t.id, luminance(t.ground) < 0.2, t.dark)
+    }
+
+    @Test fun everyFontFileIsBundledWithItsLicence() {
+        val assets = File("src/main/assets")
+        for (t in AppTheme.all) for (path in listOfNotNull(t.titleFont, t.uiFont)) {
+            val font = File(assets, path)
+            assertTrue(path, font.isFile && font.length() > 100_000)
+            val family = font.name.substringBefore('.').substringBefore('-')
+            assertTrue("$family licence", File(font.parentFile, "$family-OFL.txt").isFile)
+        }
+    }
+}

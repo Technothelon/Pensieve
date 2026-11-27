@@ -4,7 +4,6 @@ import android.app.Dialog
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
@@ -24,33 +23,28 @@ import androidx.lifecycle.LifecycleOwner
 /** Library menus and forms share one surface, sizing policy and accessible rows. */
 class LibraryDialog(context: Context, title: String, subtitle: String? = null) : Dialog(context) {
     companion object {
-        val ink = Color.rgb(20, 21, 29)
-        val paper = Color.rgb(248, 241, 232)
-        val muted = Color.rgb(169, 172, 195)
-        val teal = Color.rgb(147, 213, 213)
-        val coral = Color.rgb(255, 148, 120)
-        private val surface = 0xff242637.toInt()
-
         fun confirm(context: Context, title: String, message: String, action: String,
                     destructive: Boolean = false, commit: () -> Unit): LibraryDialog {
             return LibraryDialog(context, title).apply {
-                body.addView(label(message, 16f, paper).apply { setLineSpacing(dp(4).toFloat(), 1f) })
+                body.addView(label(message, 16f, t.text).apply { setLineSpacing(dp(4).toFloat(), 1f) })
                 buttons(action, destructive = destructive) { commit(); dismiss() }
                 show()
             }
         }
     }
 
+    /** The app theme, read when the dialog opens. */
+    val t = AppTheme.of(context)
     fun dp(n: Int) = (n * context.resources.displayMetrics.density + .5f).toInt()
     fun shape(color: Int, radius: Int = 16, border: Int? = null) = GradientDrawable().apply {
         setColor(color); cornerRadius = dp(radius).toFloat()
         border?.let { setStroke(dp(1), it) }
     }
-    fun label(value: String, size: Float = 14f, color: Int = paper) = TextView(context).apply {
-        text = value; textSize = size; setTextColor(color)
+    fun label(value: String, size: Float = 14f, color: Int = t.text) = TextView(context).apply {
+        text = value; textSize = size; setTextColor(color); t.ui(context)?.let { typeface = it }
     }
     private fun ripple(color: Int, radius: Int = 16) = RippleDrawable(
-        ColorStateList.valueOf(0x24ffffff), shape(color, radius), shape(Color.WHITE, radius))
+        ColorStateList.valueOf(t.ripple), shape(color, radius), shape(Color.WHITE, radius))
     val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val inputs = mutableListOf<EditText>()
     private var actionBar: LinearLayout? = null
@@ -83,24 +77,24 @@ class LibraryDialog(context: Context, title: String, subtitle: String? = null) :
             }
         }.apply {
             orientation = LinearLayout.VERTICAL
-            background = shape(surface, 28, 0xff414458.toInt()); clipToOutline = true
+            background = shape(t.card, 28, t.edge); clipToOutline = true
             setPadding(dp(20), dp(20), dp(20), dp(20))
         }
         val header = LinearLayout(context).apply { gravity = Gravity.TOP }
         val titles = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         titles.addView(label(title, 24f).apply {
-            typeface = Typeface.create("serif", Typeface.NORMAL)
+            typeface = t.title(context)
             maxLines = 3; ellipsize = TextUtils.TruncateAt.END
             androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
         })
-        if (!subtitle.isNullOrBlank()) titles.addView(label(subtitle, 13f, muted).apply {
+        if (!subtitle.isNullOrBlank()) titles.addView(label(subtitle, 13f, t.sub).apply {
             maxLines = 2; ellipsize = TextUtils.TruncateAt.END
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         header.addView(titles, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
         header.addView(ImageView(context).apply {
-            setImageResource(R.drawable.ic_close); imageTintList = ColorStateList.valueOf(muted)
+            setImageResource(R.drawable.ic_close); imageTintList = ColorStateList.valueOf(t.sub)
             setPadding(dp(13), dp(13), dp(13), dp(13)); contentDescription = "Close"
-            background = ripple(0xff303246.toInt(), 24); isFocusable = true
+            background = ripple(t.tile, 24); isFocusable = true
             setOnClickListener { dismiss() }
             close = this
         }, LinearLayout.LayoutParams(dp(48), dp(48)))
@@ -140,18 +134,18 @@ class LibraryDialog(context: Context, title: String, subtitle: String? = null) :
     }
 
     fun section(title: String) {
-        body.addView(label(title.uppercase(), 11f, muted).apply { letterSpacing = .12f; androidx.core.view.ViewCompat.setAccessibilityHeading(this, true) },
+        body.addView(label(title.uppercase(), 11f, t.sub).apply { letterSpacing = .12f; androidx.core.view.ViewCompat.setAccessibilityHeading(this, true) },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18); bottomMargin = dp(8); marginStart = dp(12) })
     }
 
     fun divider() {
-        body.addView(View(context).apply { setBackgroundColor(0xff414458.toInt()) },
+        body.addView(View(context).apply { setBackgroundColor(t.edge) },
             LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(12); bottomMargin = dp(12) })
     }
 
     fun action(title: String, icon: Int = R.drawable.ic_arrow, checked: Boolean? = null,
                destructive: Boolean = false, swatch: Int? = null, commit: () -> Unit) {
-        val accent = if (destructive) coral else teal
+        val accent = if (destructive) t.danger else t.link
         val row = object : LinearLayout(context) {
             override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
                 super.onInitializeAccessibilityNodeInfo(info)
@@ -162,32 +156,33 @@ class LibraryDialog(context: Context, title: String, subtitle: String? = null) :
             gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(60)
             setPadding(dp(10), dp(8), dp(10), dp(8)); isFocusable = true
             contentDescription = title; isSelected = checked == true
-            background = ripple(if (checked == true) 0xff263d43.toInt() else Color.TRANSPARENT)
+            background = ripple(if (checked == true) t.picked else Color.TRANSPARENT)
             setOnClickListener { dismiss(); commit() }
         }
         row.addView(ImageView(context).apply {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            background = shape(if (swatch == null) 0xff303246.toInt() else swatch, 12)
+            background = shape(if (swatch == null) t.tile else swatch, 12)
             if (swatch == null) {
                 setImageResource(icon); imageTintList = ColorStateList.valueOf(accent)
                 setPadding(dp(9), dp(9), dp(9), dp(9))
             }
         }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(14) })
-        row.addView(label(title, 16f, if (destructive) coral else paper).apply {
+        row.addView(label(title, 16f, if (destructive) t.danger else t.text).apply {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(0, -2, 1f))
         if (checked != null) row.addView(ImageView(context).apply {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            if (checked) { setImageResource(R.drawable.ic_check); imageTintList = ColorStateList.valueOf(teal) }
-            else { background = shape(Color.TRANSPARENT, 12, 0xff666a80.toInt()); setPadding(dp(4), dp(4), dp(4), dp(4)) }
+            if (checked) { setImageResource(R.drawable.ic_check); imageTintList = ColorStateList.valueOf(t.link) }
+            else { background = shape(Color.TRANSPARENT, 12, t.ring); setPadding(dp(4), dp(4), dp(4), dp(4)) }
         }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginStart = dp(12) })
         body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })
     }
 
     fun styleInput(input: EditText) {
         inputs.add(input)
-        input.setTextColor(paper); input.setHintTextColor(muted); input.textSize = 16f
-        input.background = shape(ink, 14, 0xff53566d.toInt())
+        input.setTextColor(t.text); input.setHintTextColor(t.sub); input.textSize = 16f
+        t.ui(context)?.let { input.typeface = it }
+        input.background = shape(t.ground, 14, t.field)
         input.setPadding(dp(16), dp(12), dp(16), dp(12)); input.minHeight = dp(56)
         input.imeOptions = input.imeOptions or android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
     }
@@ -197,7 +192,7 @@ class LibraryDialog(context: Context, title: String, subtitle: String? = null) :
         val actions = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         fun button(title: String, fill: Int, color: Int) = label(title, 14f, color).apply {
             gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(12), dp(10), dp(12), dp(10))
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            typeface = t.strong(context)
             isFocusable = true; background = ripple(fill, 24)
             accessibilityDelegate = object : View.AccessibilityDelegate() {
                 override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
@@ -205,8 +200,8 @@ class LibraryDialog(context: Context, title: String, subtitle: String? = null) :
                 }
             }
         }
-        val submit = button(primary, if (destructive) coral else teal, ink).apply { setOnClickListener { commit() } }
-        if (cancel) actions.addView(button("Cancel", 0xff343749.toInt(), paper).apply { setOnClickListener { dismiss() } },
+        val submit = button(primary, if (destructive) t.danger else t.link, if (destructive) t.onAccent else t.onLink).apply { setOnClickListener { commit() } }
+        if (cancel) actions.addView(button("Cancel", t.control, t.text).apply { setOnClickListener { dismiss() } },
             LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
         actions.addView(submit, LinearLayout.LayoutParams(0, -2, 1.2f))
         root.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) })

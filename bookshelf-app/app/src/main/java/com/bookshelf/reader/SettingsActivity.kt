@@ -2,7 +2,6 @@ package com.bookshelf.reader
 
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
@@ -25,10 +24,7 @@ import kotlin.coroutines.resume
 
 /** App defaults, separate from each book's Appearance preferences. */
 class SettingsActivity : AppCompatActivity() {
-    private val ink = Color.rgb(20, 21, 29)
-    private val paper = Color.rgb(248, 241, 232)
-    private val muted = Color.rgb(169, 172, 195)
-    private val teal = Color.rgb(147, 213, 213)
+    private lateinit var t: AppTheme
     private lateinit var settings: AppSettings
     private val choices = mutableMapOf<Boolean, LinearLayout>()
     private lateinit var colourRows: LinearLayout
@@ -55,24 +51,29 @@ class SettingsActivity : AppCompatActivity() {
         setColor(color); cornerRadius = dp(radius).toFloat()
         if (border != null) setStroke(dp(1), border)
     }
-    private fun text(label: String, size: Float = 14f, color: Int = paper) = TextView(this).apply {
-        text = label; textSize = size; setTextColor(color)
+    private fun text(label: String, size: Float = 14f, color: Int = t.text) = TextView(this).apply {
+        text = label; textSize = size; setTextColor(color); t.ui(this@SettingsActivity)?.let { typeface = it }
     }
+    private fun ripple(color: Int, radius: Int = 22, border: Int? = null) =
+        RippleDrawable(ColorStateList.valueOf(t.ripple), shape(color, radius, border), shape(Color.WHITE, radius))
     private fun lp(height: Int = -2, gap: Int = 0) = LinearLayout.LayoutParams(-1, height).apply { bottomMargin = dp(gap) }
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(20))
-        background = shape(0xff242637.toInt())
+        background = shape(t.card, border = t.cardEdge)
     }
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         settings = AppSettings(this)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(ink) }
+        t = AppTheme.byId(settings.theme)
+        if (!t.dark) setTheme(R.style.Theme_Bookshelf_Library_Paper)
+        super.onCreate(savedInstanceState)
+        t.applyTo(this)
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(t.ground) }
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), dp(8), dp(20), dp(12)) }
         val back = ImageView(this).apply {
             setImageResource(R.drawable.ic_arrow); rotation = 180f
-            imageTintList = ColorStateList.valueOf(paper); setPadding(dp(12), dp(12), dp(12), dp(12))
+            imageTintList = ColorStateList.valueOf(t.text); setPadding(dp(12), dp(12), dp(12), dp(12))
             contentDescription = "Back"; isFocusable = true
-            background = RippleDrawable(ColorStateList.valueOf(0x24ffffff), shape(ink), shape(Color.WHITE))
+            background = ripple(t.ground)
             setOnClickListener { finish() }
         }
         header.addView(back, LinearLayout.LayoutParams(dp(48), dp(48)))
@@ -81,25 +82,30 @@ class SettingsActivity : AppCompatActivity() {
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(4), dp(18), dp(24)) }
         val scroll = ScrollView(this).apply { isFillViewport = true; addView(body); isVerticalScrollBarEnabled = false }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f)); setContentView(root)
+        val look = card()
+        look.addView(text("Theme", 21f).apply { typeface = t.title(this@SettingsActivity) }, lp(gap = 8))
+        look.addView(text("How Home, Library, Shelves and Settings look.", color = t.sub), lp(gap = 18))
+        AppTheme.all.forEachIndexed { i, theme -> look.addView(themeChoice(theme), lp(gap = if (i < AppTheme.all.lastIndex) 12 else 0)) }
+        body.addView(look, lp(gap = 18))
         val reader = card()
-        reader.addView(text("Reader interface", 21f).apply { typeface = Typeface.create("serif", Typeface.NORMAL) }, lp(gap = 8))
-        reader.addView(text("Choose the toolbars and menus inside your books.", color = muted), lp(gap = 18))
+        reader.addView(text("Reader interface", 21f).apply { typeface = t.title(this@SettingsActivity) }, lp(gap = 8))
+        reader.addView(text("Choose the toolbars and menus inside your books.", color = t.sub), lp(gap = 18))
         reader.addView(readerChoice(false, "Blue & mint", "Current", 0xff1c3254.toInt(), 0xff2ee59d.toInt()), lp(gap = 12))
         reader.addView(readerChoice(true, "White & green", "Original", Color.WHITE, 0xff356451.toInt()))
-        reader.addView(text("Paper, Sepia and Night reading modes stay available in Appearance.", 12f, muted), lp().apply { topMargin = dp(16) })
+        reader.addView(text("Paper, Sepia and Night reading modes stay available in Appearance.", 12f, t.sub), lp().apply { topMargin = dp(16) })
         body.addView(reader, lp(gap = 18))
         updateChoices()
         val margin = card()
-        margin.addView(text("Default reading margin", 21f).apply { typeface = Typeface.create("serif", Typeface.NORMAL) }, lp(gap = 8))
-        margin.addView(text("Used when a book has no saved margin choice. A margin you set in that book’s Appearance menu takes priority.", color = muted), lp(gap = 20))
-        val value = text("", 30f, teal).apply { id = R.id.default_margin_value; gravity = Gravity.CENTER }
+        margin.addView(text("Default reading margin", 21f).apply { typeface = t.title(this@SettingsActivity) }, lp(gap = 8))
+        margin.addView(text("Used when a book has no saved margin choice. A margin you set in that book’s Appearance menu takes priority.", color = t.sub), lp(gap = 20))
+        val value = text("", 30f, t.link).apply { id = R.id.default_margin_value; gravity = Gravity.CENTER }
         fun label(n: Float) { value.text = String.format(Locale.getDefault(), if (n % 1f == 0f) "%.0f%% per side" else "%.1f%% per side", n) }
         label(settings.defaultMargin)
         margin.addView(value, lp(gap = 12))
         val slider = SeekBar(this).apply {
             id = R.id.default_margin; max = 20; progress = (settings.defaultMargin * 2).toInt()
-            progressTintList = ColorStateList.valueOf(teal); thumbTintList = ColorStateList.valueOf(teal)
-            progressBackgroundTintList = ColorStateList.valueOf(0xff53566d.toInt())
+            progressTintList = ColorStateList.valueOf(t.link); thumbTintList = ColorStateList.valueOf(t.link)
+            progressBackgroundTintList = ColorStateList.valueOf(t.field)
             contentDescription = "Default reading margin"
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -113,26 +119,26 @@ class SettingsActivity : AppCompatActivity() {
         }
         margin.addView(slider, lp(dp(48)))
         val ends = LinearLayout(this)
-        ends.addView(text("0%", 12f, muted), LinearLayout.LayoutParams(0, -2, 1f))
-        ends.addView(text("10%", 12f, muted).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(0, -2, 1f))
+        ends.addView(text("0%", 12f, t.sub), LinearLayout.LayoutParams(0, -2, 1f))
+        ends.addView(text("10%", 12f, t.sub).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(0, -2, 1f))
         margin.addView(ends, lp(gap = 20))
-        margin.addView(text("Reset to 5%", 14f, teal).apply {
+        margin.addView(text("Reset to 5%", 14f, t.link).apply {
             gravity = Gravity.CENTER; minHeight = dp(48); isFocusable = true
-            background = RippleDrawable(ColorStateList.valueOf(0x24ffffff), shape(0xff343749.toInt()), shape(Color.WHITE))
+            background = ripple(t.control)
             setOnClickListener { settings.defaultMargin = 5f; slider.progress = 10; label(5f) }
         })
         body.addView(margin, lp(gap = 18))
         val size = card()
-        size.addView(text("Default text size", 21f).apply { typeface = Typeface.create("serif", Typeface.NORMAL) }, lp(gap = 8))
-        size.addView(text("Used when a book has no saved text size. A size you set in that book’s Appearance menu takes priority.", color = muted), lp(gap = 20))
-        val sizeValue = text("", 30f, teal).apply { id = R.id.default_text_size_value; gravity = Gravity.CENTER }
+        size.addView(text("Default text size", 21f).apply { typeface = t.title(this@SettingsActivity) }, lp(gap = 8))
+        size.addView(text("Used when a book has no saved text size. A size you set in that book’s Appearance menu takes priority.", color = t.sub), lp(gap = 20))
+        val sizeValue = text("", 30f, t.link).apply { id = R.id.default_text_size_value; gravity = Gravity.CENTER }
         fun sizeLabel(n: Int) { sizeValue.text = String.format(Locale.getDefault(), "%d%%", n) }
         sizeLabel(settings.defaultTextSize)
         size.addView(sizeValue, lp(gap = 12))
         val sizeSlider = SeekBar(this).apply {
             id = R.id.default_text_size; max = 17; progress = (settings.defaultTextSize - 80) / 10
-            progressTintList = ColorStateList.valueOf(teal); thumbTintList = ColorStateList.valueOf(teal)
-            progressBackgroundTintList = ColorStateList.valueOf(0xff53566d.toInt())
+            progressTintList = ColorStateList.valueOf(t.link); thumbTintList = ColorStateList.valueOf(t.link)
+            progressBackgroundTintList = ColorStateList.valueOf(t.field)
             contentDescription = "Default text size"
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -146,21 +152,21 @@ class SettingsActivity : AppCompatActivity() {
         }
         size.addView(sizeSlider, lp(dp(48)))
         val sizeEnds = LinearLayout(this)
-        sizeEnds.addView(text("80%", 12f, muted), LinearLayout.LayoutParams(0, -2, 1f))
-        sizeEnds.addView(text("250%", 12f, muted).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(0, -2, 1f))
+        sizeEnds.addView(text("80%", 12f, t.sub), LinearLayout.LayoutParams(0, -2, 1f))
+        sizeEnds.addView(text("250%", 12f, t.sub).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(0, -2, 1f))
         size.addView(sizeEnds, lp(gap = 20))
-        size.addView(text("Reset to 100%", 14f, teal).apply {
+        size.addView(text("Reset to 100%", 14f, t.link).apply {
             gravity = Gravity.CENTER; minHeight = dp(48); isFocusable = true
-            background = RippleDrawable(ColorStateList.valueOf(0x24ffffff), shape(0xff343749.toInt()), shape(Color.WHITE))
+            background = ripple(t.control)
             setOnClickListener { settings.defaultTextSize = 100; sizeSlider.progress = 2; sizeLabel(100) }
         })
         body.addView(size, lp(gap = 18))
         val colours = card()
-        colours.addView(text("Annotation colours", 21f), lp(gap = 8))
-        colours.addView(text("Lithium’s six default colours, plus Pink. Edit a colour to recolour all annotations using it across your books.", color = muted), lp(gap = 16))
+        colours.addView(text("Annotation colours", 21f).apply { typeface = t.title(this@SettingsActivity) }, lp(gap = 8))
+        colours.addView(text("Lithium’s six default colours, plus Pink. Edit a colour to recolour all annotations using it across your books.", color = t.sub), lp(gap = 16))
         colourRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         colours.addView(colourRows)
-        colours.addView(text("＋ Add colour", 16f, teal).apply {
+        colours.addView(text("＋ Add colour", 16f, t.link).apply {
             gravity = Gravity.CENTER; minHeight = dp(48); isFocusable = true
             setOnClickListener { editColour(null) }
         })
@@ -168,17 +174,17 @@ class SettingsActivity : AppCompatActivity() {
         rebuildColours()
         importFlow = DataImportFlow(this, settings, scope, { script -> awaitStore(); evaluate(script) }) { refreshUndo(); rebuildColours() }
         val data = card()
-        data.addView(text("Your data", 21f).apply { typeface = Typeface.create("serif", Typeface.NORMAL) }, lp(gap = 8))
-        data.addView(text("Save your highlights, notes, bookmarks, reading places, book settings, shelves and annotation colours to a file, or add them from one. Importing only adds; it never removes anything. The books themselves aren’t included, so keep your EPUB files.", color = muted), lp(gap = 16))
-        fun dataButton(label: String, viewId: Int, action: () -> Unit) = text(label, 16f, teal).apply {
+        data.addView(text("Your data", 21f).apply { typeface = t.title(this@SettingsActivity) }, lp(gap = 8))
+        data.addView(text("Save your highlights, notes, bookmarks, reading places, book settings, shelves and annotation colours to a file, or add them from one. Importing only adds; it never removes anything. The books themselves aren’t included, so keep your EPUB files.", color = t.sub), lp(gap = 16))
+        fun dataButton(label: String, viewId: Int, action: () -> Unit) = text(label, 16f, t.link).apply {
             id = viewId; gravity = Gravity.CENTER; minHeight = dp(48); isFocusable = true
-            background = RippleDrawable(ColorStateList.valueOf(0x24ffffff), shape(0xff343749.toInt()), shape(Color.WHITE))
+            background = ripple(t.control)
             setOnClickListener { action() }
         }
         data.addView(dataButton("Export data", R.id.export_data) { startExport() }, lp(gap = 12))
         data.addView(dataButton("Import data", R.id.import_data) { startImport() })
         undoImport = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        undoImportLabel = text("", 12f, muted)
+        undoImportLabel = text("", 12f, t.sub)
         undoImport.addView(dataButton("Undo last import", R.id.undo_import) { importFlow.undo() }, lp().apply { topMargin = dp(12) })
         undoImport.addView(undoImportLabel, lp().apply { topMargin = dp(8) })
         data.addView(undoImport)
@@ -218,6 +224,38 @@ class SettingsActivity : AppCompatActivity() {
         }
         root.addView(colourStore, LinearLayout.LayoutParams(1, 1))
     }
+    /** One theme, previewed in its own colours. Choosing it rebuilds this screen. */
+    private fun themeChoice(theme: AppTheme): LinearLayout {
+        val selected = theme.id == t.id
+        val option = LinearLayout(this).apply {
+            id = when (theme.id) { AppTheme.INK -> R.id.theme_ink; AppTheme.PAPER -> R.id.theme_paper; else -> R.id.theme_classic }
+            gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(14), dp(14), dp(14))
+            isFocusable = true; isSelected = selected; contentDescription = "${theme.name} theme, ${theme.summary}"
+            background = ripple(t.ground, 16, if (selected) t.link else t.choiceEdge)
+            setOnClickListener {
+                if (selected) return@setOnClickListener
+                // Rebuilding mid-transfer would drop the storage page the export or import is using.
+                if (exporting || importFlow.busy) { toast("Wait for the export or import to finish"); return@setOnClickListener }
+                settings.theme = theme.id
+                recreate()
+            }
+        }
+        val preview = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(7), dp(9), dp(7), dp(8))
+            background = shape(theme.ground, 9, if (theme.dark == t.dark) t.choiceEdge else null); clipToOutline = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        preview.addView(View(this).apply { background = shape(theme.text, 1) }, LinearLayout.LayoutParams(dp(26), dp(3)).apply { bottomMargin = dp(5) })
+        preview.addView(View(this).apply { background = shape(theme.sub, 1) }, LinearLayout.LayoutParams(dp(18), dp(2)).apply { bottomMargin = dp(8) })
+        preview.addView(View(this).apply { background = shape(theme.hero, 3) }, LinearLayout.LayoutParams(-1, dp(14)).apply { bottomMargin = dp(6) })
+        preview.addView(View(this).apply { background = shape(theme.accent, 4) }, LinearLayout.LayoutParams(-1, dp(8)))
+        option.addView(preview, LinearLayout.LayoutParams(dp(48), dp(62)).apply { marginEnd = dp(14) })
+        val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        labels.addView(text(theme.name, 16f)); labels.addView(text(theme.summary, 12f, t.sub), lp().apply { topMargin = dp(4) })
+        option.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+        option.addView(text(if (selected) "✓" else "○", 20f, t.link).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(28), dp(40)))
+        return option
+    }
     private fun readerChoice(original: Boolean, title: String, subtitle: String, bar: Int, accent: Int): LinearLayout {
         val option = LinearLayout(this).apply {
             id = if (original) R.id.reader_original else R.id.reader_current
@@ -226,7 +264,10 @@ class SettingsActivity : AppCompatActivity() {
             setOnClickListener { settings.originalReader = original; updateChoices() }
         }
         val preview = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; background = shape(Color.WHITE, 9); clipToOutline = true
+            orientation = LinearLayout.VERTICAL; clipToOutline = true
+            // A white preview needs an outline on a light card.
+            background = shape(Color.WHITE, 9, if (t.dark) null else t.choiceEdge)
+            if (!t.dark) setPadding(dp(1), dp(1), dp(1), dp(1))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         preview.addView(View(this).apply { setBackgroundColor(bar) }, LinearLayout.LayoutParams(-1, dp(12)))
@@ -236,9 +277,9 @@ class SettingsActivity : AppCompatActivity() {
         preview.addView(View(this).apply { setBackgroundColor(accent) }, LinearLayout.LayoutParams(-1, dp(4)))
         option.addView(preview, LinearLayout.LayoutParams(dp(48), dp(62)).apply { marginEnd = dp(14) })
         val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        labels.addView(text(title, 16f)); labels.addView(text(subtitle, 12f, muted), lp().apply { topMargin = dp(4) })
+        labels.addView(text(title, 16f)); labels.addView(text(subtitle, 12f, t.sub), lp().apply { topMargin = dp(4) })
         option.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
-        option.addView(text("", 20f, teal).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(28), dp(40)))
+        option.addView(text("", 20f, t.link).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(28), dp(40)))
         choices[original] = option
         return option
     }
@@ -246,7 +287,7 @@ class SettingsActivity : AppCompatActivity() {
         for ((original, view) in choices) {
             val selected = original == settings.originalReader
             view.isSelected = selected
-            view.background = RippleDrawable(ColorStateList.valueOf(0x24ffffff), shape(ink, 16, if (selected) teal else 0xff45485d.toInt()), shape(Color.WHITE, 16))
+            view.background = ripple(t.ground, 16, if (selected) t.link else t.choiceEdge)
             (view.getChildAt(2) as TextView).text = if (selected) "✓" else "○"
         }
     }
@@ -265,11 +306,11 @@ class SettingsActivity : AppCompatActivity() {
                 setImageResource(icon); imageTintList = ColorStateList.valueOf(colour)
                 contentDescription = "$label ${c.getString("name")}"; isFocusable = true
                 setPadding(dp(13), dp(13), dp(13), dp(13))
-                background = RippleDrawable(ColorStateList.valueOf(0x24ffffff), shape(Color.TRANSPARENT, 24), shape(Color.WHITE, 24))
+                background = ripple(Color.TRANSPARENT, 24)
                 setOnClickListener { action() }
             }
-            row.addView(colourAction(R.drawable.ic_edit, "Edit", teal) { editColour(c) }, LinearLayout.LayoutParams(dp(48), dp(48)))
-            row.addView(colourAction(R.drawable.ic_delete, "Remove", muted) { removeColour(c) }, LinearLayout.LayoutParams(dp(48), dp(48)))
+            row.addView(colourAction(R.drawable.ic_edit, "Edit", t.link) { editColour(c) }, LinearLayout.LayoutParams(dp(48), dp(48)))
+            row.addView(colourAction(R.drawable.ic_delete, "Remove", t.sub) { removeColour(c) }, LinearLayout.LayoutParams(dp(48), dp(48)))
             colourRows.addView(row)
         }
     }
@@ -279,7 +320,7 @@ class SettingsActivity : AppCompatActivity() {
             else "Changing this colour recolours its annotations across all books.")
         val form = dialog.body
         fun fieldLabel(value: String) {
-            form.addView(text(value, 12f, muted), lp().apply { topMargin = dp(12); bottomMargin = dp(8) })
+            form.addView(text(value, 12f, t.sub), lp().apply { topMargin = dp(12); bottomMargin = dp(8) })
         }
         val name = EditText(this).apply {
             id = R.id.colour_name; hint = "e.g. Sea green"; setSingleLine()
@@ -294,14 +335,14 @@ class SettingsActivity : AppCompatActivity() {
         }
         val preview = View(this).apply { background = shape(Color.parseColor(existing?.getString("hex") ?: "#44ffc7"), 12) }
         fieldLabel("Name"); form.addView(name, lp())
-        val nameError = text("", 12f, LibraryDialog.coral).apply { visibility = View.GONE }
+        val nameError = text("", 12f, t.danger).apply { visibility = View.GONE }
         form.addView(nameError, lp().apply { topMargin = dp(8) })
         fieldLabel("Choose a colour")
         val swatches = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         listOf("#f7ed7c", "#adf77c", "#44ffc7", "#7cc6f7", "#f77c7c", "#b699ff", "#5495ff", "#54fcff", "#f23535", "#f28c59", "#ff75b7").forEach { colour ->
             swatches.addView(FrameLayout(this).apply {
                 contentDescription = "Choose $colour"; isFocusable = true
-                background = RippleDrawable(ColorStateList.valueOf(0x24ffffff), shape(Color.TRANSPARENT, 24), shape(Color.WHITE, 24))
+                background = ripple(Color.TRANSPARENT, 24)
                 addView(View(this@SettingsActivity).apply {
                     background = shape(Color.parseColor(colour), 16)
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -311,7 +352,7 @@ class SettingsActivity : AppCompatActivity() {
         }
         form.addView(HorizontalScrollView(this).apply { addView(swatches); isHorizontalScrollBarEnabled = false }, lp(dp(52)))
         fieldLabel("Hex colour"); form.addView(hex, lp())
-        val hexError = text("", 12f, LibraryDialog.coral).apply { visibility = View.GONE }
+        val hexError = text("", 12f, t.danger).apply { visibility = View.GONE }
         form.addView(hexError, lp().apply { topMargin = dp(8) })
         form.addView(preview, lp(dp(42)).apply { topMargin = dp(12) })
         hex.addTextChangedListener(object : android.text.TextWatcher {

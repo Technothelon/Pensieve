@@ -14,6 +14,15 @@
         <item name="colorPrimary">#FF9478</item>
         <item name="colorSecondary">#93D5D5</item>
     </style>
+    <!-- The Paper theme's light base, so fields, handles and dialogs default to light. -->
+    <style name="Theme.Bookshelf.Library.Paper" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:windowBackground">#FFFFFF</item>
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="colorPrimary">#356451</item>
+        <item name="colorSecondary">#356451</item>
+    </style>
     <style name="Theme.Bookshelf.AnnotationTransfer" parent="Theme.Bookshelf.Library">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

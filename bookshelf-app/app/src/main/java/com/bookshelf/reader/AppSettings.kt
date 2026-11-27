@@ -10,6 +10,10 @@ class AppSettings(context: Context) {
         fun textSize(percent: Int): Int = (percent.coerceIn(80, 250) + 5) / 10 * 10
     }
     private val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+    /** Classic, Ink or Paper; an unknown value reads as Classic. */
+    var theme: String
+        get() = AppTheme.byId(prefs.getString("app_theme", null)).id
+        set(value) { prefs.edit().putString("app_theme", AppTheme.byId(value).id).apply() }
     var originalReader: Boolean
         get() = prefs.getBoolean("original_reader", false)
         set(value) { prefs.edit().putBoolean("original_reader", value).apply() }
