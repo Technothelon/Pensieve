@@ -201,19 +201,24 @@ html[data-app] #overflow-menu svg {
  * colour, its quiet icons, the theme's own accent ringing the chosen colour,
  * and the theme's danger colour on the bin. No action icon takes the accent,
  * so the highlight colours are what stand out.
+ *
+ * No blurred shadow: on a Mi Pad 6 one painted a black rectangle around the
+ * bar while a selection was being resized (Bugs/photo_2026-10-06_04-12-42.jpg),
+ * and both base sheets dropped theirs on 6 October. A firmer edge does the
+ * lifting instead. Rings and inset edges without blur drew correctly there.
  */
 
 html[data-app] #sel-bar {
   border: 1px solid var(--app-edge);
   background: var(--app-sheet);
   color: var(--app-quiet);
+  box-shadow: none;
 }
 html[data-app="ink"] #sel-bar {
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  border-color: var(--app-handle);
 }
 html[data-app="paper"] #sel-bar {
-  border-color: var(--app-control-edge);
-  box-shadow: 0 8px 24px rgba(26, 26, 24, 0.14);
+  border-color: #C9C9C2;
 }
 html[data-app] #sel-bar > .selection-action,
 html[data-app] #sel-bar > [data-selact="claude"] {

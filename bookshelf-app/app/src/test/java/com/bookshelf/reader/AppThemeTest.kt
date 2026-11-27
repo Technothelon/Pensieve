@@ -145,6 +145,20 @@ class AppThemeTest {
         }
     }
 
+    @Test fun selectionBarNeverGetsABlurredShadow() {
+        // A blurred shadow on the bar drew a black rectangle on a Mi Pad 6 while a selection was resized
+        // (verification/selection-shadow-2026-10-06.md). Rings and inset edges without blur are fine.
+        for (name in listOf("reader.css", "reader-original.css", "reader-app.css")) {
+            val css = File(engine, name).readText().replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "")
+            for (rule in Regex("([^{}]+)\\{([^{}]*)\\}").findAll(css)) {
+                val selector = rule.groupValues[1]
+                if (!selector.contains("#sel-bar") || selector.contains(".swatch")) continue
+                val shadow = Regex("box-shadow:\\s*([^;]+);").find(rule.groupValues[2])?.groupValues?.get(1)?.trim() ?: continue
+                assertEquals("$name: ${selector.trim()}", "none", shadow)
+            }
+        }
+    }
+
     @Test fun engineCopiesMatchTheirSource() {
         // tools/build-reader.sh copies HP-Library into the app; the theme sheet travels with it.
         val source = File("../../HP-Library")
