@@ -278,6 +278,47 @@ async function trackWheelFrames(page) {
       check(errors.length===0,`${prefix}: no reader errors`,errors);
       await context.close();
     }
+    // Handle drags: while Android moves a selection handle the page gets only
+    // selectionchange, then contextmenu as the handle is let go.
+    for (const shell of ['HP-Library','original-theme']) {
+      const context=await browser.newContext({viewport:{width:412,height:732},isMobile:true,hasTouch:true});
+      const page=await context.newPage();
+      const errors=[];page.on('pageerror', e=>errors.push(e.stack || String(e)));
+      await page.addInitScript(()=>localStorage.setItem('hp:book:flow','scroll'));
+      const prefix=`${shell}/handle drag`;
+      await page.goto(`http://127.0.0.1:${server.address().port}/${shell}/reader.html?book=book&root=/__selection/`);
+      await page.waitForFunction(()=>typeof curFrame==='function'&&curFrame()?._readerReady&&!activeNavigation);
+      await page.evaluate(()=>{clearTimeout(tbTimer);hideToolbarNow()});await page.waitForTimeout(400);
+      const drag=len=>page.evaluate(len=>{const sel=curFrame().contentDocument.getSelection(),r=sel.getRangeAt(0);sel.setBaseAndExtent(r.startContainer,r.startOffset,r.startContainer,len);},len);
+      const release=()=>page.evaluate(()=>{const d=curFrame().contentDocument;d.dispatchEvent(new d.defaultView.MouseEvent('contextmenu',{bubbles:true}));});
+      await select(page,100,320);
+      const before=await geometry(page);
+      await drag(120);await page.waitForTimeout(40);let s=await inspect(page);
+      check(!s.hidden&&s.visibility==='hidden'&&s.pending,`${prefix}: moving a handle hides the bar at once and keeps the selection open`,s);
+      await drag(140);await page.waitForTimeout(1000);s=await inspect(page);
+      check(!s.hidden&&s.visibility==='hidden',`${prefix}: a one-second pause in the middle of a drag does not bring the bar back`,s);
+      await release();await page.waitForTimeout(40);let g=await geometry(page);s=await inspect(page);
+      check(s.visibility==='visible'&&s.selected.length===140&&Math.abs(g.bar.b-(g.selTop-12))<=1,`${prefix}: letting go brings the bar back beside the new passage`,{s,bar:g.bar,selTop:g.selTop});
+      await drag(160);await page.waitForTimeout(1000);s=await inspect(page);
+      const hiddenWhileQuiet=s.visibility==='hidden';
+      await page.waitForTimeout(700);s=await inspect(page);
+      check(hiddenWhileQuiet&&s.visibility==='visible'&&s.selected.length===160,`${prefix}: without a release event the bar returns once the selection has been still`,s);
+      await drag(100);await page.waitForTimeout(40);s=await inspect(page);
+      const hiddenAgain=s.visibility==='hidden';
+      await release();await page.waitForTimeout(40);g=await geometry(page);
+      check(hiddenAgain&&g.visibility==='visible'&&Math.abs(g.bar.t-before.bar.t)<=1&&Math.abs(g.bar.l-before.bar.l)<=1,`${prefix}: dragging back to the same passage puts the bar back where it was`,{before:before.bar,after:g.bar});
+      await page.evaluate(()=>{
+        const bar=document.getElementById('sel-bar');window.__hides=0;
+        window.__barWatch=new MutationObserver(()=>{if(bar.style.visibility==='hidden')window.__hides++;});
+        window.__barWatch.observe(bar,{attributes:true,attributeFilter:['style','hidden']});
+      });
+      await button(page,'hl-g');await page.waitForTimeout(300);
+      const blink=await page.evaluate(()=>{window.__barWatch.disconnect();return {hides:window.__hides,visibility:document.getElementById('sel-bar').style.visibility,hidden:document.getElementById('sel-bar').hidden}});
+      check(blink.hides===0&&blink.visibility==='visible'&&!blink.hidden,`${prefix}: choosing a colour does not hide the bar, even for a moment`,blink);
+      await page.evaluate(()=>finalizeSelection('discard'));
+      check(errors.length===0,`${prefix}: no reader errors`,errors);
+      await context.close();
+    }
     // Whole words: a selection end inside a word moves out to that word's edge,
     // so a saved highlight never splits a word (which re-flows hyphenated text).
     {

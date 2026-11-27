@@ -4469,22 +4469,50 @@ function wireSelection(doc) {
     clearTimeout(t);
     t = setTimeout(settleSelection, 120);
   }
+  /* Android drags its selection handles natively: the page gets selectionchange
+   * and no touch events until the handle is let go, when Chrome fires
+   * contextmenu. A bar left up meanwhile redrew at every pause of the finger,
+   * climbing ahead of it or flipping below the passage, and sat where Android
+   * draws its magnifier, which then showed the bar instead of the text. So while
+   * the passage under a shown bar changes, the bar hides, as Android's own
+   * selection toolbar does, and returns once the handle is released (or the
+   * selection has been still for a while, if no release event comes). That
+   * wait is long: at 600 ms a finger resting mid-drag brought the bar back
+   * under the magnifier on the phone. */
+  const ADJUST_QUIET_MS = 1500;
+  let adjusting = false;
+  function isBarPassage(text) {
+    const want = text.trim();
+    if (!want) return true;
+    const h = activeHlId ? highlights.find(x => x.id === activeHlId) : null;
+    return [pendingSel?.rawText, pendingSel?.text, h?.text].some(x => x && x.trim() === want);
+  }
   function settleSelection() {
     if (isPointerDown || isSelBarScrolling(doc) || doc !== curFrame()?.contentDocument) return;
+    const wasAdjusting = adjusting;
+    adjusting = false;
+    // The same passage after all: bring the hidden bar back where it was.
+    const keep = () => {
+      if (!wasAdjusting || selBar.hidden) return;
+      const r = getSelBarAnchor(doc);
+      if (r) positionSelBar(r, barMode);
+    };
     let s = captureSelection();
     if(s && window.PensieveAnnotations?.attachSelection(s)) return;
     if (s) {
       const h = activeHlId && selectedHlId === activeHlId ? highlights.find(h => h.id === activeHlId) : null;
       // Recoloring/focus restoration keeps the same saved highlight selected;
       // its queued selectionchange must not open a second pending selection.
-      if (h && h.ch === s.ch && h.start === s.start && h.end === s.end) return;
+      if (h && h.ch === s.ch && h.start === s.start && h.end === s.end) return keep();
       const shown = x => pendingSel && pendingSel.ch === x.ch && pendingSel.start === x.start && pendingSel.end === x.end &&
           pendingSel.range?.startContainer.ownerDocument === doc;
-      if (shown(s)) return;
+      if (shown(s)) return keep();
+      const rawText = s.text;
       // After the saved-highlight check, so a saved range is never widened.
       s = snapSelectionToWords(doc, s);
-      if (shown(s)) return;
+      if (shown(s)) return keep();
       pendingSel = s;
+      pendingSel.rawText = rawText;
       pendingSel.color = lastHighlightColor;
       barMode = "sel";
       activeHlId = null;
@@ -4498,9 +4526,21 @@ function wireSelection(doc) {
   }
 
   doc.addEventListener("selectionchange", () => {
-    if (!isPointerDown) {
-      triggerSelectionSettled();
+    if (isPointerDown) return;
+    if (!adjusting && !selBar.hidden && (pendingSel || activeHlId) && doc === curFrame()?.contentDocument) {
+      const sel = doc.getSelection();
+      if (sel && !sel.isCollapsed && !isBarPassage(sel.toString())) adjusting = true;
     }
+    if (!adjusting) { triggerSelectionSettled(); return; }
+    selBar.style.visibility = "hidden";
+    clearTimeout(t);
+    t = setTimeout(settleSelection, ADJUST_QUIET_MS);
+  });
+  // Chrome on Android fires contextmenu as a selection handle is let go.
+  doc.addEventListener("contextmenu", () => {
+    if (!adjusting || isPointerDown) return;
+    clearTimeout(t);
+    settleSelection();
   });
 
   doc.addEventListener("touchstart", () => { isTouchDown = true; }, { passive: true });
