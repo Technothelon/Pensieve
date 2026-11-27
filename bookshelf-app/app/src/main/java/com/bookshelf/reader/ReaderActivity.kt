@@ -424,6 +424,19 @@ class ReaderActivity : AppCompatActivity() {
             }
         }
 
+        /** The selection bar's Search button: a Google search for the passage, in the browser. */
+        @JavascriptInterface
+        fun searchWeb(text: String) {
+            if (text.isBlank()) return
+            runOnUiThread {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(WebSearch.googleUrl(text))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(this@ReaderActivity, "No app can open this search", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
         /** full-book search: returns JSON [{chapter, file, title, snippet}] */
         @JavascriptInterface
         fun search(query: String): String {

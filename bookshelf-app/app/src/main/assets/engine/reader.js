@@ -4123,6 +4123,7 @@ function showSelBar(r, mode = barMode) {
 let activeHlId = null;
 let selectedHlId = null;         // saved highlight still owning the text range
 let autoAppliedHlId = null;
+const WEB_SEARCH_MAX = 500;      // characters sent to Google; it reads only the first 32 words
 let pendingSel = null;
 let barMode = null;              // 'sel' | 'hl'
 
@@ -4193,6 +4194,23 @@ selBar.addEventListener("click", (e) => {
         const url = "https://claude.ai/new?q=" + encodeURIComponent(prompt);
         window.open(url, "_blank");
       }
+    }
+    finalizeSelection('discard');
+    return;
+  } else if (act === "google") {
+    let query = "";
+    if (activeHlId) query = highlights.find(x => x.id === activeHlId)?.text || "";
+    else if (pendingSel) query = pendingSel.text || "";
+    else query = curFrame()?.contentDocument?.getSelection()?.toString() || "";
+    // One line, cut at a word so a long passage still makes a working search address.
+    query = query.replace(/\s+/g, " ").trim();
+    if (query.length > WEB_SEARCH_MAX) {
+      const cut = query.lastIndexOf(" ", WEB_SEARCH_MAX);
+      query = query.slice(0, cut > 0 ? cut : WEB_SEARCH_MAX);
+    }
+    if (query) {
+      if (NATIVE?.searchWeb) NATIVE.searchWeb(query);   // the app opens the browser
+      else window.open("https://www.google.com/search?q=" + encodeURIComponent(query), "_blank", "noopener");
     }
     finalizeSelection('discard');
     return;

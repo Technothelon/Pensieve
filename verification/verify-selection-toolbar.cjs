@@ -175,6 +175,24 @@ async function trackWheelFrames(page) {
       await page.evaluate(()=>closeNoteEditor(false));
       await select(page);await button(page,'hl-b');await button(page,'claude');s=await inspect(page);
       check(s.hidden&&!s.pending&&s.highlights.length===1&&s.highlights[0].color==='hl-b',`${prefix}: Explain dismisses and preserves the chosen highlight`,s);
+      // Search Google: the passage on one line, in a Google search; the bar closes as it does for Copy.
+      await select(page);
+      const passage=await page.evaluate(()=>{window.__opened=null;return pendingSel.text});
+      await button(page,'google');s=await inspect(page);let opened=await page.evaluate(()=>window.__opened);
+      check(s.hidden&&!s.pending&&s.highlights.length===0&&passage.length===SNAPPED_100&&
+        opened==='https://www.google.com/search?q='+encodeURIComponent(passage.replace(/\s+/g,' ').trim()),
+        `${prefix}: Search Google searches the whole-word passage and closes the bar without saving it`,{s,opened,passage});
+      await select(page);await button(page,'hl-g');await page.evaluate(()=>{window.__opened=null});
+      await button(page,'google');s=await inspect(page);opened=await page.evaluate(()=>window.__opened);
+      check(s.hidden&&!s.active&&s.highlights.length===1&&s.highlights[0].color==='hl-g'&&
+        opened==='https://www.google.com/search?q='+encodeURIComponent(s.highlights[0].text.replace(/\s+/g,' ').trim()),
+        `${prefix}: Search Google after a colour choice searches the highlight and keeps it`,{s,opened});
+      await select(page,700);
+      const long=await page.evaluate(()=>{window.__opened=null;return pendingSel.text.replace(/\s+/g,' ').trim()});
+      await button(page,'google');opened=await page.evaluate(()=>window.__opened);
+      const sent=opened?decodeURIComponent(opened.split('?q=')[1]):'';
+      check(long.length>500&&sent.length>400&&sent.length<=500&&long.startsWith(sent)&&long[sent.length]===' ',
+        `${prefix}: a long passage is cut at a word, within 500 characters`,{passage:long.length,sent:sent.length,end:sent.slice(-20)});
 
       if(flow==='scroll') {
         await select(page,100,200);
@@ -271,9 +289,17 @@ async function trackWheelFrames(page) {
       check(g.buttons.length>=g.colours+5&&g.buttons.every(b=>b.w>=44-0.5&&b.h>=44-0.5),`${prefix}: every colour and action is at least 44 x 44`,g.buttons);
       check(g.bar.l>=8-0.5&&g.bar.r<=g.vw-8+0.5,`${prefix}: the bar fits the screen with a margin`,g.bar);
       check(Math.abs(g.bar.b-(g.selTop-12))<=1,`${prefix}: with room above, a new selection gets the bar just above it`,{bar:g.bar,selTop:g.selTop});
+      const row=await page.evaluate(()=>[...document.querySelectorAll('#sel-bar > .selection-action')].filter(b=>!b.hidden).map(b=>({act:b.dataset.selact,t:Math.round(b.getBoundingClientRect().top)})));
+      check(row.map(b=>b.act).join(' ')==='underline note copy google claude del'&&row.every(b=>b.t===row[0].t),
+        `${prefix}: Search Google sits between Copy and Explain, all actions in one row`,row);
       await select(page,100,0);g=await geometry(page);
       check(g.handleRoom===22&&!g.hidden&&g.visibility==='visible'&&Math.abs(g.bar.t-(g.selBottom+12+g.handleRoom))<=1,
         `${prefix}: at the top of the screen the bar goes below, past the selection handles`,{bar:g.bar,selBottom:g.selBottom,handleRoom:g.handleRoom});
+      // The narrowest common phone (320 px): the six actions still share one row.
+      await page.setViewportSize({width:320,height:640});await page.waitForTimeout(200);
+      await select(page,100,320);
+      const narrow=await page.evaluate(()=>[...document.querySelectorAll('#sel-bar > .selection-action')].filter(b=>!b.hidden).map(b=>{const r=b.getBoundingClientRect();return {act:b.dataset.selact,t:Math.round(r.top),r:Math.round(r.right)}}));
+      check(narrow.length===6&&narrow.every(b=>b.t===narrow[0].t&&b.r<=320-8),`${prefix}: on a 320 px screen the actions still fit in one row`,narrow);
       await page.evaluate(()=>finalizeSelection('discard'));
       check(errors.length===0,`${prefix}: no reader errors`,errors);
       await context.close();
@@ -371,6 +397,27 @@ async function trackWheelFrames(page) {
       });
       check(kept.mode==='hl'&&!kept.pending&&kept.active==='hnmid'&&kept.selected===kept.text&&kept.count===1,
         `${prefix}: a saved highlight that starts and ends inside words keeps its own range when selected`,kept);
+      check(errors.length===0,`${prefix}: no reader errors`,errors);
+      await page.close();
+    }
+    // In the app the page hands the passage to Android, which opens the browser.
+    for (const shell of ['HP-Library','original-theme']) {
+      const page=await browser.newPage({viewport:{width:412,height:732}});
+      const errors=[];page.on('pageerror', e=>errors.push(e.stack || String(e)));
+      await page.addInitScript(()=>{
+        localStorage.setItem('hp:book:flow','scroll');
+        window.open=url=>{window.__opened=url;return null};
+        window.BookshelfNative={searchWeb:text=>{window.__searched=text}};
+      });
+      const prefix=`${shell}/app search`;
+      await page.goto(`http://127.0.0.1:${server.address().port}/${shell}/reader.html?book=book&root=/__selection/`);
+      await page.waitForFunction(()=>typeof curFrame==='function'&&curFrame()?._readerReady&&!activeNavigation);
+      await page.evaluate(()=>{clearTimeout(tbTimer);hideToolbarNow()});await page.waitForTimeout(400);
+      await select(page);
+      const passage=await page.evaluate(()=>pendingSel.text.replace(/\s+/g,' ').trim());
+      await button(page,'google');const s=await inspect(page);
+      const got=await page.evaluate(()=>({searched:window.__searched??null,opened:window.__opened??null}));
+      check(got.searched===passage&&got.opened===null&&s.hidden&&!s.pending,`${prefix}: the passage goes to Android, which opens the browser`,{got,passage,s});
       check(errors.length===0,`${prefix}: no reader errors`,errors);
       await page.close();
     }
