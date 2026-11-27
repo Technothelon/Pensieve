@@ -37,4 +37,8 @@
     <item name="theme_classic" type="id" />
     <item name="theme_ink" type="id" />
     <item name="theme_paper" type="id" />
+    <item name="page_subheading" type="id" />
+    <item name="continue_book" type="id" />
+    <item name="recent_books" type="id" />
+    <item name="library_tabs" type="id" />
 </resources>

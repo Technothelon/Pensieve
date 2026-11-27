@@ -63,9 +63,10 @@ class AppThemeTest {
 
     @Test fun textIsReadableOnEverySurfaceItSitsOn() {
         for (t in AppTheme.all) {
-            for (fg in listOf(t.text, t.sub, t.link, t.danger))
+            for (fg in listOf(t.text, t.sub, t.quiet, t.link, t.danger))
                 for (bg in listOf(t.ground, t.card, t.bar, t.hero, t.control, t.tile) + t.stats + t.tiles)
                     assertTrue("${t.id}: ${Integer.toHexString(fg)} on ${Integer.toHexString(bg)}", contrast(fg, bg) >= 4.5)
+            assertTrue("${t.id}: inactive tabs", contrast(t.faint, t.ground) >= 4.5)
             assertTrue("${t.id}: on accent", contrast(t.onAccent, t.accent) >= 4.5)
             assertTrue("${t.id}: on link", contrast(t.onLink, t.link) >= 4.5)
             assertTrue("${t.id}: destructive button", contrast(t.onAccent, t.danger) >= 4.5)

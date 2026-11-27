@@ -22,6 +22,12 @@ class AppTheme private constructor(
     val text: Int,
     /** Secondary text and inactive icons. */
     val sub: Int,
+    /** Text between text and sub: a book's place, a sort label. */
+    val quiet: Int,
+    /** Inactive tabs and chevrons. */
+    val faint: Int,
+    /** Rules between list rows and under tabs. */
+    val hairline: Int,
     /** Main buttons and the selected tab. */
     val accent: Int,
     val onAccent: Int,
@@ -70,6 +76,9 @@ class AppTheme private constructor(
         titleFont?.let { UiFonts.get(context, it, 500) } ?: Typeface.create("serif", Typeface.NORMAL)
     /** Everything else; null keeps the phone's default. */
     fun ui(context: Context): Typeface? = uiFont?.let { UiFonts.get(context, it, 400) }
+    /** Tab labels and links. */
+    fun medium(context: Context): Typeface =
+        uiFont?.let { UiFonts.get(context, it, 500) } ?: Typeface.create("sans-serif-medium", Typeface.NORMAL)
     /** Button labels. */
     fun strong(context: Context): Typeface =
         uiFont?.let { UiFonts.get(context, it, 600) } ?: Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -95,6 +104,7 @@ class AppTheme private constructor(
         val classic = AppTheme(
             id = CLASSIC, name = "Classic", summary = "The original look: tinted tiles, coral and mint.", dark = true,
             ground = 0xff14151d.toInt(), text = 0xfff8f1e8.toInt(), sub = 0xffa9acc3.toInt(),
+            quiet = 0xfff8f1e8.toInt(), faint = 0xffa9acc3.toInt(), hairline = 0xff414458.toInt(),
             accent = 0xffff9478.toInt(), onAccent = 0xff14151d.toInt(),
             link = 0xff93d5d5.toInt(), onLink = 0xff14151d.toInt(), danger = 0xffff9478.toInt(),
             bar = 0xff252738.toInt(), card = 0xff242637.toInt(), cardEdge = null,
@@ -110,6 +120,7 @@ class AppTheme private constructor(
         val ink = AppTheme(
             id = INK, name = "Ink", summary = "Dark and quiet, with one brass accent.", dark = true,
             ground = 0xff121318.toInt(), text = 0xffece8e1.toInt(), sub = 0xffa3a09a.toInt(),
+            quiet = 0xffcfcac2.toInt(), faint = 0xff8e8b85.toInt(), hairline = 0xff24262f.toInt(),
             accent = 0xffe8b464.toInt(), onAccent = 0xff121318.toInt(),
             link = 0xffe8b464.toInt(), onLink = 0xff121318.toInt(), danger = 0xffe59a7e.toInt(),
             bar = 0xff1b1d24.toInt(), card = 0xff1b1d24.toInt(), cardEdge = null,
@@ -124,6 +135,7 @@ class AppTheme private constructor(
         val paper = AppTheme(
             id = PAPER, name = "Paper", summary = "White and editorial, with deep green.", dark = false,
             ground = 0xffffffff.toInt(), text = 0xff1a1a18.toInt(), sub = 0xff5f5f5a.toInt(),
+            quiet = 0xff3d3d39.toInt(), faint = 0xff5f5f5a.toInt(), hairline = 0xffe4e4df.toInt(),
             accent = 0xff356451.toInt(), onAccent = 0xffffffff.toInt(),
             link = 0xff356451.toInt(), onLink = 0xffffffff.toInt(), danger = 0xffa8372b.toInt(),
             bar = 0xfff4f4f1.toInt(), card = 0xffffffff.toInt(), cardEdge = 0xffe4e4df.toInt(),
