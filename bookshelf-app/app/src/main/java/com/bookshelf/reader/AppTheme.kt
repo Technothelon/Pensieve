@@ -70,10 +70,14 @@ class AppTheme private constructor(
     /** Asset paths; null uses the phone's own fonts. */
     val titleFont: String?,
     val uiFont: String?,
+    /** An italic cut of the title font, or none. */
+    val titleItalicFont: String? = null,
 ) {
     /** Book titles, card headings and dialog titles. */
     fun title(context: Context): Typeface =
         titleFont?.let { UiFonts.get(context, it, 500) } ?: Typeface.create("serif", Typeface.NORMAL)
+    /** Italic headings: Paper's wordmark and chapter lines. Falls back to the title font. */
+    fun titleItalic(context: Context): Typeface = titleItalicFont?.let { UiFonts.get(context, it, 500) } ?: title(context)
     /** Everything else; null keeps the phone's default. */
     fun ui(context: Context): Typeface? = uiFont?.let { UiFonts.get(context, it, 400) }
     /** Tab labels and links. */
@@ -144,7 +148,7 @@ class AppTheme private constructor(
             picked = 0xffeaf1ec.toInt(), coverBlank = 0xfff0f0ec.toInt(), coverWash = 0x14000000,
             track = 0xffe4e4df.toInt(), ripple = 0x1f000000, hero = 0xfff4f4f1.toInt(),
             stats = List(2) { 0xfff4f4f1.toInt() }, tiles = List(4) { 0xfff4f4f1.toInt() },
-            titleFont = "ui-fonts/Newsreader.ttf", uiFont = INTER,
+            titleFont = "ui-fonts/Newsreader.ttf", uiFont = INTER, titleItalicFont = "ui-fonts/Newsreader-Italic.ttf",
         )
 
         val all = listOf(classic, ink, paper)

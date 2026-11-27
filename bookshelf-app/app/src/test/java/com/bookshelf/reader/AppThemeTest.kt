@@ -92,7 +92,7 @@ class AppThemeTest {
 
     @Test fun everyFontFileIsBundledWithItsLicence() {
         val assets = File("src/main/assets")
-        for (t in AppTheme.all) for (path in listOfNotNull(t.titleFont, t.uiFont)) {
+        for (t in AppTheme.all) for (path in listOfNotNull(t.titleFont, t.uiFont, t.titleItalicFont)) {
             val font = File(assets, path)
             assertTrue(path, font.isFile && font.length() > 100_000)
             val family = font.name.substringBefore('.').substringBefore('-')
