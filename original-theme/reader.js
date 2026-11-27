@@ -54,6 +54,10 @@ refreshSbH();
  * old per-scroll-frame reads stuttered the floating menu. Measured once when
  * the bar is (re)shown; scroll tracking reuses the cache. */
 let __selBarW = 0, __selBarH = 0;
+/* On a touch screen Android hangs its selection handles below the selected
+ * text (about 22 px); a bar placed below the passage starts past them. */
+let __selHandleRoom = 0;
+try { __selHandleRoom = window.matchMedia("(pointer: coarse)").matches ? 22 : 0; } catch (_) {}
 function measureSelBar() {
   try {
     const bar = document.getElementById("sel-bar");
@@ -4053,10 +4057,12 @@ function positionSelBar(r, mode = barMode) {
   if (!__selBarW || !__selBarH) measureSelBar();
   const barW = __selBarW || selBar.offsetWidth;
   const barH = __selBarH || selBar.offsetHeight;
+  // Above the passage whenever there is room, for a new selection as for a
+  // saved highlight: the handles hang below the text, and the finger that made
+  // the selection is there too. Otherwise below, clear of the handles.
   const above = Math.max(0, r.top) * yScale + vr.top - barH - 12;
-  const below = Math.min(w.innerHeight, r.bottom) * yScale + vr.top + 12;
-  const y = mode === "sel" ? (below <= window.innerHeight - barH - 16 ? below : above) :
-    (above >= minTop ? above : below);
+  const below = Math.min(w.innerHeight, r.bottom) * yScale + vr.top + 12 + __selHandleRoom;
+  const y = above >= minTop ? above : below;
   const pixel = value => Math.round(value * devicePixelRatio) / devicePixelRatio;
   // Reposition while invisible, then reveal at the settled passage. No moving
   // toolbar is painted while the chapter scrolls on the compositor thread.

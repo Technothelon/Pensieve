@@ -63,6 +63,20 @@ async function select(page, length = 100, viewportTop = 0) {
   }, {length, viewportTop});
   await page.waitForTimeout(180);
 }
+async function geometry(page) {
+  return page.evaluate(() => {
+    const bar=document.getElementById('sel-bar'), b=bar.getBoundingClientRect(), strip=bar.querySelector('.selection-colours');
+    const box=r=>({l:r.left,t:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height});
+    const fr=curFrame(), vr=fr.getBoundingClientRect(), w=fr.contentWindow, scale=vr.height/w.innerHeight;
+    const sel=(pendingSel?.range || fr.contentDocument.getSelection().getRangeAt(0)).getBoundingClientRect();
+    return {hidden:bar.hidden, visibility:bar.style.visibility, bar:box(b), vw:innerWidth, colours:annotationPalette.colors.length,
+      swatches:[...bar.querySelectorAll('.selection-colours .selection-action')].map(x=>box(x.getBoundingClientRect())),
+      stripOverflow:strip ? strip.scrollWidth-strip.clientWidth : null,
+      buttons:[...bar.querySelectorAll('button')].filter(x=>!x.hidden&&x.offsetParent).map(x=>({act:x.dataset.selact,...box(x.getBoundingClientRect())})),
+      selTop:sel.top*scale+vr.top, selBottom:Math.min(w.innerHeight,sel.bottom)*scale+vr.top, handleRoom:typeof __selHandleRoom==='number'?__selHandleRoom:null,
+      app:document.documentElement.dataset.app||null};
+  });
+}
 async function button(page, action) {
   const visible = await page.locator(`#sel-bar [data-selact="${action}"]`).isVisible();
   // Preserve failure evidence in old builds rather than hanging on a closed bar.
@@ -232,6 +246,32 @@ async function trackWheelFrames(page) {
       }
       check(errors.length===0,`${prefix}: no reader errors`,errors);
       await page.close();
+    }
+    // Layout on a touch phone: every colour on show, 44 px targets, and the bar
+    // above the passage when there is room, else below past Android's handles.
+    for (const [shell, chrome] of [['HP-Library',''],['original-theme',''],['HP-Library','ink'],['HP-Library','paper']]) {
+      const context=await browser.newContext({viewport:{width:412,height:732},isMobile:true,hasTouch:true});
+      const page=await context.newPage();
+      const errors=[];page.on('pageerror', e=>errors.push(e.stack || String(e)));
+      await page.addInitScript(()=>localStorage.setItem('hp:book:flow','scroll'));
+      const prefix=`${shell}${chrome?' '+chrome:''}/touch layout`;
+      await page.goto(`http://127.0.0.1:${server.address().port}/${shell}/reader.html?book=book&root=/__selection/${chrome?'&chrome='+chrome:''}`);
+      await page.waitForFunction(()=>typeof curFrame==='function'&&curFrame()?._readerReady&&!activeNavigation);
+      await page.evaluate(()=>{clearTimeout(tbTimer);hideToolbarNow()});await page.waitForTimeout(400);
+      await select(page,100,320);let g=await geometry(page);
+      check(!g.hidden&&g.visibility==='visible'&&(g.app||'')===chrome,`${prefix}: a selection opens the bar`,g);
+      check(g.colours>=7&&g.swatches.length===g.colours&&g.stripOverflow<=0&&
+        g.swatches.every(s=>s.l>=g.bar.l-0.5&&s.r<=g.bar.r+0.5&&s.t>=g.bar.t-0.5&&s.b<=g.bar.b+0.5),
+        `${prefix}: every annotation colour shows inside the bar, none scrolled out of view`,g);
+      check(g.buttons.length>=g.colours+5&&g.buttons.every(b=>b.w>=44-0.5&&b.h>=44-0.5),`${prefix}: every colour and action is at least 44 x 44`,g.buttons);
+      check(g.bar.l>=8-0.5&&g.bar.r<=g.vw-8+0.5,`${prefix}: the bar fits the screen with a margin`,g.bar);
+      check(Math.abs(g.bar.b-(g.selTop-12))<=1,`${prefix}: with room above, a new selection gets the bar just above it`,{bar:g.bar,selTop:g.selTop});
+      await select(page,100,0);g=await geometry(page);
+      check(g.handleRoom===22&&!g.hidden&&g.visibility==='visible'&&Math.abs(g.bar.t-(g.selBottom+12+g.handleRoom))<=1,
+        `${prefix}: at the top of the screen the bar goes below, past the selection handles`,{bar:g.bar,selBottom:g.selBottom,handleRoom:g.handleRoom});
+      await page.evaluate(()=>finalizeSelection('discard'));
+      check(errors.length===0,`${prefix}: no reader errors`,errors);
+      await context.close();
     }
   } finally {
     fs.writeFileSync(path.join(out,'browser-results.json'),JSON.stringify({passed,failed,results},null,2));

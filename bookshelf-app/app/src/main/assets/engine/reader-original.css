@@ -1535,25 +1535,29 @@ fieldset.setting-fieldset {
 }
 
 /* Selection / Highlight Bar */
+/* Two rows: every annotation colour on top (wrapping if there are many),
+ * the actions below, all 44 px targets. */
 #sel-bar {
   position: fixed;
   z-index: 80;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
+  width: min(calc(100vw - 16px), 376px);
   max-width: calc(100vw - 16px);
-  height: 48px;
-  padding: 4px 6px;
+  padding: 4px 8px;
   border: 1px solid var(--chrome-divider);
   border-radius: 14px;
   background: var(--chrome-bg);
   color: var(--chrome-fg);
   box-shadow: none;
-  gap: 4px;
+  gap: 0;
 }
 #sel-bar > .selection-action {
-  min-width: 36px;
-  width: 36px;
-  height: 36px;
+  min-width: 44px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: 10px;
@@ -1744,13 +1748,19 @@ fieldset.setting-fieldset {
 }
 @media (max-width: 359px) {
   #sel-bar > .selection-action {
-    min-width: 32px;
-    width: 32px;
-    height: 32px;
+    min-width: 40px;
+    width: 40px;
+    height: 40px;
   }
   #sel-bar > .selection-color {
-    min-width: 32px;
-    width: 32px;
+    min-width: 40px;
+    width: 40px;
+  }
+  #sel-bar .selection-colours {
+    grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  }
+  #sel-bar .selection-colours > .selection-action {
+    height: 40px;
   }
   .appearance-body {
     padding-inline: 14px;
@@ -1851,10 +1861,9 @@ fieldset.setting-fieldset {
 /* Annotation transfer and configurable selection colours. */
 .annotation-actions { display:flex; gap:8px; padding:12px 16px; border-top:1px solid var(--chrome-divider); }
 .annotation-actions button { flex:1; min-height:44px; border:1px solid var(--chrome-divider); border-radius:10px; background:var(--chrome-bg); color:var(--chrome-fg); font:inherit; font-size:12px; }
-.selection-colours { display:flex; flex:0 1 144px; min-width:36px; gap:4px; overflow-x:auto; scrollbar-width:none; padding:4px; }
-.selection-colours::-webkit-scrollbar { display:none; }
-.selection-colours > .selection-action { flex:none; width:32px; height:36px; padding:0; border:0; border-radius:10px; background:transparent; display:flex; align-items:center; justify-content:center; }
-.selection-colours .swatch { width:20px; height:20px; border-radius:50%; }
+.selection-colours { display:grid; grid-template-columns:repeat(auto-fill, minmax(44px, 1fr)); flex:0 0 100%; min-width:0; padding:0 0 4px; margin-bottom:4px; border-bottom:1px solid var(--chrome-divider); }
+.selection-colours > .selection-action { width:auto; height:44px; padding:0; border:0; border-radius:12px; background:transparent; display:flex; align-items:center; justify-content:center; }
+.selection-colours .swatch { width:24px; height:24px; border-radius:50%; }
 .selection-colours .on .swatch { outline:2px solid var(--chrome-accent); outline-offset:3px; }
 #sel-bar > [data-selact="underline"][aria-pressed="true"] { background:var(--chrome-hover); color:var(--chrome-accent); }
 .annotation-overlay { position:fixed; inset:0; z-index:160; background:rgba(0,0,0,.4); display:flex; align-items:center; justify-content:center; padding:16px; }

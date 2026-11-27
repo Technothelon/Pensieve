@@ -166,6 +166,7 @@ class AppThemeTest {
             assertTrue(name, File(source, name).readBytes().contentEquals(File(engine, name).readBytes()))
         // The White & green copy runs the same engine.
         assertTrue(File("../../original-theme/reader.js").readBytes().contentEquals(File(engine, "reader.js").readBytes()))
+        assertTrue(File("../../original-theme/reader.css").readBytes().contentEquals(File(engine, "reader-original.css").readBytes()))
         val build = File("../../tools/build-reader.sh").readText()
         assertTrue(build.contains(" reader-app.css ") && build.contains(" reader-app.js "))
     }

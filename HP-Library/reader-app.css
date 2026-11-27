@@ -235,6 +235,9 @@ html[data-app] #sel-bar > [data-selact="underline"][aria-pressed="true"] {
 html[data-app] #sel-bar > .selection-divider {
   background: var(--app-edge);
 }
+html[data-app] #sel-bar .selection-colours {
+  border-bottom-color: var(--app-edge);
+}
 /* A faint edge keeps a pale or a dark colour visible on either sheet. */
 html[data-app] #sel-bar .swatch {
   box-shadow: inset 0 0 0 1px var(--app-swatch-edge);
