@@ -37,6 +37,9 @@ html[data-app="ink"] {
   --app-tint: rgba(232, 180, 100, 0.12);
   --app-pick: #E8B464;
   --app-on-pick: #121318;
+  --app-danger: #E59A7E;
+  --app-danger-tint: rgba(229, 154, 126, 0.14);
+  --app-swatch-edge: rgba(255, 255, 255, 0.14);
   --app-seg-bg: #24262F;
   --app-seg-radius: 10px;
   --app-seg-pad: 3px;
@@ -66,6 +69,9 @@ html[data-app="paper"] {
   /* Paper's selected segment is filled with ink, as on its board. */
   --app-pick: #1A1A18;
   --app-on-pick: #FFFFFF;
+  --app-danger: #A8372B;
+  --app-danger-tint: rgba(168, 55, 43, 0.08);
+  --app-swatch-edge: rgba(26, 26, 24, 0.12);
   --app-seg-bg: transparent;
   --app-seg-radius: 20px;
   --app-seg-pad: 2px;
@@ -187,6 +193,60 @@ html[data-app] #overflow-menu button:active {
 }
 html[data-app] #overflow-menu svg {
   color: var(--app-quiet);
+}
+
+/* ---------- Text selection bar ---------- */
+/*
+ * The bar is chrome, like the More menu: the theme's sheet whatever the page
+ * colour, its quiet icons, the theme's own accent ringing the chosen colour,
+ * and the theme's danger colour on the bin. No action icon takes the accent,
+ * so the highlight colours are what stand out.
+ */
+
+html[data-app] #sel-bar {
+  border: 1px solid var(--app-edge);
+  background: var(--app-sheet);
+  color: var(--app-quiet);
+}
+html[data-app="ink"] #sel-bar {
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+}
+html[data-app="paper"] #sel-bar {
+  border-color: var(--app-control-edge);
+  box-shadow: 0 8px 24px rgba(26, 26, 24, 0.14);
+}
+html[data-app] #sel-bar > .selection-action,
+html[data-app] #sel-bar > [data-selact="claude"] {
+  color: var(--app-quiet);
+}
+html[data-app] #sel-bar .selection-action:hover,
+html[data-app] #sel-bar .selection-action:active {
+  background: var(--chrome-hover);
+}
+html[data-app] #sel-bar > [data-selact="underline"][aria-pressed="true"] {
+  background: var(--app-tint);
+  color: var(--chrome-accent);
+}
+html[data-app] #sel-bar > .selection-divider {
+  background: var(--app-edge);
+}
+/* A faint edge keeps a pale or a dark colour visible on either sheet. */
+html[data-app] #sel-bar .swatch {
+  box-shadow: inset 0 0 0 1px var(--app-swatch-edge);
+}
+html[data-app] #sel-bar .selection-color.on .swatch {
+  outline: 2px solid var(--chrome-accent);
+  outline-offset: 3px;
+  box-shadow: inset 0 0 0 1px var(--app-swatch-edge);
+  transform: none;
+}
+html[data-app] #sel-bar > .selection-delete {
+  color: var(--app-danger);
+}
+html[data-app] #sel-bar > .selection-delete:hover,
+html[data-app] #sel-bar > .selection-delete:active {
+  background: var(--app-danger-tint);
+  color: var(--app-danger);
 }
 
 /* ---------- Appearance ---------- */

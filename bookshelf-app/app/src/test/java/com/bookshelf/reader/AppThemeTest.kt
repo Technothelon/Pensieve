@@ -140,6 +140,8 @@ class AppThemeTest {
             assertEquals(t.id, hex(t.text), token("chrome-fg"))
             assertEquals(t.id, hex(t.sub), token("chrome-muted"))
             assertEquals(t.id, hex(t.accent), token("chrome-accent"))
+            // The selection bar's bin uses the theme's own danger colour, as the app's dialogs do.
+            assertEquals(t.id, hex(t.danger), token("app-danger"))
         }
     }
 
