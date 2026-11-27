@@ -87,6 +87,17 @@ class AppTheme private constructor(
     fun strong(context: Context): Typeface =
         uiFont?.let { UiFonts.get(context, it, 600) } ?: Typeface.create("sans-serif-medium", Typeface.NORMAL)
 
+    /**
+     * The toolbars and menus inside a book. Ink and Paper bring their own; Classic keeps
+     * the Reader interface choice (Blue & mint, or White & green).
+     */
+    fun readerChrome(originalReader: Boolean): ReaderChrome = when (id) {
+        INK -> ReaderChrome("ink", ground, lightBars = false)
+        PAPER -> ReaderChrome("paper", ground, lightBars = true)
+        else -> if (originalReader) ReaderChrome("original", 0xffffffff.toInt(), lightBars = true)
+            else ReaderChrome("current", 0xff1c3254.toInt(), lightBars = false)
+    }
+
     /** Window background and system-bar colours; call after setContentView or in onCreate. */
     fun applyTo(activity: Activity) {
         val window = activity.window
@@ -156,6 +167,12 @@ class AppTheme private constructor(
         fun of(context: Context): AppTheme = byId(AppSettings(context).theme)
     }
 }
+
+/**
+ * How the reader page is dressed: [param] is its `chrome=` value, [bar] the system bars'
+ * colour behind its toolbars, and [lightBars] asks for dark status and navigation icons.
+ */
+data class ReaderChrome(val param: String, val bar: Int, val lightBars: Boolean)
 
 /** The bundled variable fonts, one Typeface per file and weight. */
 object UiFonts {

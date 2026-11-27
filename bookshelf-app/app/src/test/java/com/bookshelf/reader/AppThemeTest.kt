@@ -90,6 +90,57 @@ class AppThemeTest {
         for (t in AppTheme.all) assertEquals(t.id, luminance(t.ground) < 0.2, t.dark)
     }
 
+    @Test fun classicKeepsTheReaderInterfaceChoice() {
+        // The values ReaderActivity used before themes existed.
+        assertEquals(ReaderChrome("current", 0xff1c3254.toInt(), false), AppTheme.classic.readerChrome(false))
+        assertEquals(ReaderChrome("original", 0xffffffff.toInt(), true), AppTheme.classic.readerChrome(true))
+        for (original in listOf(false, true)) {
+            assertEquals(ReaderChrome("ink", AppTheme.ink.ground, false), AppTheme.ink.readerChrome(original))
+            assertEquals(ReaderChrome("paper", AppTheme.paper.ground, true), AppTheme.paper.readerChrome(original))
+        }
+    }
+
+    private val engine = File("src/main/assets/engine")
+
+    @Test fun readerPageKnowsEveryChrome() {
+        val html = File(engine, "reader.html").readText()
+        // "current" is the page's default; every other value must be named in its head script.
+        for (t in AppTheme.all) for (original in listOf(false, true)) {
+            val param = t.readerChrome(original).param
+            if (param != "current") assertTrue(param, html.contains("\"$param\""))
+        }
+        assertTrue(html.contains("reader-app.css"))
+    }
+
+    @Test fun readerThemeSheetUsesTheBundledFonts() {
+        val css = File(engine, "reader-app.css").readText()
+        val urls = Regex("""url\("([^"]+)"\)""").findAll(css).map { it.groupValues[1] }.toList()
+        assertEquals(4, urls.size)
+        for (url in urls) assertTrue(url, File(engine, url).canonicalFile.length() > 100_000)
+    }
+
+    @Test fun readerToolbarsMatchTheAppTheme() {
+        val css = File(engine, "reader-app.css").readText()
+        fun hex(color: Int) = "#%06X".format(color and 0xffffff)
+        for (t in listOf(AppTheme.ink, AppTheme.paper)) {
+            val block = Regex("""html\[data-app="${t.id}"\] \{([^}]*)\}""").find(css)!!.groupValues[1]
+            fun token(name: String) = Regex("""--$name:\s*(#[0-9A-Fa-f]{6});""").find(block)!!.groupValues[1].uppercase()
+            // The system bars sit right against the toolbars, so they must be the same colour.
+            assertEquals(t.id, hex(t.readerChrome(false).bar), token("chrome-bg"))
+            assertEquals(t.id, hex(t.text), token("chrome-fg"))
+            assertEquals(t.id, hex(t.sub), token("chrome-muted"))
+            assertEquals(t.id, hex(t.accent), token("chrome-accent"))
+        }
+    }
+
+    @Test fun engineCopiesMatchTheirSource() {
+        // tools/build-reader.sh copies HP-Library into the app; the theme sheet travels with it.
+        val source = File("../../HP-Library")
+        for (name in listOf("reader.html", "reader-app.css", "reader.css", "reader-original.css"))
+            assertTrue(name, File(source, name).readBytes().contentEquals(File(engine, name).readBytes()))
+        assertTrue(File("../../tools/build-reader.sh").readText().contains(" reader-app.css "))
+    }
+
     @Test fun everyFontFileIsBundledWithItsLicence() {
         val assets = File("src/main/assets")
         for (t in AppTheme.all) for (path in listOfNotNull(t.titleFont, t.uiFont, t.titleItalicFont)) {

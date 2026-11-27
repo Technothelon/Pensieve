@@ -46,7 +46,8 @@ class ReaderActivity : AppCompatActivity() {
     private val obfuscatedFonts = java.util.concurrent.ConcurrentHashMap<String, List<FontObfuscation.Key>>()
     private val bridge = Bridge()
     private val appSettings by lazy { AppSettings(this) }
-    private val originalReader by lazy { appSettings.originalReader }
+    /** Ink and Paper dress the reader in their own toolbars; Classic keeps the Reader interface choice. */
+    private val chrome by lazy { AppTheme.of(this).readerChrome(appSettings.originalReader) }
     /* Content revision for derived-cache validation. Imports mint one in
      * meta.json; books imported before revisions existed get one assigned
      * here, once, on first open after the update. Only meta.json is
@@ -183,9 +184,8 @@ class ReaderActivity : AppCompatActivity() {
         container = FrameLayout(this)
         container.addView(web, FrameLayout.LayoutParams(-1, -1))
         setContentView(container)
-        val barColor = android.graphics.Color.parseColor(if (originalReader) "#FFFFFF" else "#1C3254")
-        window.statusBarColor = barColor
-        window.navigationBarColor = barColor
+        window.statusBarColor = chrome.bar
+        window.navigationBarColor = chrome.bar
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
             val attr = window.attributes
             attr.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -257,7 +257,7 @@ class ReaderActivity : AppCompatActivity() {
         val engineVersion = System.currentTimeMillis() // cache-bust engine assets after updates
         val contentRev = contentRevision(bookId) // derived-cache identity (word/page counts)
         web.loadUrl(
-            "https://appassets.androidplatform.net/assets/engine/reader.html?book=$bookId&root=../../book/&rev=$contentRev&v=$engineVersion&chrome=${if (originalReader) "original" else "current"}"
+            "https://appassets.androidplatform.net/assets/engine/reader.html?book=$bookId&root=../../book/&rev=$contentRev&v=$engineVersion&chrome=${chrome.param}"
         )
         updateSystemUi()
     }
@@ -530,10 +530,10 @@ class ReaderActivity : AppCompatActivity() {
                 or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
             )
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                if (originalReader) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                if (chrome.lightBars) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
                 else flags = flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
             }
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && originalReader) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && chrome.lightBars) {
                 flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
             }
             window.decorView.systemUiVisibility = flags

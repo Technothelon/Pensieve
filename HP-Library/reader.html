@@ -10,10 +10,23 @@
     <meta name="theme-color" content="#1C3254">
     <link id="reader-style" rel="stylesheet" href="reader.css">
     <script>
-      if (new URLSearchParams(location.search).get("chrome") === "original") {
-        document.getElementById("reader-style").href = "reader-original.css";
-        document.querySelector('meta[name="theme-color"]').content = "#FFFFFF";
-      }
+      (function () {
+        var chrome = new URLSearchParams(location.search).get("chrome");
+        // Paper builds on the White & green shell, Ink on Blue & mint;
+        // reader-app.css then dresses either in the app theme's colours and type.
+        if (chrome === "original" || chrome === "paper") {
+          document.getElementById("reader-style").href = "reader-original.css";
+          document.querySelector('meta[name="theme-color"]').content = "#FFFFFF";
+        }
+        if (chrome === "ink" || chrome === "paper") {
+          document.documentElement.setAttribute("data-app", chrome);
+          if (chrome === "ink") document.querySelector('meta[name="theme-color"]').content = "#121318";
+          var link = document.createElement("link");
+          link.rel = "stylesheet";
+          link.href = "reader-app.css";
+          document.head.appendChild(link);
+        }
+      })();
     </script>
   </head>
   <body class="day">

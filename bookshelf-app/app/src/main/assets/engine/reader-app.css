@@ -1,0 +1,607 @@
+/*
+ * The app's Ink and Paper themes inside the reader.
+ *
+ * reader.html loads this sheet only for chrome=ink or chrome=paper, after the
+ * base sheet: Ink sits on reader.css (Blue & mint), Paper on reader-original.css
+ * (White & green). Classic's two interfaces never load it. Colours and type
+ * follow the Round 1 boards (Ink-Reader, Paper-Reader); the markup and the
+ * engine are unchanged, so only colour, type and spacing move.
+ *
+ * The fonts are the app's own (assets/ui-fonts/). Opened from HP-Library in a
+ * browser they are not there, and the system fonts stand in.
+ */
+@font-face { font-family: "PensieveInter"; src: url("../ui-fonts/Inter.ttf"); font-weight: 100 900; }
+@font-face { font-family: "PensieveLiterata"; src: url("../ui-fonts/Literata.ttf"); font-weight: 200 900; }
+@font-face { font-family: "PensieveNewsreader"; src: url("../ui-fonts/Newsreader.ttf"); font-weight: 200 800; }
+@font-face { font-family: "PensieveNewsreader"; src: url("../ui-fonts/Newsreader-Italic.ttf"); font-weight: 200 800; font-style: italic; }
+
+/* ---------- Tokens ---------- */
+
+html[data-app="ink"] {
+  --chrome-bg: #121318;
+  --chrome-fg: #ECE8E1;
+  --chrome-muted: #A3A09A;
+  --chrome-divider: #2A2D36;
+  --chrome-track: #2E313B;
+  --chrome-hover: rgba(236, 232, 225, 0.08);
+  --chrome-accent: #E8B464;
+  --app-sheet: #1B1D24;
+  --app-control: #24262F;
+  --app-control-press: #2E313B;
+  --app-control-edge: transparent;
+  --app-edge: #2A2D36;
+  --app-handle: #3A3D48;
+  --app-quiet: #CFCAC2;
+  --app-tint: rgba(232, 180, 100, 0.12);
+  --app-pick: #E8B464;
+  --app-on-pick: #121318;
+  --app-seg-bg: #24262F;
+  --app-seg-radius: 10px;
+  --app-seg-pad: 3px;
+  --app-seg-btn-radius: 8px;
+  --app-title: "PensieveLiterata", Georgia, serif;
+}
+html[data-app="paper"] {
+  --chrome-bg: #FFFFFF;
+  --chrome-surface: #FFFFFF;
+  --chrome-surface-2: #F4F4F1;
+  --chrome-fg: #1A1A18;
+  --chrome-muted: #5F5F5A;
+  --chrome-divider: #E4E4DF;
+  --chrome-track: #E4E4DF;
+  --chrome-hover: rgba(26, 26, 24, 0.06);
+  --chrome-accent: #356451;
+  --chrome-tint: #EAF1EC;
+  --app-sheet: #FFFFFF;
+  --app-control: #FFFFFF;
+  --app-control-press: #F4F4F1;
+  --app-control-edge: #DADAD4;
+  --app-edge: #E4E4DF;
+  --app-handle: #DADAD4;
+  --app-quiet: #3D3D39;
+  --app-tint: #EAF1EC;
+  /* Paper's selected segment is filled with ink, as on its board. */
+  --app-pick: #1A1A18;
+  --app-on-pick: #FFFFFF;
+  --app-seg-bg: transparent;
+  --app-seg-radius: 20px;
+  --app-seg-pad: 2px;
+  --app-seg-btn-radius: 17px;
+  --app-title: "PensieveNewsreader", Georgia, serif;
+}
+
+/* The app's sans for every piece of reader chrome; the book itself keeps its own type. */
+html[data-app] #topbar,
+html[data-app] #botbar,
+html[data-app] #overflow-menu,
+html[data-app] #aa-panel,
+html[data-app] #toc,
+html[data-app] #search-overlay,
+html[data-app] #sel-bar,
+html[data-app] #note-card {
+  font-family: "PensieveInter", system-ui, sans-serif;
+}
+
+/* ---------- Top bar ---------- */
+
+html[data-app] #topbar {
+  box-shadow: none;
+}
+html[data-app] #topbar .icon-button {
+  color: var(--chrome-fg);
+  border-radius: 22px;
+}
+html[data-app] #topbar .icon-button:hover,
+html[data-app] #topbar .icon-button:active {
+  background: var(--chrome-hover);
+  color: var(--chrome-fg);
+}
+html[data-app="ink"] #chapter-title {
+  font-weight: 500;
+}
+/* Paper: the title centred in italic, the bar ruled off by a hairline. */
+html[data-app="paper"] #topbar {
+  border-bottom: 1px solid var(--chrome-divider);
+}
+html[data-app="paper"] #chapter-title {
+  font-family: var(--app-title);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 17px;
+  text-align: center;
+}
+
+/* ---------- Bottom bar ---------- */
+
+html[data-app] #botbar {
+  box-shadow: none;
+}
+html[data-app="paper"] #botbar {
+  border-top: 1px solid var(--chrome-divider);
+}
+html[data-app] #reader-actions button,
+html[data-app] #reader-actions button span {
+  color: var(--app-quiet);
+}
+html[data-app] #reader-actions button span {
+  font-weight: 500;
+}
+html[data-app] #reader-actions button:hover,
+html[data-app] #reader-actions button:active {
+  background: var(--chrome-hover);
+  color: var(--chrome-fg);
+}
+html[data-app] #reader-actions button:hover span,
+html[data-app] #reader-actions button:active span {
+  color: var(--chrome-fg);
+}
+html[data-app] #reader-actions button.active,
+html[data-app] #reader-actions button.on {
+  background: var(--app-tint);
+  border-color: transparent;
+  color: var(--chrome-accent);
+}
+html[data-app] #reader-actions button.active span,
+html[data-app] #reader-actions button.on span {
+  color: var(--chrome-accent);
+}
+
+/* ---------- More options menu ---------- */
+
+html[data-app] #overflow-menu {
+  border: 1px solid var(--app-edge);
+  background: var(--app-sheet);
+  color: var(--chrome-fg);
+}
+html[data-app="ink"] #overflow-menu {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+html[data-app="paper"] #overflow-menu {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+}
+html[data-app] #overflow-menu button {
+  color: var(--chrome-fg);
+}
+html[data-app] #overflow-menu button:hover,
+html[data-app] #overflow-menu button:active {
+  background: var(--chrome-hover);
+  color: var(--chrome-fg);
+}
+html[data-app] #overflow-menu svg {
+  color: var(--app-quiet);
+}
+
+/* ---------- Appearance ---------- */
+
+/* Both boards leave the page undimmed, so changes show as they are made.
+ * The scrim stays in place to catch the tap that closes the sheet. */
+html[data-app] #settings-scrim {
+  background: transparent;
+}
+html[data-app] #aa-panel {
+  border: 0;
+  background: var(--app-sheet);
+  color: var(--chrome-fg);
+}
+html[data-app="ink"] #aa-panel {
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.25);
+}
+html[data-app="paper"] #aa-panel {
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -1px 0 #E4E4DF, 0 -12px 32px rgba(0, 0, 0, 0.10);
+}
+/* On wide screens the base sheets float as a card above the bottom edge; keep that. */
+@media (min-width: 720px) {
+  html[data-app] #aa-panel {
+    border: 1px solid var(--app-edge);
+  }
+  html[data-app="ink"] #aa-panel {
+    border-radius: 22px;
+  }
+  html[data-app="paper"] #aa-panel {
+    border-radius: 20px;
+  }
+}
+html[data-app] .sheet-handle {
+  background: var(--app-handle);
+}
+html[data-app] #aa-panel .panel-heading {
+  height: 58px;
+  padding: 10px 8px 0 20px;
+}
+html[data-app] #aa-panel .panel-heading h2 {
+  color: var(--chrome-fg);
+  font-family: var(--app-title);
+  font-weight: 500;
+}
+html[data-app="ink"] #aa-panel .panel-heading h2 {
+  font-size: 19px;
+}
+html[data-app="paper"] #aa-panel .panel-heading h2 {
+  font-size: 22px;
+}
+html[data-app] #aa-panel #aa-close {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 22px;
+  background: transparent;
+  color: var(--chrome-fg);
+}
+html[data-app] #aa-panel #aa-close:hover,
+html[data-app] #aa-panel #aa-close:active {
+  background: var(--chrome-hover);
+  transform: none;
+}
+html[data-app] #aa-panel #aa-close svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Text / Page: the Library's filter tabs, a text label over an accent rule. */
+html[data-app] .appearance-tabs {
+  border-bottom: 1px solid var(--app-edge);
+}
+html[data-app] .appearance-tabs button {
+  color: var(--chrome-muted);
+  font-weight: 500;
+}
+html[data-app] .appearance-tabs button:hover {
+  color: var(--chrome-fg);
+}
+html[data-app] .appearance-tabs button.active {
+  color: var(--chrome-fg);
+  font-weight: 600;
+}
+html[data-app] .appearance-tabs button.active:after {
+  height: 2px;
+  background: var(--chrome-accent);
+}
+
+/* Labels: Ink's plain row labels; Paper's small spaced capitals. */
+html[data-app="ink"] .field-label,
+html[data-app="ink"] fieldset legend {
+  color: var(--chrome-fg);
+  font-size: 15px;
+  font-weight: 400;
+}
+html[data-app="paper"] .field-label,
+html[data-app="paper"] fieldset legend {
+  color: var(--chrome-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+html[data-app] .preset-custom {
+  color: var(--chrome-accent);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Font picker. The options keep previewing in their own faces. */
+html[data-app] .custom-select-trigger {
+  height: 38px;
+  border: 1px solid var(--app-control-edge);
+  background: var(--app-control);
+  color: var(--chrome-fg);
+}
+html[data-app] .custom-select-trigger:hover {
+  border-color: var(--app-control-edge);
+  background: var(--app-control-press);
+}
+html[data-app] .custom-select-trigger[aria-expanded="true"] {
+  border-color: var(--chrome-accent);
+  box-shadow: 0 0 0 1px var(--chrome-accent);
+}
+html[data-app] .custom-select-trigger .chevron-icon {
+  color: var(--chrome-fg);
+}
+html[data-app] .custom-popover {
+  border: 1px solid var(--app-edge);
+  background: var(--app-sheet);
+  scrollbar-color: var(--app-handle) transparent;
+}
+html[data-app="ink"] .custom-popover {
+  border-color: #3A3D48;
+  background: #24262F;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+html[data-app] .popover-option {
+  color: var(--chrome-fg);
+}
+html[data-app] .popover-option:hover {
+  background: var(--chrome-hover);
+  color: var(--chrome-fg);
+}
+html[data-app] .popover-option.active {
+  background: var(--app-tint);
+  color: var(--chrome-accent);
+  font-weight: 600;
+}
+html[data-app] .popover-option .check-icon {
+  color: var(--chrome-accent);
+}
+
+/* Steppers: quiet buttons either side of a bare value. */
+html[data-app] .stepper {
+  gap: 0;
+}
+html[data-app] .stepper button {
+  border: 1px solid var(--app-control-edge);
+  border-radius: 10px;
+  background: var(--app-control);
+  color: var(--chrome-fg);
+}
+html[data-app="ink"] .stepper button {
+  width: 44px;
+  height: 38px;
+}
+html[data-app="paper"] .stepper button {
+  width: 40px;
+  height: 36px;
+}
+html[data-app] .stepper button:hover,
+html[data-app] .stepper button:active {
+  background: var(--app-control-press);
+}
+html[data-app] .stepper button:disabled {
+  border-color: var(--app-control-edge);
+  background: var(--app-control);
+  color: var(--chrome-fg);
+}
+html[data-app] .stepper output {
+  height: 38px;
+  border: 0;
+  background: transparent;
+  color: var(--chrome-fg);
+  font-size: 15px;
+  font-weight: 500;
+}
+html[data-app="ink"] .stepper output {
+  min-width: 62px;
+}
+html[data-app="paper"] .stepper output {
+  min-width: 52px;
+}
+
+/* Alignment and Flow: one segmented control each, as the boards' Layout switch. */
+html[data-app] .seg-pill-group,
+html[data-app] .preset-group {
+  gap: 0;
+  height: auto;
+  padding: var(--app-seg-pad);
+  border: 1px solid var(--app-control-edge);
+  border-radius: var(--app-seg-radius);
+  background: var(--app-seg-bg);
+}
+html[data-app="ink"] .seg-pill-group,
+html[data-app="ink"] .preset-group {
+  border-color: transparent;
+}
+html[data-app] .seg-pill-group .seg-btn,
+html[data-app] .preset-group button,
+html[data-app] .preset-group .seg-btn {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--app-seg-btn-radius);
+  background: transparent;
+  color: var(--app-quiet);
+  font-size: 13px;
+  font-weight: 500;
+}
+html[data-app] .seg-pill-group .seg-btn:hover,
+html[data-app] .preset-group button:hover,
+html[data-app] .preset-group .seg-btn:hover {
+  background: transparent;
+  color: var(--chrome-fg);
+}
+html[data-app] .seg-pill-group .seg-btn.on,
+html[data-app] .seg-pill-group .seg-btn[aria-pressed="true"],
+html[data-app] .preset-group button.on,
+html[data-app] .preset-group button[aria-pressed="true"],
+html[data-app] .preset-group .seg-btn.on {
+  background: var(--app-pick);
+  color: var(--app-on-pick);
+  font-weight: 600;
+}
+
+/* Reading modes. Ink: large swatches with their names under them. */
+html[data-app="ink"] .theme-options {
+  display: flex;
+  gap: 14px;
+  margin-top: 8px;
+}
+html[data-app="ink"] .theme-dot {
+  width: 64px;
+  height: auto;
+  min-height: 0;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--chrome-muted);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: none;
+}
+html[data-app="ink"] .theme-dot:hover {
+  background: transparent;
+  color: var(--chrome-fg);
+}
+html[data-app="ink"] .theme-dot.on {
+  border: 0;
+  background: transparent;
+  color: var(--chrome-fg);
+  font-weight: 500;
+  box-shadow: none;
+}
+html[data-app="ink"] .dot-fill {
+  width: 40px;
+  height: 40px;
+  border: 1px solid #3A3D48;
+}
+html[data-app="ink"] .theme-dot.on .dot-fill {
+  box-shadow: 0 0 0 2px var(--app-sheet), 0 0 0 4px var(--chrome-accent);
+}
+/* Paper: outlined pills with a small swatch; the chosen one ringed in green. */
+html[data-app="paper"] .theme-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+html[data-app="paper"] .theme-dot {
+  height: 40px;
+  min-height: 40px;
+  gap: 8px;
+  padding: 0 14px 0 8px;
+  border: 1px solid var(--app-control-edge);
+  border-radius: 20px;
+  background: var(--app-control);
+  color: var(--chrome-fg);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: none;
+}
+html[data-app="paper"] .theme-dot:hover {
+  background: var(--app-control-press);
+  color: var(--chrome-fg);
+}
+html[data-app="paper"] .theme-dot.on {
+  padding: 0 13px 0 7px;
+  border: 2px solid var(--chrome-accent);
+  background: var(--app-control);
+  color: var(--chrome-fg);
+  font-weight: 500;
+  box-shadow: none;
+}
+html[data-app="paper"] .dot-fill {
+  width: 22px;
+  height: 22px;
+  border: 1px solid #CFCFC8;
+}
+html[data-app="paper"] .dot-fill.night {
+  border-color: #1A1A18;
+}
+
+/* ---------- Contents drawer (both) ---------- */
+
+html[data-app] #toc .panel-heading h2 {
+  color: var(--chrome-fg);
+  font-family: var(--app-title);
+  font-weight: 500;
+}
+html[data-app] #toc #toc-close {
+  background: transparent;
+  color: var(--chrome-fg);
+}
+html[data-app] #toc #toc-close:hover,
+html[data-app] #toc #toc-close:active {
+  background: var(--chrome-hover);
+}
+html[data-app] #drawer-tabs button.active {
+  color: var(--chrome-fg);
+}
+
+/* ---------- Ink only: the Blue & mint shell's own navy and mint ---------- */
+
+html[data-app="ink"] #toc {
+  border-left: 1px solid var(--app-edge);
+  background: var(--app-sheet) !important;
+  color: var(--chrome-fg) !important;
+}
+html[data-app="ink"] #toc .panel-heading,
+html[data-app="ink"] #drawer-tabs {
+  border-bottom-color: var(--app-edge);
+}
+html[data-app="ink"] #drawer-tabs button {
+  color: var(--chrome-muted);
+}
+html[data-app="ink"] #drawer-tabs button.active {
+  color: var(--chrome-fg);
+}
+html[data-app="ink"] #toc-list li a {
+  color: var(--app-quiet);
+}
+html[data-app="ink"] #toc-list li a:hover {
+  background: var(--chrome-hover);
+  color: var(--chrome-fg);
+}
+html[data-app="ink"] #toc-list li a.active {
+  border-color: rgba(232, 180, 100, 0.35);
+  background: var(--app-tint);
+  color: var(--chrome-fg);
+}
+html[data-app="ink"] #notes-list li:hover {
+  border-color: rgba(232, 180, 100, 0.25);
+}
+html[data-app="ink"] #search-overlay.search-canvas {
+  background: rgba(18, 19, 24, 0.97);
+}
+html[data-app="ink"] .search-bar-header {
+  border-bottom-color: var(--app-edge);
+  background: var(--chrome-bg);
+}
+html[data-app="ink"] .search-back-btn {
+  color: var(--chrome-fg);
+}
+html[data-app="ink"] .search-back-btn:active {
+  background: var(--chrome-hover);
+}
+html[data-app="ink"] .search-input-pill {
+  border-color: var(--app-edge);
+  background: var(--app-control);
+}
+html[data-app="ink"] .search-input-pill:focus-within {
+  border-color: var(--chrome-accent);
+  box-shadow: 0 0 0 2px rgba(232, 180, 100, 0.25);
+}
+html[data-app="ink"] .search-input-pill:focus-within .search-glyph {
+  color: var(--chrome-accent);
+}
+/* The base rule names #search-run, so this one must too to outrank it. */
+html[data-app="ink"] #search-run,
+html[data-app="ink"] .search-action-btn {
+  background: var(--chrome-accent) !important;
+  color: #121318 !important;
+  box-shadow: none !important;
+}
+html[data-app="ink"] #search-run:hover,
+html[data-app="ink"] .search-action-btn:hover {
+  box-shadow: none !important;
+}
+html[data-app="ink"] .search-subbar {
+  border-bottom-color: var(--app-edge);
+  background: var(--app-sheet);
+}
+html[data-app="ink"] .search-count-label,
+html[data-app="ink"] .search-results-stream .sr-meta,
+html[data-app="ink"] .search-history-clear-all {
+  color: var(--chrome-accent);
+}
+html[data-app="ink"] .search-results-stream .sr {
+  border-color: var(--app-edge);
+  background: var(--app-sheet);
+}
+html[data-app="ink"] .search-results-stream .sr:active {
+  border-color: rgba(232, 180, 100, 0.4);
+  background: var(--app-control);
+}
+html[data-app="ink"] .search-results-stream .sr-highlight {
+  background: rgba(232, 180, 100, 0.32) !important;
+}
+html[data-app="ink"] .search-history-clear-all:hover {
+  background: var(--app-tint);
+}
+html[data-app="ink"] .search-history-item {
+  background: var(--app-sheet);
+}
+html[data-app="ink"] .search-history-item:hover {
+  border-color: rgba(232, 180, 100, 0.3);
+  background: var(--app-control);
+}
