@@ -417,9 +417,73 @@ async function trackWheelFrames(page) {
       const passage=await page.evaluate(()=>pendingSel.text.replace(/\s+/g,' ').trim());
       await button(page,'google');const s=await inspect(page);
       const got=await page.evaluate(()=>({searched:window.__searched??null,opened:window.__opened??null}));
-      check(got.searched===passage&&got.opened===null&&s.hidden&&!s.pending,`${prefix}: the passage goes to Android, which opens the browser`,{got,passage,s});
+      check(got.searched===passage&&got.opened===null&&s.hidden&&!s.pending&&await page.evaluate(()=>document.getElementById('dict-overlay').hidden),
+        `${prefix}: the passage goes to Android, which opens the browser`,{got,passage,s});
       check(errors.length===0,`${prefix}: no reader errors`,errors);
       await page.close();
+    }
+    // No internet: Android answers false and the page shows the offline dictionary's card.
+    for (const [shell, chrome] of [['HP-Library',''],['original-theme',''],['HP-Library','ink'],['HP-Library','paper']]) {
+      const context=await browser.newContext({viewport:{width:412,height:732},isMobile:true,hasTouch:true});
+      const page=await context.newPage();
+      const errors=[];page.on('pageerror', e=>errors.push(e.stack || String(e)));
+      await page.addInitScript(()=>{
+        localStorage.setItem('hp:book:flow','scroll');
+        window.open=url=>{window.__opened=url;return null};
+        window.__online=false;window.__definition='';
+        window.BookshelfNative={searchWeb:text=>{window.__searched=text;return window.__online},define:text=>{window.__defined=text;return window.__definition}};
+      });
+      const prefix=`${shell}${chrome?' '+chrome:''}/offline dictionary`;
+      await page.goto(`http://127.0.0.1:${server.address().port}/${shell}/reader.html?book=book&root=/__selection/${chrome?'&chrome='+chrome:''}`);
+      await page.waitForFunction(()=>typeof curFrame==='function'&&curFrame()?._readerReady&&!activeNavigation);
+      await page.evaluate(()=>{clearTimeout(tbTimer);hideToolbarNow()});await page.waitForTimeout(400);
+      const word=async(definition,online=false)=>{
+        await page.evaluate(({definition,online})=>{
+          finalizeSelection('discard');hideDefinition();
+          window.__online=online;window.__definition=definition;window.__defined=null;window.__searched=null;
+          const doc=curFrame().contentDocument,p=doc.getElementById('words');p.scrollIntoView({block:'center'});
+          const node=[...ReadingLayout.textNodes(doc)].find(n=>p.contains(n));
+          const r=doc.createRange();r.setStart(node,5);r.setEnd(node,13);   // "couldn’t"
+          const sel=doc.getSelection();sel.removeAllRanges();sel.addRange(r);
+        },{definition,online});
+        await page.waitForTimeout(400);
+        await button(page,'google');
+        return page.evaluate(()=>{
+          const o=document.getElementById('dict-overlay'),c=document.getElementById('dict-card'),r=c.getBoundingClientRect();
+          return {open:!o.hidden,searched:window.__searched,defined:window.__defined,opened:window.__opened??null,
+            barHidden:selBar.hidden,pending:!!pendingSel,saved:highlights.length,word:document.getElementById('dict-word').textContent,
+            pos:[...c.querySelectorAll('.dict-pos')].map(x=>x.textContent),lemmas:[...c.querySelectorAll('.dict-lemma')].map(x=>x.textContent),
+            senses:c.querySelectorAll('.dict-senses li').length,empty:c.querySelector('.dict-empty')?.textContent||null,
+            credit:document.getElementById('dict-credit').textContent,
+            box:{l:r.left,t:r.top,r:r.right,b:r.bottom},vw:innerWidth,vh:innerHeight,scrolls:c.scrollHeight>c.clientHeight};
+        });
+      };
+      const found=JSON.stringify({query:'couldn’t',word:"couldn't",
+        entries:[{w:"couldn't",p:'verb',s:['Could not (negative auxiliary).']}],
+        forms:[{word:'could',entries:[{w:'could',p:'verb',s:['simple past of can','Used to express possibility.']},{w:'Could',p:'name',s:['A surname.']}]}]});
+      let d=await word(found);
+      check(d.open&&d.searched==='couldn’t'&&d.defined==='couldn’t'&&d.opened===null&&d.barHidden&&!d.pending&&d.saved===0,
+        `${prefix}: offline, Search asks the dictionary and opens its card in place of the bar, saving nothing`,d);
+      check(d.word==="couldn't"&&d.pos.join('|')==='verb|verb|Could · proper noun'&&d.lemmas.join('|')==='could'&&d.senses===4&&/Wiktionary, CC BY-SA 4\.0/.test(d.credit),
+        `${prefix}: the card shows the word, its senses, then the word it is a form of, with the credit`,d);
+      check(d.box.l>=0&&d.box.t>=0&&d.box.r<=d.vw&&d.box.b<=d.vh,`${prefix}: the card fits the screen`,d);
+      await page.click('#dict-close');
+      check(await page.evaluate(()=>document.getElementById('dict-overlay').hidden&&!document.querySelector('#dict-body *')),`${prefix}: Close hides and empties the card`,null);
+      await word(found);
+      const back=await page.evaluate(()=>[window.__handleBack(),document.getElementById('dict-overlay').hidden]);
+      check(back[0]===true&&back[1]===true,`${prefix}: Android Back closes the card first`,back);
+      d=await word(JSON.stringify({query:'Couldn’t',word:'Couldn’t',entries:[{w:"couldn't",p:'verb',s:['Could not.']},{w:"Couldn't",p:'name',s:['A made-up name.']}],forms:[]}));
+      check(d.word==="couldn't"&&d.pos.join('|')==="verb|Couldn't · proper noun",`${prefix}: the heading is the first entry's spelling; other spellings are named on their line`,d);
+      d=await word('');
+      check(d.open&&d.word==='couldn’t'&&/isn’t in the offline dictionary/.test(d.empty||'')&&d.senses===0,`${prefix}: a word it lacks gets a plain message`,d);
+      const many=JSON.stringify({query:'couldn’t',word:"couldn't",entries:[{w:"couldn't",p:'verb',s:Array.from({length:12},(_,i)=>`Sense ${i+1}: `+'a long definition that wraps across several lines of the card. '.repeat(2))},{w:"couldn't",p:'noun',s:Array.from({length:12},(_,i)=>`Noun sense ${i+1}.`)}],forms:[]});
+      d=await word(many);
+      check(d.open&&d.scrolls&&d.box.t>=0&&d.box.b<=d.vh&&d.senses===24,`${prefix}: a long entry scrolls inside the card`,d);
+      d=await word(found,true);
+      check(!d.open&&d.searched==='couldn’t'&&d.defined===null,`${prefix}: online, Search opens Google and leaves the dictionary closed`,d);
+      await page.evaluate(()=>{finalizeSelection('discard');hideDefinition()});
+      check(errors.length===0,`${prefix}: no reader errors`,errors);
+      await context.close();
     }
   } finally {
     fs.writeFileSync(path.join(out,'browser-results.json'),JSON.stringify({passed,failed,results},null,2));

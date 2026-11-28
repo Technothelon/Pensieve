@@ -692,6 +692,55 @@ body.tb-hidden #overflow-menu {
 #footnote-body {
   padding-top: 20px;
 }
+/* Offline dictionary (Search with no internet): a footnote-style card. */
+#dict-card {
+  padding: 22px 24px 18px;
+  font: 16px/1.55 Georgia, serif;
+}
+#dict-close {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+}
+#dict-note {
+  margin: 0 40px 4px 0;
+  font: 600 12px/1.4 system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+#dict-word {
+  margin: 0 40px 6px 0;
+  font: 600 24px/1.25 Georgia, serif;
+  overflow-wrap: anywhere;
+}
+#dict-body .dict-pos {
+  margin: 12px 0 2px;
+  font: italic 15px/1.4 Georgia, serif;
+  color: var(--muted);
+}
+#dict-body .dict-senses {
+  margin: 0;
+  padding-left: 22px;
+}
+#dict-body .dict-senses li {
+  margin: 3px 0;
+}
+#dict-body .dict-lemma {
+  margin: 18px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--divider);
+  font: 600 20px/1.3 Georgia, serif;
+}
+#dict-body .dict-empty {
+  margin: 10px 0 0;
+  color: var(--muted);
+}
+#dict-credit {
+  margin: 18px 0 0;
+  font: 12px/1.4 system-ui, sans-serif;
+  color: var(--muted);
+}
 /* Search Canvas (Option 3 - Lithium Integrated Top Bar & Results Canvas) */
 #search-overlay.search-canvas {
   position: fixed;

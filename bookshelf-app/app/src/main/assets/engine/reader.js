@@ -3037,6 +3037,49 @@ function showFootnote(fnEl, sourceUrl) {
 }
 function hideFootnote() { fnOverlay.hidden = true; fnBody.innerHTML = ""; }
 
+/* ---------- offline dictionary ----------
+ * Search with no internet: the app looks the selection up in its bundled
+ * Wiktionary (BookshelfNative.define, OfflineDictionary.kt) and this card
+ * shows the entries, then those of the word an inflection points to. */
+const dictOverlay = document.getElementById("dict-overlay");
+const dictWord = document.getElementById("dict-word");
+const dictBody = document.getElementById("dict-body");
+const DICT_POS = {adj:"adjective", adv:"adverb", intj:"interjection", prep:"preposition", conj:"conjunction",
+  pron:"pronoun", det:"determiner", num:"numeral", name:"proper noun", prep_phrase:"prepositional phrase", abbrev:"abbreviation"};
+document.getElementById("dict-close").addEventListener("click", hideDefinition);
+dictOverlay.addEventListener("click", (e) => { if (e.target === dictOverlay) hideDefinition(); });
+function hideDefinition() { dictOverlay.hidden = true; dictBody.replaceChildren(); }
+function showDefinition(query) {
+  let found = null;
+  try { const raw = NATIVE?.define?.(query); found = raw ? JSON.parse(raw) : null; } catch (_) { found = null; }
+  const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
+  const entries = (list, head) => (list || []).map(e => {
+    const box = el("section", "dict-entry");
+    const pos = DICT_POS[e.p] || String(e.p || "").replace(/_/g, " ");
+    box.append(el("p", "dict-pos", e.w && e.w !== head ? `${e.w} · ${pos}` : pos));   // "harry · verb" under "Harry"
+    const senses = el("ol", "dict-senses");
+    for (const s of e.s || []) senses.append(el("li", null, s));
+    box.append(senses);
+    return box;
+  });
+  dictBody.replaceChildren();
+  // The heading is the first entry's own spelling ("petrified" for a sentence-initial "Petrified");
+  // an entry spelt differently is named on its line.
+  const head = g => g.entries?.[0]?.w || g.word;
+  if (found?.entries?.length) {
+    dictWord.textContent = head(found);
+    dictBody.append(...entries(found.entries, head(found)));
+    for (const f of found.forms || []) dictBody.append(el("h3", "dict-lemma", head(f)), ...entries(f.entries, head(f)));
+  } else {
+    dictWord.textContent = query.length > 60 ? query.slice(0, 59).trimEnd() + "…" : query;
+    dictBody.append(el("p", "dict-empty", /\s/.test(query)
+      ? "This passage isn’t in the offline dictionary. Select a single word, or search Google when you’re back online."
+      : "This word isn’t in the offline dictionary. Search Google when you’re back online."));
+  }
+  dictOverlay.hidden = false;
+  document.getElementById("dict-card").scrollTop = 0;
+}
+
 async function routeFootnoteLink(href, baseUrl) {
   if (!href) return;
   let url;
@@ -4208,11 +4251,14 @@ selBar.addEventListener("click", (e) => {
       const cut = query.lastIndexOf(" ", WEB_SEARCH_MAX);
       query = query.slice(0, cut > 0 ? cut : WEB_SEARCH_MAX);
     }
+    let offline = false;
     if (query) {
-      if (NATIVE?.searchWeb) NATIVE.searchWeb(query);   // the app opens the browser
+      // The app opens the browser, or answers false when there is no internet.
+      if (NATIVE?.searchWeb) offline = NATIVE.searchWeb(query) === false;
       else window.open("https://www.google.com/search?q=" + encodeURIComponent(query), "_blank", "noopener");
     }
     finalizeSelection('discard');
+    if (offline) showDefinition(query);
     return;
   } else if (act === "note") {
     if (pendingSel) {
@@ -5112,6 +5158,7 @@ function closeAnyOverlay() {
     () => { const v = document.getElementById("img-viewer"); if (v && !v.hidden) { closeImageViewer(); return true; } return false; },
     () => { const s = document.getElementById("fs-stage"); if (fsReturn || (s && !s.hidden)) { closeWidgetFullscreen(); return true; } return false; },
     () => { const n = document.getElementById("note-overlay"); if (n && !n.hidden) { closeNoteEditor(false); return true; } return false; },
+    () => { const d = document.getElementById("dict-overlay"); if (d && !d.hidden) { hideDefinition(); return true; } return false; },
     () => { const f = document.getElementById("footnote-overlay"); if (f && !f.hidden) { hideFootnote(); return true; } return false; },
     () => { const so = document.getElementById("search-overlay"); if (so && !so.hidden) { typeof cancelSearch === "function" && cancelSearch(); so.hidden = true; searchInput?.blur(); try { NATIVE?.hideKeyboard?.(); } catch (_) {} return true; } return false; },
     () => { if (typeof aaPanel !== "undefined" && aaPanel && !aaPanel.hidden) { aaPanel.hidden = true; return true; } return false; },

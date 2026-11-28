@@ -1,0 +1,16 @@
+Offline dictionary (en-wiktionary.dict)
+
+The definitions come from English Wiktionary (https://en.wiktionary.org/), written by its
+contributors and licensed under the Creative Commons Attribution-ShareAlike 4.0 International
+licence (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/).
+
+They were extracted by kaikki.org with Wiktextract (Tatu Ylonen,
+https://kaikki.org/dictionary/English/) from the Wiktionary dump dated 2026-10-01
+(extracted 2026-10-30, file kaikki.org-dictionary-English.jsonl.gz).
+
+Changes made for this app by tools/build-dictionary.py: only English entries and their
+definitions are kept (no examples, etymologies, pronunciations or translations); at most 12
+definitions per word and part of speech; definitions longer than 320 characters are shortened;
+the text is stored in compressed blocks for lookup.
+
+This dictionary file is shared under the same licence, CC BY-SA 4.0.

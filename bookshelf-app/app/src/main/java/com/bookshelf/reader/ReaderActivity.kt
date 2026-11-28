@@ -6,6 +6,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import android.view.ActionMode
@@ -46,6 +48,21 @@ class ReaderActivity : AppCompatActivity() {
     private val obfuscatedFonts = java.util.concurrent.ConcurrentHashMap<String, List<FontObfuscation.Key>>()
     private val bridge = Bridge()
     private val appSettings by lazy { AppSettings(this) }
+    /** Opened on the first offline lookup; null if the bundled file cannot be read. */
+    private val dictionary by lazy {
+        try { OfflineDictionary.open(assets) } catch (e: Exception) {
+            android.util.Log.e("ReaderActivity", "Offline dictionary unavailable", e); null
+        }
+    }
+
+    /** A network that has been checked to reach the internet (not just a Wi-Fi with no connection). */
+    private fun isOnline(): Boolean = try {
+        val cm = getSystemService(ConnectivityManager::class.java)
+        val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+        caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    } catch (_: SecurityException) { true }
+
     /** Ink and Paper dress the reader in their own toolbars; Classic keeps the Reader interface choice. */
     private val chrome by lazy { AppTheme.of(this).readerChrome(appSettings.originalReader) }
     /* Content revision for derived-cache validation. Imports mint one in
@@ -424,10 +441,14 @@ class ReaderActivity : AppCompatActivity() {
             }
         }
 
-        /** The selection bar's Search button: a Google search for the passage, in the browser. */
+        /**
+         * The selection bar's Search button: a Google search for the passage, in the browser.
+         * Returns false, opening nothing, when there is no internet; the page then shows define().
+         */
         @JavascriptInterface
-        fun searchWeb(text: String) {
-            if (text.isBlank()) return
+        fun searchWeb(text: String): Boolean {
+            if (text.isBlank()) return true
+            if (!isOnline()) return false
             runOnUiThread {
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(WebSearch.googleUrl(text))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -435,7 +456,12 @@ class ReaderActivity : AppCompatActivity() {
                     Toast.makeText(this@ReaderActivity, "No app can open this search", Toast.LENGTH_SHORT).show()
                 }
             }
+            return true
         }
+
+        /** The offline dictionary's card for a selection (OfflineDictionary.lookup), or "" when it has no entry. */
+        @JavascriptInterface
+        fun define(text: String): String = try { dictionary?.lookup(text) ?: "" } catch (_: Exception) { "" }
 
         /** full-book search: returns JSON [{chapter, file, title, snippet}] */
         @JavascriptInterface

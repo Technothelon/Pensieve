@@ -36,6 +36,11 @@ android {
             signingConfig = signingConfigs.getByName("stable")
         }
     }
+    androidResources {
+        // The offline dictionary is read in place, a block at a time, so the APK must not compress it
+        // (its blocks are already zlib-compressed).
+        noCompress += "dict"
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

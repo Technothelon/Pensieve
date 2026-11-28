@@ -90,6 +90,14 @@ html[data-app] #sel-bar,
 html[data-app] #note-card {
   font-family: "PensieveInter", system-ui, sans-serif;
 }
+html[data-app] #dict-note,
+html[data-app] #dict-credit {
+  font-family: "PensieveInter", system-ui, sans-serif;
+}
+html[data-app] #dict-word,
+html[data-app] #dict-body .dict-lemma {
+  font-family: var(--app-title);
+}
 
 /* ---------- Top bar ---------- */
 
