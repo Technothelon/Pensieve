@@ -370,6 +370,15 @@
     }
     return tags;
   }
+  // A quote card's design (quote-card.js): names the reader's set may not
+  // know yet are kept, and the reader falls back to its own choice.
+  const CARD_NAMES=['mood','palette','ornament','layout','type'];
+  function validCard(c) {
+    return isRecord(c) && c.v===1 && CARD_NAMES.every(k=>typeof c[k]==='string' && c[k].length>0 && c[k].length<=40) &&
+      Number.isSafeInteger(c.seed) && c.seed>=0 && c.seed<4294967296 &&
+      (c.why===undefined || (Array.isArray(c.why) && c.why.length<=5 && c.why.every(w=>typeof w==='string' && w.length<=40)));
+  }
+  function cardOf(c) { return {v:1,...Object.fromEntries(CARD_NAMES.map(k=>[k,c[k]])),seed:c.seed,...(c.why?{why:[...c.why]}:{})}; }
   function validate(data) {
     if(!data || data.format!=='pensieve.annotations' || data.version!==1 || !data.book || typeof data.book.title!=='string' || !Array.isArray(data.annotations) || data.annotations.length>10000) throw Error('Unsupported annotation file');
     const annotations=data.annotations.map((a,i)=>{
@@ -378,11 +387,11 @@
       if(loc && (!Number.isSafeInteger(loc.start) || !Number.isSafeInteger(loc.end) || loc.start<0 || loc.end<=loc.start || typeof loc.href!=='string' || typeof loc.pid!=='string')) throw Error(`Invalid location for annotation ${i+1}`);
       if(a.tags!==undefined && (!Array.isArray(a.tags) || a.tags.length>100 || !a.tags.every(t=>typeof t==='string'))) throw Error(`Invalid tags for annotation ${i+1}`);
       const x=a.x??null;
-      if(x!==null && (!isRecord(x) || (x.chapter!=null && !(Number.isSafeInteger(x.chapter)&&x.chapter>0)) || (x.tag!==undefined && (typeof x.tag!=='string'||x.tag.length>64)))) throw Error(`Invalid X details for annotation ${i+1}`);
+      if(x!==null && (!isRecord(x) || (x.chapter!=null && !(Number.isSafeInteger(x.chapter)&&x.chapter>0)) || (x.tag!==undefined && (typeof x.tag!=='string'||x.tag.length>64)) || (x.card!==undefined && !validCard(x.card)))) throw Error(`Invalid X details for annotation ${i+1}`);
       const tags=a.tags?tagList(a.tags):[];
       return {id:typeof a.id==='string'?a.id.slice(0,200):'',sourceId:typeof a.sourceId==='string'?a.sourceId.slice(0,200):'',text:a.text,note:a.note||'',style:a.style||'highlight',color:{id:a.color.id||'',name:a.color.name||'',hex:hex(a.color.hex)},location:loc?{...loc}:null,chapter:a.chapter||loc?.chapter||'',source:a.source||'',
         // Tags show in every format; the Post to X details travel in the file's own data.
-        ...(tags.length?{tags}:{}),...(x?{x:{chapter:x.chapter??null,tag:x.tag||''}}:{})};
+        ...(tags.length?{tags}:{}),...(x?{x:{chapter:x.chapter??null,tag:x.tag||'',...(x.card?{card:cardOf(x.card)}:{})}}:{})};
     });
     return {format:data.format,version:1,book:{title:data.book.title,author:data.book.author||'',identifier:data.book.identifier||''},annotations};
   }

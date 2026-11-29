@@ -5,6 +5,7 @@ const path = require('path');
 const http = require('http');
 const { chromium } = require('/home/technothelon/.cache/ms-playwright-go/1.57.0/package');
 const { execFileSync } = require('child_process');
+const QC = require('../HP-Library/quote-card.js');
 const root = path.resolve(__dirname, '..');
 const out = path.resolve(root, process.env.SOL_SELECTION_OUT || 'verification/sol-validation/selection-scroll-settle-2026-10-02');
 fs.mkdirSync(out, { recursive: true });
@@ -435,7 +436,8 @@ async function trackWheelFrames(page) {
           {id:'hnx1',ch:0,start:0,end:5,text:'Hello',color:'hl-y',note:'A',tags:['Foreshadowing','Clue']},
           {id:'hnx2',ch:0,start:9,end:14,text:'world',color:'hl-y',tags:['clue']}]));
         window.__keyboard=[];
-        window.BookshelfNative={showKeyboard:()=>window.__keyboard.push('show'),hideKeyboard:()=>window.__keyboard.push('hide')};
+        window.__defined=[];
+        window.BookshelfNative={showKeyboard:()=>window.__keyboard.push('show'),hideKeyboard:()=>window.__keyboard.push('hide'),define:w=>{window.__defined.push(w);return ''}};
       });
       const prefix=`${shell}${chrome?' '+chrome:''}/note tags`;
       await page.goto(`http://127.0.0.1:${server.address().port}/${shell}/reader.html?book=book&root=/__selection/${chrome?'&chrome='+chrome:''}`);
@@ -452,6 +454,21 @@ async function trackWheelFrames(page) {
           saved:JSON.parse(localStorage.getItem(HN)||'[]'),focused:document.activeElement?.id||null,keyboard:[...window.__keyboard]};
       });
       const tap=async selector=>{await page.tap(selector);await page.waitForTimeout(80);};
+      // The quote card: drawn once its fonts are in; `sig` tells one picture from another.
+      const cardState=async()=>{
+        await page.waitForFunction(()=>document.getElementById('note-x-panel').hidden||!!document.getElementById('note-card-canvas').dataset.shape,null,{timeout:5000}).catch(()=>{});
+        await page.waitForTimeout(60);
+        return page.evaluate(()=>{
+          const c=document.getElementById('note-card-canvas'),f=document.getElementById('note-card-figure').getBoundingClientRect(),card=document.getElementById('note-card').getBoundingClientRect();
+          let ink=0;const d=c.width>300?c.getContext('2d').getImageData(0,0,c.width,c.height).data:[];for(let i=0;i<d.length;i+=4*101)ink+=d[i]+d[i+1]*3+d[i+2]*7;
+          const h=editingNote;
+          return {shown:!document.getElementById('note-x-panel').hidden&&f.height>0,w:c.width,h:c.height,shape:c.dataset.shape||null,
+            why:document.getElementById('note-card-why').textContent,brief:noteCard,label:noteCard?QuoteCard.label(noteCard,noteCardShuffles>0):null,
+            rules:h?QuoteCard.brief(h.text):null,valid:QuoteCard.valid(noteCard),alt:c.getAttribute('aria-label'),passage:h?QuoteCard.alt(h.text):null,
+            sig:`${c.width}x${c.height}:${ink}`,fits:f.left>=card.left-0.5&&f.right<=card.right+0.5,
+            focused:document.activeElement?.id||null,defined:[...window.__defined]};
+        });
+      };
       const reopen=async()=>{
         await page.evaluate(()=>{activeHlId=highlights[0].id;selectedHlId=activeHlId;});await page.waitForTimeout(100);
         await page.evaluate(()=>document.querySelector('#sel-bar [data-selact="note"]').click());await page.waitForTimeout(120);
@@ -490,6 +507,27 @@ async function trackWheelFrames(page) {
       await tap('#note-x');e=await editor();
       check(e.x&&e.panel&&e.tags.join(',')==='Clue,Foreshadowing,Reaction'&&e.focused==='note-text',`${prefix}: turning on Post to X adds the Reaction tag and leaves the keyboard up`,e);
       check(e.chapter==='Ch 4'&&e.hashtag==='#SelectionToolbarFixture',`${prefix}: it offers the chapter number and a hashtag made from the title`,{chapter:e.chapter,hashtag:e.hashtag});
+      let card=await cardState();
+      check(card.shown&&card.valid&&JSON.stringify(card.brief)===JSON.stringify(card.rules)&&card.w===1200&&card.h===675&&card.shape==='wide'&&card.fits,
+        `${prefix}: Post to X shows the quote card the rules chose for the passage, drawn 1200 x 675 and fitting the editor`,card);
+      check(card.why===card.label&&card.why.length>0&&card.alt===`Quote card: ${card.passage}`&&card.focused==='note-text',
+        `${prefix}: under the card it says why (${card.why}); the card is described by its passage; the keyboard stays up`,{why:card.why,alt:card.alt,focused:card.focused});
+      check(card.defined.length>=1&&card.defined.length<=6&&card.defined.every(w=>w.length>=5&&card.passage.toLowerCase().includes(w)),
+        `${prefix}: words the lists don't know are looked up in the offline dictionary, six at most`,card.defined);
+      const firstCard=card;
+      await page.screenshot({path:path.join(out,`note-card-${shell}${chrome?'-'+chrome:''}.png`)});
+      await tap('#note-card-shuffle');card=await cardState();
+      check(card.valid&&JSON.stringify(card.brief)!==JSON.stringify(firstCard.brief)&&card.sig!==firstCard.sig&&card.why.startsWith('Shuffled \u00b7 ')&&card.focused==='note-text',
+        `${prefix}: Shuffle draws another design, says so, and leaves the keyboard up`,{before:firstCard.brief,after:card.brief,why:card.why});
+      check(card.defined.length===firstCard.defined.length,`${prefix}: Shuffle doesn't look the words up again`,card.defined);
+      // As on the phone: the tap scrolls the editor up to the focused note box. The card comes back into view.
+      const kept=await page.evaluate(async()=>{const c=document.getElementById('note-card');c.style.maxHeight='300px';
+        document.getElementById('note-card-figure').scrollIntoView({block:'nearest'});const top=c.scrollTop;
+        document.getElementById('note-card-shuffle').click();c.scrollTop=0;
+        await new Promise(r=>setTimeout(r,700));const out={top,now:c.scrollTop,scrolls:c.scrollHeight>c.clientHeight};c.style.maxHeight='';return out});
+      check(kept.scrolls&&kept.top>0&&Math.abs(kept.now-kept.top)<=1,`${prefix}: if the editor jumps up after Shuffle, it goes back to the card`,kept);
+      card=await cardState();
+      const shuffledCard=card.brief;
       const short='Ch 4 · #SelectionToolbarFixture\nOh no, Dobby.';
       check(e.parts.length===1&&e.parts[0].text===short&&e.label==='On X · 1 post'&&e.parts[0].size===`${short.length}/280`,`${prefix}: a short note shows as one post, chapter and hashtag on top, with its size`,e.parts);
       await tap('#note-tag-list li:nth-child(3) button');e=await editor();
@@ -519,6 +557,7 @@ async function trackWheelFrames(page) {
       const h=e.saved[0];
       check(!e.open&&e.saved.length===1&&h.note==='The way he says it like a warning.'&&h.tags?.join(',')==='Clue,Foreshadowing,Reaction,Dobby'&&h.x?.chapter===4&&h.x?.tag==='#MyBookClub'&&!('reaction' in h),
         `${prefix}: Save keeps the note, its tags (with one still being typed), and the chapter and hashtag for X`,h);
+      check(JSON.stringify(h.x?.card)===JSON.stringify(shuffledCard),`${prefix}: Save keeps the card's design with the note`,{saved:h.x?.card,shown:shuffledCard});
       check(e.keyboard.includes('hide'),`${prefix}: closing the editor puts the keyboard away`,e.keyboard);
       const look=await page.evaluate(id=>{const doc=curFrame().contentDocument,s=doc.querySelector(`[data-hn-id="${id}"]`);return {note:s?.classList.contains('hp-note'),line:s?.style.borderBottom,after:s&&doc.defaultView.getComputedStyle(s,'::after').content}},h.id);
       check(look.note&&!!look.line&&(look.after==='none'||look.after==='normal'),`${prefix}: on the page it looks like any other note, with no mark`,look);
@@ -540,9 +579,14 @@ async function trackWheelFrames(page) {
       e=await reopen();
       check(e.open&&e.tags.join(',')==='Clue,Foreshadowing,Reaction,Dobby'&&e.x&&e.chapter==='Ch 4'&&e.hashtag==='#MyBookClub'&&e.parts[0]?.text==='Ch 4 · #MyBookClub\nThe way he says it like a warning.',
         `${prefix}: Note on the saved note reopens its tags and its X posts as written`,e);
+      card=await cardState();
+      check(JSON.stringify(card.brief)===JSON.stringify(shuffledCard)&&card.why===QC.label(shuffledCard)&&!card.why.startsWith('Shuffled'),
+        `${prefix}: it reopens with the card as chosen`,{brief:card.brief,why:card.why});
+      const reopened=card;await tap('#note-card-shuffle');card=await cardState();
+      check(JSON.stringify(card.brief)!==JSON.stringify(shuffledCard)&&card.sig!==reopened.sig,`${prefix}: Shuffle on a saved card moves on to a design not already shown`,card.brief);
       await tap('#note-tag-list li:nth-child(1) button');await tap('#note-x');
       await page.click('#note-cancel');await page.waitForTimeout(150);e=await editor();
-      check(!e.open&&e.saved[0].tags?.length===4&&e.saved[0].x?.tag==='#MyBookClub',`${prefix}: Cancel leaves the note as it was`,e.saved);
+      check(!e.open&&e.saved[0].tags?.length===4&&e.saved[0].x?.tag==='#MyBookClub'&&JSON.stringify(e.saved[0].x?.card)===JSON.stringify(shuffledCard),`${prefix}: Cancel leaves the note (and its card) as it was`,e.saved);
       e=await reopen();await tap('#note-x');await page.click('#note-save');await page.waitForTimeout(150);e=await editor();
       check(!e.saved[0].x&&e.saved[0].tags?.includes('Reaction'),`${prefix}: turning Post to X off drops the X part and keeps the Reaction tag`,e.saved[0]);
       e=await reopen();

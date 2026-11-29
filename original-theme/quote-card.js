@@ -1,0 +1,686 @@
+/* Quote cards: the picture that goes with the first post of a reaction on X.
+ * A card shows the passage, then the book's title and chapter, in one of
+ * Pensieve's own designs: a palette, an ornament, a layout and a type.
+ * Which ones is a "brief", a small object with a fixed format:
+ *   {v: 1, mood, palette, ornament, layout, type, seed, why: [words]}
+ * Today the brief comes from rules: word lists, punctuation, the passage's
+ * length and the offline dictionary (a word's base form and its meanings).
+ * The fixed format lets an LLM write the brief later. Everything is drawn
+ * here on a canvas, with the reader's own fonts (fonts/): no network, no
+ * pictures, no state. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.QuoteCard = api;
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  /* ---------- the set ---------- */
+  const PALETTES = {
+    parchment: {bg: "#f6efe0", bg2: "#ecdfc2", ink: "#2f2618", muted: "#7a6a50", accent: "#a8763e", accent2: "#c99a5b"},
+    midnight: {bg: "#1b2140", bg2: "#2e2b5c", ink: "#f4ead2", muted: "#b9b3d6", accent: "#e8c26a", accent2: "#9fb0ff"},
+    fern: {bg: "#edf3e4", bg2: "#d5e5c4", ink: "#22341d", muted: "#5d7350", accent: "#5f8f4e", accent2: "#a9bf5e"},
+    tide: {bg: "#e4f2f3", bg2: "#c6e2e6", ink: "#10323a", muted: "#4f7379", accent: "#2f8796", accent2: "#7fbfc9"},
+    ember: {bg: "#fcebd8", bg2: "#f6cca3", ink: "#48200f", muted: "#8a5236", accent: "#d75a26", accent2: "#eea13c"},
+    rose: {bg: "#fcebee", bg2: "#f5cbd4", ink: "#4a1c2a", muted: "#8d5466", accent: "#cf5c78", accent2: "#ee9db0"},
+    amethyst: {bg: "#261a3b", bg2: "#40295e", ink: "#f3e9ff", muted: "#c3b2de", accent: "#d4b0ff", accent2: "#ffd98a"},
+    ash: {bg: "#17171a", bg2: "#2a252c", ink: "#ece6da", muted: "#a59f95", accent: "#b8433f", accent2: "#77716b"},
+    sunny: {bg: "#fff6cc", bg2: "#ffe08a", ink: "#3b2d00", muted: "#806a2a", accent: "#ef8f0a", accent2: "#e8507a"},
+    dusk: {bg: "#e8e8f1", bg2: "#cfd0e4", ink: "#2a2a42", muted: "#66668a", accent: "#6f70a6", accent2: "#a3a4cf"},
+    inkblue: {bg: "#eef1f9", bg2: "#d6ddf0", ink: "#1c2340", muted: "#59618a", accent: "#4a5fb8", accent2: "#e0a84a"},
+  };
+  const TYPES = {
+    storybook: {text: ["QC PT Serif", "italic", 400, "Georgia, serif"], caption: ["QC Lato", "normal", 700, "sans-serif"], caps: true},
+    classic: {text: ["QC Domine", "normal", 400, "Georgia, serif"], caption: ["QC PT Serif", "italic", 400, "Georgia, serif"], caps: false},
+    slab: {text: ["QC Arbutus", "normal", 400, "Georgia, serif"], caption: ["QC Lato", "normal", 700, "sans-serif"], caps: true},
+  };
+  const FONTS = [["QC PT Serif", "PT_Serif-Italic.ttf", {style: "italic"}], ["QC PT Serif", "PT_Serif-Regular.ttf", {}],
+    ["QC Domine", "Domine-Regular.ttf", {}], ["QC Arbutus", "ArbutusSlab-Regular.ttf", {}], ["QC Lato", "Lato-Bold.ttf", {weight: "700"}]];
+  const LAYOUTS = ["centered", "framed", "scatter", "band"];
+  // Each mood: its palettes, ornaments, layouts and type, best first, and
+  // the words that call for it (base forms; "spiders" finds "spider").
+  const MOODS = {
+    classic: {name: "Classic", palettes: ["parchment", "dusk"], ornaments: ["flourish", "constellation"], layouts: ["framed", "centered"], types: ["classic", "storybook"],
+      words: "book read reader word page story letter write wrote written ink library tale pen quill paper poem poetry verse scroll author"},
+    night: {name: "Night", palettes: ["midnight", "amethyst"], ornaments: ["moon", "sparkles", "constellation"], layouts: ["scatter", "centered"], types: ["storybook", "classic"],
+      words: "night moon star dark darkness sky dream sleep asleep owl midnight shadow evening dusk twilight lantern nocturnal moonlight starlight bedtime"},
+    forest: {name: "Green", palettes: ["fern", "parchment"], ornaments: ["leaves", "flowers"], layouts: ["band", "framed"], types: ["storybook", "slab"],
+      words: "tree leaf forest wood woods garden flower grass spring moss root branch bloom petal meadow earth green oak willow vine fern blossom bud orchard hedge seed"},
+    sea: {name: "Sea", palettes: ["tide", "dusk"], ornaments: ["waves", "raindrops"], layouts: ["band", "centered"], types: ["classic", "storybook"],
+      words: "sea water rain river wave ocean lake storm shore tide sail ship boat island swim salt drown flood stream current harbour harbor beach pool"},
+    fire: {name: "Warm", palettes: ["ember", "sunny"], ornaments: ["sun", "embers"], layouts: ["scatter", "framed"], types: ["slab", "storybook"],
+      words: "fire flame burn sun sunlight heat candle gold golden warm blaze ember smoke spark torch glow hearth summer hot"},
+    love: {name: "Love", palettes: ["rose", "parchment"], ornaments: ["hearts", "flowers"], layouts: ["scatter", "framed"], types: ["storybook", "classic"],
+      words: "love heart kiss dear darling beloved tender sweet sweetheart embrace adore romance romantic marry wedding lover desire passion fond hug soul"},
+    magic: {name: "Magic", palettes: ["amethyst", "midnight"], ornaments: ["sparkles", "constellation", "moon"], layouts: ["scatter", "centered"], types: ["storybook", "slab"],
+      words: "magic magical spell wand wizard witch potion charm enchant enchanted fairy curse cauldron sorcerer broomstick dragon unicorn wizardry witchcraft hex prophecy"},
+    fear: {name: "Dread", palettes: ["ash", "midnight"], ornaments: ["cobweb", "raindrops"], layouts: ["framed", "band"], types: ["slab", "classic"],
+      words: "fear afraid scream blood dead death die spider terror horror creep creepy monster shiver tremble dread ghost grave kill murder poison panic nightmare scared terrified petrified horrible evil arachnid fang"},
+    joy: {name: "Joy", palettes: ["sunny", "rose"], ornaments: ["confetti", "sparkles", "flowers"], layouts: ["scatter", "centered"], types: ["slab", "storybook"],
+      words: "laugh laughter smile joy happy delight giggle grin fun glad cheer hooray merry celebrate party dance sing play wonderful brilliant joke"},
+    sorrow: {name: "Blue", palettes: ["dusk", "tide"], ornaments: ["raindrops", "leaves"], layouts: ["centered", "band"], types: ["classic", "storybook"],
+      words: "sad sadness grief cry tear sorrow lonely alone lost miss mourn weep sob broken ache regret goodbye farewell funeral empty gone"},
+    wonder: {name: "Wonder", palettes: ["inkblue", "parchment"], ornaments: ["constellation", "flourish", "sparkles"], layouts: ["centered", "framed"], types: ["classic", "storybook"],
+      words: "think thought wonder why perhaps mind idea question truth mystery secret curious strange imagine puzzle riddle clue know understand meaning believe suppose maybe"},
+  };
+  const MOOD_ORDER = Object.keys(MOODS);
+  // A tie goes to the stronger feeling: "glow… wand… spiders" reads as Dread.
+  const PRIORITY = ["fear", "magic", "love", "sorrow", "joy", "night", "sea", "forest", "fire", "wonder", "classic"];
+  const LEXICON = new Map();
+  for (const mood of MOOD_ORDER) for (const w of MOODS[mood].words.split(" ")) if (!LEXICON.has(w)) LEXICON.set(w, mood);
+  const ORNAMENT_NAMES = ["sparkles", "moon", "leaves", "flowers", "hearts", "waves", "raindrops", "sun", "embers", "cobweb", "confetti", "flourish", "constellation"];
+
+  /* ---------- small helpers ---------- */
+  function hash(text) {
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function random(seed) {
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  const pick = (list, rnd) => list[Math.floor(rnd() * list.length) % list.length];
+  // The passage as the card shows it: single spaces, paragraphs kept apart,
+  // no soft hyphens (a word the book hyphenates is one word).
+  function tidy(text) {
+    return String(text || "").replace(/\u00ad/g, "").replace(/\r\n?/g, "\n").split(/\n\s*\n|\n/).map(p => p.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
+  }
+
+  /* ---------- the rules brain ---------- */
+  const STOP = new Set(("about above after again against along also among another around because been before being below between both could " +
+    "didn't does doing down during each every from further had hadn't have having here herself himself however into itself just " +
+    "might more most much must myself never nothing once only other ought over quite rather really said says same seemed should since " +
+    "some something still such than that their them themselves then there these they thing things this those though through together " +
+    "too toward towards under until upon very wasn't were what whatever when where whether which while whom whose will with within without " +
+    "would your yours yourself").split(" "));
+  function words(text) {
+    return (String(text || "").toLowerCase().replace(/\u00ad/g, "").replace(/[’‘]/g, "'").match(/[a-zß-ɏ]+(?:'[a-z]+)?/g) || [])
+      .map(w => w.replace(/'s$/, "").replace(/'/g, ""));
+  }
+  // Base forms to try: "spiders" spider, "trembling" tremble, "darker" dark.
+  function forms(w) {
+    const out = [w], add = x => { if (x.length >= 3 && !out.includes(x)) out.push(x); };
+    const undouble = x => { if (/([b-df-hj-np-tv-z])\1$/.test(x)) add(x.slice(0, -1)); };
+    if (/ies$|ied$/.test(w)) add(w.slice(0, -3) + "y");
+    if (/[sxz]es$|ches$|shes$/.test(w)) add(w.slice(0, -2));
+    if (/[^s]s$/.test(w)) add(w.slice(0, -1));
+    if (/ed$/.test(w)) { add(w.slice(0, -2)); add(w.slice(0, -1)); undouble(w.slice(0, -2)); }
+    if (/ing$/.test(w)) { add(w.slice(0, -3)); add(w.slice(0, -3) + "e"); undouble(w.slice(0, -3)); }
+    if (/ly$/.test(w)) add(w.slice(0, -2));
+    if (/est$/.test(w)) { add(w.slice(0, -3)); undouble(w.slice(0, -3)); }
+    if (/er$/.test(w)) { add(w.slice(0, -2)); undouble(w.slice(0, -2)); }
+    return out;
+  }
+  const moodOf = w => { for (const f of forms(w)) if (LEXICON.has(f)) return LEXICON.get(f); return null; };
+  /* Scores each mood for a passage: a listed word counts 1 (twice at most),
+   * the dictionary's base form of a word counts 1, a listed word in its
+   * meanings counts ½; "!" leans to Joy, "?" to Wonder, "…" to Blue and
+   * Wonder. `define` is the offline dictionary (BookshelfNative.define,
+   * parsed), or nothing. At most 6 words are looked up, the longest first. */
+  function score(text, define) {
+    const scores = Object.fromEntries(MOOD_ORDER.map(m => [m, 0])), why = Object.fromEntries(MOOD_ORDER.map(m => [m, []]));
+    const seen = new Map(), unknown = [];
+    const credit = (mood, amount, word) => { scores[mood] += amount; if (!why[mood].includes(word)) why[mood].push(word); };
+    for (const w of words(text)) {
+      const mood = moodOf(w);
+      if (mood) { const n = (seen.get(w) || 0) + 1; seen.set(w, n); if (n <= 2) credit(mood, 1, w); }
+      else if (w.length >= 5 && !STOP.has(w) && !unknown.includes(w)) unknown.push(w);
+    }
+    if (typeof define === "function") {
+      for (const w of unknown.sort((a, b) => b.length - a.length).slice(0, 6)) {
+        let found = null; try { found = define(w); } catch (_) { found = null; }
+        if (!found || !Array.isArray(found.entries)) continue;
+        const groups = [found, ...(Array.isArray(found.forms) ? found.forms : [])];
+        const base = groups.slice(1).map(g => moodOf(String(g.entries?.[0]?.w || g.word || "").toLowerCase())).find(Boolean);
+        if (base) { credit(base, 1, w); continue; }
+        const meant = new Set();
+        for (const g of groups) for (const e of (g.entries || []).slice(0, 2)) for (const s of (e.s || []).slice(0, 2))
+          for (const m of words(s)) { const mood = moodOf(m); if (mood) meant.add(mood); }
+        for (const mood of meant) credit(mood, 0.5, w);
+      }
+    }
+    const count = re => (String(text || "").match(re) || []).length;
+    scores.joy += Math.min(1.5, count(/!/g) * 0.5);
+    scores.wonder += Math.min(1.5, count(/\?/g) * 0.75);
+    const trailing = count(/…|\.\.\./g);
+    scores.sorrow += Math.min(0.5, trailing * 0.25); scores.wonder += Math.min(0.5, trailing * 0.25);
+    let best = "classic";
+    for (const m of PRIORITY) if (scores[m] > scores[best] || (scores[m] === scores[best] && best === "classic")) best = m;
+    if (scores[best] < 1 || !why[best].length) best = "classic";   // punctuation alone doesn't set the mood
+    return {mood: best, scores, why: why[best].slice(0, 3)};
+  }
+  /* The brief for a passage. `shuffle` 0 is the rules' own choice; each
+   * higher number is another design for the same passage, the same every
+   * time, and never the same design twice in a row. */
+  function brief(text, opts = {}) {
+    const passage = tidy(text), s = score(passage, opts.define), k = Math.max(0, Math.floor(opts.shuffle || 0));
+    const mood = MOODS[s.mood];
+    // A long passage has no room for ornaments scattered round it.
+    const fit = layout => (passage.length > 320 && layout === "scatter" ? "framed" : layout);
+    const first = {v: 1, mood: s.mood, palette: mood.palettes[0], ornament: mood.ornaments[0],
+      layout: fit(mood.layouts[0]), type: mood.types[0], seed: hash(passage), why: s.why};
+    if (!k) return first;
+    let previous = first;
+    for (let i = 1; i <= k; i++) previous = another(passage, s, previous, i, fit);
+    return previous;
+  }
+  function another(passage, s, previous, i, fit) {
+    const rnd = random(hash(passage) ^ Math.imul(i, 0x9e3779b9));
+    const ranked = MOOD_ORDER.filter(m => s.scores[m] >= 1 && m !== s.mood);
+    for (let tries = 0; tries < 12; tries++) {
+      const r = rnd();
+      const moodName = r < 0.55 ? s.mood : ranked.length && r < 0.85 ? pick(ranked, rnd) : pick(MOOD_ORDER, rnd);
+      const mood = MOODS[moodName];
+      const next = {v: 1, mood: moodName, palette: pick(mood.palettes, rnd), ornament: pick(mood.ornaments, rnd),
+        layout: fit(pick(LAYOUTS, rnd)), type: pick(mood.types, rnd), seed: Math.floor(rnd() * 4294967296), why: moodName === s.mood ? s.why : []};
+      const changed = ["palette", "ornament", "layout"].filter(f => next[f] !== previous[f]).length;
+      if (changed >= 2 || (changed === 1 && tries > 8)) return next;
+    }
+    return {...previous, seed: (previous.seed + 1) >>> 0};
+  }
+  // A brief of the fixed format, from the rules or (later) an LLM.
+  function valid(b) {
+    return !!b && typeof b === "object" && !Array.isArray(b) && b.v === 1 && Object.hasOwn(MOODS, b.mood) &&
+      Object.hasOwn(PALETTES, b.palette) && ORNAMENT_NAMES.includes(b.ornament) && LAYOUTS.includes(b.layout) && Object.hasOwn(TYPES, b.type) &&
+      Number.isSafeInteger(b.seed) && b.seed >= 0 && b.seed < 4294967296 &&
+      (b.why === undefined || (Array.isArray(b.why) && b.why.length <= 5 && b.why.every(w => typeof w === "string" && w.length <= 40)));
+  }
+  // What the editor says under the card: "From “moon”, “stars” · Night".
+  function label(b, shuffled) {
+    const name = MOODS[b.mood]?.name || "";
+    if (shuffled) return `Shuffled · ${name}`;
+    return b.why?.length ? `From ${b.why.map(w => `“${w}”`).join(", ")} · ${name}` : name;
+  }
+  // The picture's description on X (at most 1000 characters): the passage.
+  function alt(text) {
+    const t = tidy(text).replace(/\n/g, " ");
+    if (t.length <= 1000) return t;
+    const cut = t.slice(0, 999), space = cut.lastIndexOf(" ");
+    return (space > 800 ? cut.slice(0, space) : cut).trimEnd() + "…";
+  }
+
+  /* ---------- fonts ---------- */
+  let fontsLoading = null;
+  function ready(base = "fonts/") {
+    if (fontsLoading) return fontsLoading;
+    if (typeof FontFace === "undefined" || typeof document === "undefined" || !document.fonts) return (fontsLoading = Promise.resolve(false));
+    fontsLoading = Promise.all(FONTS.map(([family, file, desc]) => {
+      try {
+        const face = new FontFace(family, `url("${base}${file}")`, desc);
+        return face.load().then(f => { document.fonts.add(f); return true; }, () => false);
+      } catch (_) { return Promise.resolve(false); }
+    })).then(all => all.every(Boolean));
+    return fontsLoading;
+  }
+  const font = (spec, size) => `${spec[1]} ${spec[2]} ${Math.round(size)}px "${spec[0]}", ${spec[3]}`;
+
+  /* ---------- layout: the card's shape and where the words go ---------- */
+  const SHAPES = [{name: "wide", w: 1200, h: 675, max: 80}, {name: "square", w: 1080, h: 1080, max: 72}, {name: "tall", w: 1080, h: 1350, max: 68}];
+  const MIN_SIZE = 30;
+  function frameOf(layout, W, H) {
+    const side = Math.round(W * (layout === "framed" ? 0.13 : layout === "scatter" ? 0.12 : 0.1));
+    const top = Math.round(H * (layout === "band" ? 0.19 : layout === "centered" ? 0.2 : 0.14));
+    const bottom = Math.round(H * (layout === "band" ? 0.19 : 0.13));
+    return {x: side, y: top, w: W - 2 * side, h: H - top - bottom};
+  }
+  function wrap(ctx, text, width) {
+    const lines = [];
+    for (const para of text.split("\n")) {
+      let line = "";
+      for (let word of para.split(" ").filter(Boolean)) {
+        const tryLine = line ? line + " " + word : word;
+        if (ctx.measureText(tryLine).width <= width) { line = tryLine; continue; }
+        if (line) lines.push(line);
+        while (word.length > 1 && ctx.measureText(word).width > width) {   // a word longer than the line is cut where the room ends
+          let n = word.length - 1;
+          while (n > 1 && ctx.measureText(word.slice(0, n)).width > width) n--;
+          lines.push(word.slice(0, n)); word = word.slice(n);
+        }
+        line = word;
+      }
+      if (line) lines.push(line);
+    }
+    return lines;
+  }
+  function captionText(card) {
+    const title = String(card.title || "").replace(/\s+/g, " ").trim();
+    const chapter = Number.isSafeInteger(card.chapter) && card.chapter > 0 ? `Chapter ${card.chapter}` : "";
+    return {title, chapter};
+  }
+  function setCaption(ctx, type, size) {
+    ctx.font = font(type.caption, size);
+    if ("letterSpacing" in ctx) ctx.letterSpacing = type.caps ? `${(size * 0.14).toFixed(1)}px` : "0px";
+  }
+  // The caption on one line: "Title · Chapter 4", the title cut short if it must be.
+  function fitCaption(ctx, type, card, width, size) {
+    const {title, chapter} = captionText(card);
+    const caps = s => (type.caps ? s.toLocaleUpperCase() : s);
+    const join = t => caps([t, chapter].filter(Boolean).join(" · "));
+    for (let s = size; s >= 18; s -= 2) {
+      setCaption(ctx, type, s);
+      if (ctx.measureText(join(title)).width <= width) return {text: join(title), size: s};
+    }
+    setCaption(ctx, type, 18);
+    const parts = title.split(" ");
+    while (parts.length > 1 && ctx.measureText(join(parts.join(" ") + "…")).width > width) parts.pop();
+    let cut = parts.join(" ");
+    while (cut.length > 1 && ctx.measureText(join(cut + "…")).width > width) cut = cut.slice(0, -1);
+    return {text: title ? join(cut + (cut === title ? "" : "…")) : join(""), size: 18};
+  }
+  function layout(ctx, b, card) {
+    const type = TYPES[b.type], passage = tidy(card.text);
+    const attempt = (shape, size) => {
+      const box = frameOf(b.layout, shape.w, shape.h);
+      ctx.font = font(type.text, size);
+      if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+      const lines = wrap(ctx, passage, box.w), lh = Math.round(size * 1.38);
+      const capSize = Math.max(20, Math.min(28, Math.round(size * 0.44)));
+      const caption = fitCaption(ctx, type, card, box.w, capSize);
+      const gap = Math.round(size * 0.95) + 4, capH = Math.round(caption.size * 1.3);
+      const quote = b.layout === "centered" ? Math.round(size * 1.1) : 0;
+      return {shape, box, size, lines, lh, caption, gap, capH, quote, height: quote + lines.length * lh + gap + capH};
+    };
+    for (const shape of SHAPES)
+      for (let size = shape.max; size >= MIN_SIZE; size -= 2) { const a = attempt(shape, size); if (a.height <= a.box.h) return place(ctx, b, a, false); }
+    // Too long for any card: the tall card at the smallest size, the passage cut short with "…".
+    const a = attempt(SHAPES[2], MIN_SIZE);
+    ctx.font = font(type.text, MIN_SIZE);
+    const room = Math.max(1, Math.floor((a.box.h - a.quote - a.gap - a.capH) / a.lh));
+    if (a.lines.length > room) {
+      const lines = a.lines.slice(0, room);
+      let last = lines[room - 1];
+      while (last.length > 1 && ctx.measureText(last + "…").width > a.box.w) last = last.replace(/\s*\S+$/, "") || last.slice(0, -1);
+      lines[room - 1] = last.replace(/[\s,;:.—-]+$/, "") + "…";
+      a.lines = lines; a.height = a.quote + lines.length * a.lh + a.gap + a.capH;
+    }
+    return place(ctx, b, a, true);
+  }
+  // Where each line goes: the words and caption centred as a block in the frame.
+  function place(ctx, b, a, truncated) {
+    const type = TYPES[b.type], left = b.layout === "scatter";
+    ctx.font = font(type.text, a.size);
+    if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+    const top = Math.round(a.box.y + (a.box.h - a.height) / 2) + a.quote;
+    const widths = a.lines.map(l => ctx.measureText(l).width);
+    const textW = Math.max(0, ...widths);
+    const lines = a.lines.map((text, i) => ({text, w: widths[i], x: left ? a.box.x : a.box.x + (a.box.w - widths[i]) / 2, y: top + i * a.lh}));
+    setCaption(ctx, type, a.caption.size);
+    const capW = ctx.measureText(a.caption.text).width;
+    const capY = top + a.lines.length * a.lh + a.gap;
+    const caption = {text: a.caption.text, size: a.caption.size, w: capW, x: left ? a.box.x : a.box.x + (a.box.w - capW) / 2, y: capY};
+    const blockX = left ? a.box.x : a.box.x + (a.box.w - Math.max(textW, capW)) / 2;
+    return {width: a.shape.w, height: a.shape.h, shape: a.shape.name, size: a.size, lineHeight: a.lh, lines, caption, truncated, box: a.box,
+      text: {x: left ? a.box.x : a.box.x + (a.box.w - textW) / 2, y: top, w: textW, h: a.lines.length * a.lh},
+      block: {x: blockX, y: top - a.quote, w: Math.max(textW, capW), h: a.height}, quote: a.quote};
+  }
+
+  /* ---------- motifs: each drawn round the origin, about `s` across ---------- */
+  function sparkle(ctx, s) {
+    const r = s / 2, k = r * 0.17;
+    ctx.beginPath(); ctx.moveTo(0, -r);
+    ctx.quadraticCurveTo(k, -k, r, 0); ctx.quadraticCurveTo(k, k, 0, r); ctx.quadraticCurveTo(-k, k, -r, 0); ctx.quadraticCurveTo(-k, -k, 0, -r);
+    ctx.fill();
+  }
+  function dot(ctx, s) { ctx.beginPath(); ctx.arc(0, 0, s / 2, 0, Math.PI * 2); ctx.fill(); }
+  function crescent(ctx, s) {
+    const R = s / 2, d = R * 0.55, r = R * 0.86;
+    const x = (d * d + R * R - r * r) / (2 * d), y = Math.sqrt(Math.max(0, R * R - x * x));
+    const to = Math.atan2(y, x), ti = Math.atan2(y, x - d);
+    ctx.beginPath(); ctx.arc(0, 0, R, to, Math.PI * 2 - to, false); ctx.arc(d, 0, r, -ti, ti, true); ctx.closePath(); ctx.fill();
+  }
+  function leaf(ctx, s, P) {
+    const l = s, w = s * 0.36;
+    ctx.beginPath(); ctx.moveTo(0, -l / 2); ctx.quadraticCurveTo(w, 0, 0, l / 2); ctx.quadraticCurveTo(-w, 0, 0, -l / 2); ctx.fill();
+    ctx.save(); ctx.globalAlpha *= 0.45; ctx.strokeStyle = P.ink; ctx.lineWidth = Math.max(1, s * 0.03);
+    ctx.beginPath(); ctx.moveTo(0, -l / 2 + 2); ctx.lineTo(0, l / 2 - 2); ctx.stroke(); ctx.restore();
+  }
+  function flower(ctx, s, P) {
+    const r = s / 2;
+    for (let i = 0; i < 5; i++) {
+      ctx.save(); ctx.rotate((i * Math.PI * 2) / 5);
+      ctx.beginPath(); ctx.ellipse(0, -r * 0.5, r * 0.3, r * 0.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+    ctx.save(); ctx.fillStyle = P.accent2 === ctx.fillStyle ? P.accent : P.accent2;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.24, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+  function heart(ctx, s) {
+    ctx.beginPath(); ctx.moveTo(0, s * 0.36);
+    ctx.bezierCurveTo(-s * 0.58, -s * 0.04, -s * 0.3, -s * 0.56, 0, -s * 0.2);
+    ctx.bezierCurveTo(s * 0.3, -s * 0.56, s * 0.58, -s * 0.04, 0, s * 0.36);
+    ctx.fill();
+  }
+  function drop(ctx, s) {
+    const r = s * 0.34;
+    ctx.beginPath(); ctx.moveTo(0, -s / 2);
+    ctx.bezierCurveTo(s * 0.08, -s * 0.28, r, -s * 0.02, r, s * 0.16);
+    ctx.arc(0, s * 0.16, r, 0, Math.PI, false);
+    ctx.bezierCurveTo(-r, -s * 0.02, -s * 0.08, -s * 0.28, 0, -s / 2);
+    ctx.fill();
+  }
+  function sunburst(ctx, s, P) {
+    const r = s * 0.3;
+    ctx.save(); ctx.strokeStyle = ctx.fillStyle; ctx.lineCap = "round"; ctx.lineWidth = Math.max(2, s * 0.035);
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI * 2) / 16, long = i % 2 ? 0.43 : 0.5;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 1.25, Math.sin(a) * r * 1.25); ctx.lineTo(Math.cos(a) * s * long, Math.sin(a) * s * long); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.fillStyle = P.accent2; ctx.globalAlpha *= 0.55; ctx.beginPath(); ctx.arc(0, 0, r * 0.66, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+  function ember(ctx, s, P) {
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, s / 2);
+    g.addColorStop(0, P.accent2); g.addColorStop(0.35, P.accent); g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.save(); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, s / 2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+  function confettiBit(ctx, s, P, rnd) {
+    if (rnd() < 0.5) { ctx.fillRect(-s * 0.18, -s / 2, s * 0.36, s); return; }
+    ctx.save(); ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = Math.max(2, s * 0.14); ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(-s / 2, 0); ctx.bezierCurveTo(-s / 6, -s / 2, s / 6, s / 2, s / 2, 0); ctx.stroke(); ctx.restore();
+  }
+  function waveGlyph(ctx, s) {
+    ctx.save(); ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = Math.max(2, s * 0.09); ctx.lineCap = "round";
+    for (const dy of [-s * 0.16, s * 0.16]) {
+      ctx.beginPath(); ctx.moveTo(-s / 2, dy);
+      for (let i = 0; i < 3; i++) { const x0 = -s / 2 + (i * s) / 3; ctx.quadraticCurveTo(x0 + s / 12, dy - s * 0.14, x0 + s / 6, dy); ctx.quadraticCurveTo(x0 + s / 4, dy + s * 0.14, x0 + s / 3, dy); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function spider(ctx, s, P, hang) {
+    ctx.save(); ctx.strokeStyle = P.muted; ctx.globalAlpha *= 0.7; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(0, -hang); ctx.lineTo(0, -s * 0.3); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.fillStyle = P.ink; ctx.strokeStyle = P.ink; ctx.lineWidth = Math.max(1.5, s * 0.05); ctx.lineCap = "round";
+    for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+      const y = -s * 0.08 + i * s * 0.08, out = s * (0.42 - Math.abs(i - 1.5) * 0.05);
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.quadraticCurveTo(side * out * 0.6, y - s * 0.22, side * out, y + s * (i - 1) * 0.1); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(0, s * 0.06, s * 0.17, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -s * 0.15, s * 0.1, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  // A web spun into the corner at the origin, reaching `L` along both edges.
+  function web(ctx, L, P) {
+    ctx.save(); ctx.strokeStyle = P.muted; ctx.globalAlpha *= 0.55; ctx.lineWidth = 1.6;
+    const rays = 6, angles = Array.from({length: rays}, (_, i) => (i * Math.PI) / 2 / (rays - 1));
+    for (const a of angles) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * L, Math.sin(a) * L); ctx.stroke(); }
+    for (const f of [0.28, 0.48, 0.68, 0.88]) {
+      ctx.beginPath();
+      angles.forEach((a, i) => {
+        const x = Math.cos(a) * L * f, y = Math.sin(a) * L * f;
+        if (!i) { ctx.moveTo(x, y); return; }
+        const m = (a + angles[i - 1]) / 2, sag = L * f * 0.82;
+        ctx.quadraticCurveTo(Math.cos(m) * sag, Math.sin(m) * sag, x, y);
+      });
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function starPoint(ctx, s) { sparkle(ctx, s); }
+  function flame(ctx, s, P) {
+    ctx.save(); ctx.fillStyle = P.accent; drop(ctx, s);
+    ctx.fillStyle = P.accent2; ctx.translate(0, s * 0.14); drop(ctx, s * 0.56); ctx.restore();
+  }
+
+  /* ---------- ornaments: motifs, how many of each, and how they gather ---------- */
+  const piece = (draw, weight, min, max, opts = {}) => ({draw, weight, min, max, ...opts});
+  const ORNAMENTS = {
+    sparkles: {pieces: [piece(sparkle, 5, 0.03, 0.075), piece(dot, 3, 0.008, 0.016)]},
+    moon: {once: piece(crescent, 1, 0.16, 0.16, {spot: [0.83, 0.2]}), pieces: [piece(sparkle, 4, 0.025, 0.06), piece(dot, 3, 0.008, 0.014)]},
+    leaves: {pieces: [piece(leaf, 6, 0.04, 0.075), piece(flower, 1, 0.035, 0.05)], band: "vine"},
+    flowers: {pieces: [piece(flower, 4, 0.04, 0.075), piece(leaf, 2, 0.035, 0.06), piece(dot, 2, 0.01, 0.016)]},
+    hearts: {pieces: [piece(heart, 5, 0.035, 0.075), piece(dot, 2, 0.009, 0.015), piece(sparkle, 1, 0.025, 0.04)]},
+    waves: {pieces: [piece(waveGlyph, 3, 0.06, 0.09, {upright: true}), piece(drop, 2, 0.03, 0.05, {upright: true}), piece(dot, 1, 0.008, 0.014)], band: "waves"},
+    raindrops: {pieces: [piece(drop, 6, 0.025, 0.055, {upright: true}), piece(dot, 1, 0.007, 0.012)]},
+    sun: {once: piece(sunburst, 1, 0.36, 0.36, {spot: [0.94, 0.08]}), pieces: [piece(sparkle, 3, 0.02, 0.045), piece(ember, 2, 0.025, 0.045), piece(dot, 1, 0.008, 0.014)]},
+    embers: {pieces: [piece(flame, 5, 0.04, 0.08, {upright: true}), piece(ember, 3, 0.02, 0.04), piece(sparkle, 1, 0.02, 0.035)]},
+    cobweb: {webs: true, pieces: [piece(dot, 1, 0.006, 0.01)]},
+    confetti: {pieces: [piece(confettiBit, 6, 0.03, 0.06), piece(dot, 3, 0.012, 0.022)]},
+    flourish: {formal: true, pieces: [piece(sparkle, 1, 0.02, 0.03)], band: "flourish"},
+    constellation: {stars: true, pieces: [piece(dot, 2, 0.006, 0.01)]},
+  };
+
+  /* ---------- drawing ---------- */
+  function overlaps(c, rects) { return rects.some(r => c.x + c.r > r.x && c.x - c.r < r.x + r.w && c.y + c.r > r.y && c.y - c.r < r.y + r.h); }
+  function rectsMeet(a, rects) { return rects.some(r => a.x < r.x + r.w && a.x + a.w > r.x && a.y < r.y + r.h && a.y + a.h > r.y); }
+  // A line from p to q clear of the words: checked every few pixels along it.
+  function lineClear(p, q, keep) {
+    const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / 6));
+    for (let i = 0; i <= n; i++) if (overlaps({x: p.x + ((q.x - p.x) * i) / n, y: p.y + ((q.y - p.y) * i) / n, r: 3}, keep)) return false;
+    return true;
+  }
+  function drawPiece(ctx, p, x, y, s, rot, P, rnd, colour) {
+    ctx.save(); ctx.translate(x, y); if (!p.upright) ctx.rotate(rot);
+    ctx.fillStyle = colour; p.draw(ctx, s, P, rnd); ctx.restore();
+  }
+  function weighted(pieces, rnd) {
+    const total = pieces.reduce((n, p) => n + p.weight, 0);
+    let r = rnd() * total;
+    for (const p of pieces) { r -= p.weight; if (r < 0) return p; }
+    return pieces[0];
+  }
+  /* The one big motif (the moon, the sun) in its corner, made smaller
+   * until it clears the words; none if it can't. */
+  function placeOnce(ctx, W, H, keep, o, P, rnd) {
+    const m = Math.min(W, H), [fx, fy] = o.spot, tight = [fx > 0.5 ? 0.93 : 0.07, fy > 0.5 ? 0.92 : 0.08];
+    const spots = [[fx, fy], [1 - fx, fy], [fx, 1 - fy], [1 - fx, 1 - fy], tight, [1 - tight[0], tight[1]], [tight[0], 1 - tight[1]], [1 - tight[0], 1 - tight[1]]];
+    for (let f = 1; f >= 0.4; f -= 0.1) for (const [x, y] of spots) {
+      const s = o.min * m * f, c = {x: x * W, y: y * H, r: s * 0.5};
+      if (overlaps(c, keep)) continue;
+      drawPiece(ctx, o, c.x, c.y, s, -0.5 + rnd() * 0.3, P, rnd, P.accent);
+      return c;
+    }
+    return null;
+  }
+  // Ornaments spread round the words, never on them.
+  function scatter(ctx, W, H, keep, orn, P, rnd, count) {
+    const m = Math.min(W, H), placed = [], margin = m * 0.04;
+    if (orn.once) { const c = placeOnce(ctx, W, H, keep, orn.once, P, rnd); if (c) placed.push(c); }
+    for (let tries = 0; placed.length < count && tries < count * 40; tries++) {
+      const p = weighted(orn.pieces, rnd), s = (p.min + rnd() * (p.max - p.min)) * m;
+      const c = {x: margin + rnd() * (W - 2 * margin), y: margin + rnd() * (H - 2 * margin), r: s / 2 + m * 0.012};
+      if (overlaps(c, keep) || placed.some(q => Math.hypot(q.x - c.x, q.y - c.y) < q.r + c.r + m * 0.01)) continue;
+      placed.push(c);
+      drawPiece(ctx, p, c.x, c.y, s, rnd() * Math.PI * 2, P, rnd, rnd() < 0.62 ? P.accent : P.accent2);
+    }
+    return placed.length;
+  }
+  // Little clusters in the card's corners.
+  function corners(ctx, W, H, keep, orn, P, rnd, all) {
+    const m = Math.min(W, H);
+    let spots = all ? [[0, 0], [1, 0], [0, 1], [1, 1]] : rnd() < 0.5 ? [[0, 0], [1, 1]] : [[1, 0], [0, 1]];
+    let n = 0;
+    if (orn.once) {
+      const c = placeOnce(ctx, W, H, keep, orn.once, P, rnd);
+      if (c) { n++; keep = [...keep, {x: c.x - c.r, y: c.y - c.r, w: 2 * c.r, h: 2 * c.r}]; }
+    }
+    for (const [cx, cy] of spots) {
+      for (let i = 0, tries = 0; i < 5 && tries < 60; tries++) {
+        const p = i === 0 ? orn.pieces[0] : weighted(orn.pieces, rnd);
+        const s = (i === 0 ? p.max : p.min + rnd() * (p.max - p.min)) * m * (i === 0 ? 1.15 : 1);
+        const reach = m * (0.06 + rnd() * 0.16);
+        const ang = rnd() * Math.PI / 2;
+        const x = cx ? W - m * 0.06 - Math.cos(ang) * reach : m * 0.06 + Math.cos(ang) * reach;
+        const y = cy ? H - m * 0.06 - Math.sin(ang) * reach : m * 0.06 + Math.sin(ang) * reach;
+        const c = {x, y, r: s / 2 + 4};
+        if (overlaps(c, keep)) continue;
+        drawPiece(ctx, p, x, y, s, rnd() * Math.PI * 2, P, rnd, i % 2 ? P.accent2 : P.accent); i++; n++;
+      }
+    }
+    return n;
+  }
+  function vine(ctx, W, yc, h, P, rnd, flip) {
+    const amp = h * 0.16, phase = rnd() * Math.PI * 2, waves = 2.5, f = x => yc + Math.sin((x / W) * Math.PI * 2 * waves + phase) * amp * (flip ? -1 : 1);
+    ctx.save(); ctx.strokeStyle = P.accent; ctx.lineWidth = Math.max(2.5, h * 0.035); ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(-10, f(-10)); for (let x = 0; x <= W + 10; x += 8) ctx.lineTo(x, f(x)); ctx.stroke(); ctx.restore();
+    const step = W / 15;
+    for (let i = 0, x = step * (0.4 + rnd() * 0.3); x < W; i++, x += step * (0.8 + rnd() * 0.4)) {
+      const slope = Math.atan2(f(x + 1) - f(x - 1), 2), side = i % 2 ? 1 : -1;
+      const s = h * (0.42 + rnd() * 0.2), a = slope + side * (Math.PI / 2 - 0.65);
+      ctx.save(); ctx.translate(x + Math.cos(a) * s * 0.42, f(x) + Math.sin(a) * s * 0.42); ctx.rotate(a + Math.PI / 2);
+      ctx.fillStyle = rnd() < 0.7 ? P.accent : P.accent2; leaf(ctx, s, P); ctx.restore();
+      if (rnd() < 0.18) { ctx.save(); ctx.translate(x, f(x) - side * h * 0.05); ctx.fillStyle = P.accent2; flower(ctx, h * 0.3, P); ctx.restore(); }
+    }
+  }
+  function waveLines(ctx, W, yc, h, P, rnd) {
+    for (let i = 0; i < 3; i++) {
+      const y0 = yc + (i - 1) * h * 0.22, amp = h * 0.075, len = W / (5 + i), phase = rnd() * len;
+      ctx.save(); ctx.strokeStyle = i === 1 ? P.accent2 : P.accent; ctx.globalAlpha = 0.95 - i * 0.2; ctx.lineWidth = Math.max(2, 4 - i); ctx.lineCap = "round";
+      ctx.beginPath();
+      for (let x = -20; x <= W + 20; x += 6) { const y = y0 + Math.sin(((x + phase) / len) * Math.PI * 2) * amp; if (x === -20) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+      ctx.stroke(); ctx.restore();
+    }
+  }
+  function flourishBand(ctx, W, yc, h, P) {
+    const c = W / 2, d = h * 0.13, span = W * 0.3;
+    ctx.save(); ctx.strokeStyle = P.accent; ctx.fillStyle = P.accent; ctx.lineWidth = 2; ctx.lineCap = "round";
+    for (const dir of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(c + dir * d * 2.2, yc); ctx.lineTo(c + dir * span, yc); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(c + dir * d * 2.2, yc);
+      ctx.bezierCurveTo(c + dir * d * 3.5, yc - d * 2, c + dir * d * 6, yc - d * 1.6, c + dir * d * 5, yc - d * 0.4);
+      ctx.bezierCurveTo(c + dir * d * 4.4, yc + d * 0.5, c + dir * d * 3.6, yc - d * 0.2, c + dir * d * 4.2, yc - d * 0.8); ctx.stroke();
+      ctx.beginPath(); ctx.arc(c + dir * span, yc, 3.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.beginPath(); ctx.moveTo(c, yc - d); ctx.lineTo(c + d * 0.8, yc); ctx.lineTo(c, yc + d); ctx.lineTo(c - d * 0.8, yc); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  function cornerCurls(ctx, W, H, P, keep) {
+    const m = Math.min(W, H), inset = m * 0.06;
+    let n = 0;
+    ctx.save(); ctx.strokeStyle = P.accent; ctx.fillStyle = P.accent; ctx.lineWidth = 2.2; ctx.lineCap = "round";
+    for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const x0 = sx > 0 ? inset : W - inset, y0 = sy > 0 ? inset : H - inset;
+      const area = L => ({x: sx > 0 ? x0 - 4 : x0 - L - 18, y: sy > 0 ? y0 - 4 : y0 - L - 18, w: L + 22, h: L + 22});
+      let L = m * 0.16;
+      while (L >= m * 0.06 && rectsMeet(area(L), keep)) L *= 0.85;   // a curl never reaches the words
+      if (L < m * 0.06) continue;
+      n++;
+      ctx.beginPath(); ctx.moveTo(x0 + sx * L, y0); ctx.lineTo(x0, y0); ctx.lineTo(x0, y0 + sy * L); ctx.stroke();
+      for (const [ex, ey, ax] of [[x0 + sx * L, y0, true], [x0, y0 + sy * L, false]]) {
+        ctx.beginPath();
+        if (ax) ctx.arc(ex, ey + sy * 7, 7, -sy * Math.PI / 2, -sy * Math.PI / 2 + sx * sy * Math.PI * 1.5, sx * sy < 0);
+        else ctx.arc(ex + sx * 7, ey, 7, Math.PI + (sx > 0 ? 0 : Math.PI), Math.PI + (sx > 0 ? 0 : Math.PI) + sx * sy * Math.PI * 1.5, sx * sy < 0);
+        ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(x0 + sx * 14, y0 + sy * 6); ctx.lineTo(x0 + sx * 20, y0 + sy * 14); ctx.lineTo(x0 + sx * 14, y0 + sy * 22); ctx.lineTo(x0 + sx * 8, y0 + sy * 14); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    return n;
+  }
+  function constellations(ctx, W, H, keep, P, rnd, groups) {
+    const m = Math.min(W, H);
+    let drawn = 0;
+    for (let g = 0, tries = 0; g < groups && tries < 80; tries++) {
+      const cx = m * 0.08 + rnd() * (W - m * 0.16), cy = m * 0.08 + rnd() * (H - m * 0.16), n = 4 + Math.floor(rnd() * 3), pts = [];
+      for (let i = 0; i < n; i++) pts.push({x: cx + (rnd() - 0.5) * m * 0.3, y: cy + (rnd() - 0.5) * m * 0.22, r: m * 0.02});
+      if (pts.some(p => p.x < 10 || p.y < 10 || p.x > W - 10 || p.y > H - 10 || overlaps(p, keep))) continue;
+      if (pts.slice(1).some((p, i) => !lineClear(pts[i], p, keep))) continue;
+      ctx.save(); ctx.strokeStyle = P.accent2; ctx.globalAlpha = 0.7; ctx.lineWidth = 1.8;
+      ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke(); ctx.restore();
+      pts.forEach((p, i) => { ctx.save(); ctx.translate(p.x, p.y); ctx.fillStyle = i % 2 ? P.accent2 : P.accent; starPoint(ctx, m * (i === 0 ? 0.04 : 0.022 + rnd() * 0.012)); ctx.restore(); });
+      g++; drawn += n;
+    }
+    return drawn;
+  }
+  function background(ctx, W, H, P, rnd) {
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, P.bg); g.addColorStop(1, P.bg2);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const glow = ctx.createRadialGradient(W * 0.3, H * 0.25, 0, W * 0.3, H * 0.25, Math.max(W, H) * 0.7);
+    glow.addColorStop(0, "rgba(255,255,255,0.10)"); glow.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.fillStyle = P.ink; ctx.globalAlpha = 0.035;   // a little grain, like paper
+    for (let i = 0; i < 1400; i++) ctx.fillRect(rnd() * W, rnd() * H, 1.6, 1.6);
+    ctx.restore();
+  }
+  /* Draws the card for `card` ({text, title, chapter}) on `canvas`, sizing
+   * the canvas to the card. Returns where everything went. For checking,
+   * `opts.words` or `opts.ornaments` false leaves those out. */
+  function draw(canvas, b, card, opts = {}) {
+    if (!valid(b)) b = brief(card.text);
+    const ctx = canvas.getContext("2d"), P = PALETTES[b.palette], type = TYPES[b.type], orn = ORNAMENTS[b.ornament];
+    const geo = layout(ctx, b, card);
+    canvas.width = geo.width; canvas.height = geo.height;
+    const W = geo.width, H = geo.height, m = Math.min(W, H), rnd = random(b.seed);
+    background(ctx, W, H, P, rnd);
+    const pad = m * 0.035;
+    const keep = [{x: geo.block.x - pad, y: geo.block.y - pad, w: geo.block.w + 2 * pad, h: geo.block.h + 2 * pad}];
+    let ornaments = 0;
+    if (opts.ornaments !== false) ornaments = decorate(ctx, W, H, b, P, orn, keep, rnd, m);
+    if (opts.words !== false) lettering(ctx, W, b, P, type, geo);
+    return {...geo, ornaments, brief: b, keep};
+  }
+  function decorate(ctx, W, H, b, P, orn, keep, rnd, m) {
+    let ornaments = 0;
+    if (b.layout === "framed") {
+      const i1 = m * 0.035, i2 = m * 0.05;
+      ctx.save(); ctx.strokeStyle = P.accent; ctx.lineWidth = 3; ctx.strokeRect(i1, i1, W - 2 * i1, H - 2 * i1);
+      ctx.globalAlpha = 0.6; ctx.lineWidth = 1.2; ctx.strokeRect(i2, i2, W - 2 * i2, H - 2 * i2); ctx.restore();
+    }
+    if (b.layout === "band") {
+      const bh = H * 0.13;
+      for (const [yc, flip] of [[H * 0.085, false], [H - H * 0.085, true]]) {
+        if (orn.band === "vine") vine(ctx, W, yc, bh, P, rnd, flip);
+        else if (orn.band === "waves") waveLines(ctx, W, yc, bh, P, rnd);
+        else if (orn.band === "flourish") flourishBand(ctx, W, yc, bh, P);
+        else if (orn.webs) { /* webs hang from the top corners below */ }
+        else {
+          const n = Math.max(5, Math.round(W / (bh * 1.25)));
+          for (let i = 0; i < n; i++) {
+            const p = orn.stars ? piece(sparkle, 1, 0.03, 0.03) : orn.once && i === Math.floor(n / 2) ? orn.once : orn.pieces[i % orn.pieces.length];
+            const s = p === orn.once ? bh * 0.9 : bh * (i % 2 ? 0.32 : 0.5);
+            drawPiece(ctx, p, ((i + 0.5) * W) / n, yc, s, rnd() * Math.PI * 2, P, rnd, i % 2 ? P.accent2 : P.accent);
+          }
+        }
+        ornaments++;
+      }
+    }
+    if (orn.webs) {
+      // Webs in the top corners (and one below, scattered), each made
+      // smaller until it clears the words; then a spider on its thread.
+      const corners = [[0, 0, 1, 1], [W, 0, -1, 1], ...(b.layout === "scatter" ? [[0, H, 1, -1]] : [])];
+      corners.forEach(([x, y, sx, sy], i) => {
+        let L = m * (b.layout === "scatter" ? 0.34 : 0.26) * (i === 2 ? 0.7 : 1);
+        while (L >= m * 0.1 && rectsMeet({x: sx > 0 ? x : x - L, y: sy > 0 ? y : y - L, w: L, h: L}, keep)) L *= 0.85;
+        if (L < m * 0.1) return;
+        ctx.save(); ctx.translate(x, y); ctx.scale(sx, sy); web(ctx, L, P); ctx.restore(); ornaments++;
+      });
+      const sx = W * (0.72 + rnd() * 0.12), hang = H * 0.16 + rnd() * H * 0.06, size = m * 0.07;
+      if (!rectsMeet({x: sx - size * 0.5, y: 0, w: size, h: hang + size * 0.5}, keep)) { ctx.save(); ctx.translate(sx, hang); spider(ctx, size, P, hang); ctx.restore(); ornaments++; }
+    } else if (orn.formal) {
+      if (b.layout !== "band") ornaments += cornerCurls(ctx, W, H, P, keep);
+    } else if (orn.stars) {
+      ornaments += constellations(ctx, W, H, keep, P, rnd, b.layout === "scatter" ? 4 : b.layout === "band" ? 0 : 2);
+      ornaments += scatter(ctx, W, H, keep, {pieces: [piece(dot, 1, 0.006, 0.011)]}, P, rnd, b.layout === "scatter" ? 26 : 12);
+    } else if (b.layout === "scatter") {
+      ornaments += scatter(ctx, W, H, keep, orn, P, rnd, Math.round((W * H) / 30000));
+    } else if (b.layout === "centered" || b.layout === "framed") {
+      ornaments += corners(ctx, W, H, keep, orn, P, rnd, b.layout === "framed");
+    }
+    return ornaments;
+  }
+  function lettering(ctx, W, b, P, type, geo) {
+    // A big opening quote mark over the words.
+    if (geo.quote) {
+      ctx.save(); ctx.fillStyle = P.accent2; ctx.globalAlpha = 0.9; ctx.font = font(TYPES.storybook.text.map((v, i) => (i === 1 ? "normal" : v)), geo.size * 2.6);
+      if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+      ctx.textBaseline = "alphabetic"; ctx.textAlign = "center";
+      ctx.fillText("“", W / 2, geo.text.y - geo.quote * 0.05 + geo.size * 0.35); ctx.restore();
+    }
+    ctx.save(); ctx.fillStyle = P.ink; ctx.textBaseline = "top"; ctx.textAlign = "left"; ctx.font = font(type.text, geo.size);
+    if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+    for (const l of geo.lines) ctx.fillText(l.text, l.x, l.y + (geo.lineHeight - geo.size) / 2);
+    ctx.restore();
+    const c = geo.caption;
+    ctx.save(); ctx.strokeStyle = P.accent; ctx.lineWidth = 2.5; ctx.lineCap = "round";
+    const ruleW = Math.min(64, c.w * 0.5), ruleX = b.layout === "scatter" ? c.x : W / 2 - ruleW / 2, ruleY = c.y - geo.size * 0.45;
+    ctx.beginPath(); ctx.moveTo(ruleX, ruleY); ctx.lineTo(ruleX + ruleW, ruleY); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.fillStyle = P.muted; ctx.textBaseline = "top"; ctx.textAlign = "left"; setCaption(ctx, type, c.size);
+    ctx.fillText(c.text, c.x, c.y); ctx.restore();
+  }
+
+  return {brief, score, valid, label, alt, ready, layout, draw, tidy, forms,
+    PALETTES: Object.keys(PALETTES), ORNAMENTS: ORNAMENT_NAMES.slice(), LAYOUTS: LAYOUTS.slice(), TYPES: Object.keys(TYPES), MOODS: MOOD_ORDER.slice(),
+    moodName: m => MOODS[m]?.name || ""};
+});

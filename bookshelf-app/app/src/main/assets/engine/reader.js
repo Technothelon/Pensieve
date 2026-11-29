@@ -4375,7 +4375,7 @@ function closeNoteEditor(saved = false) {
     if (noteX.checked) {
       const tag = XPost.cleanTag(noteHashtag.value);
       try { localStorage.setItem(X_TAG_KEY, tag); } catch (_) {}
-      editingNote.x = {chapter: noteChapter, tag};
+      editingNote.x = {chapter: noteChapter, tag, ...(noteCard ? {card: noteCard} : {})};
     } else delete editingNote.x;
     saveHighlights();
     restyleHl(editingNote);              // underline toggle in place — no reload
@@ -4394,8 +4394,9 @@ document.getElementById("note-cancel").addEventListener("click", () => closeNote
  * A note can carry tags (h.tags). Reaction is always offered first, then
  * the tags used in any book, most used first, so a tag such as "Clue" stays
  * one tag across books. "Post to X" (h.x) keeps what the note's X posts
- * need: the chapter number and the book's hashtag. Turning it on adds the
- * Reaction tag, which can be taken off again. Posting itself comes later. */
+ * need: the chapter number, the book's hashtag and the quote card's design.
+ * Turning it on adds the Reaction tag, which can be taken off again.
+ * Posting itself comes later. */
 const noteTagList = document.getElementById("note-tag-list");
 const noteTagInput = document.getElementById("note-tag-input");
 const noteTagSuggest = document.getElementById("note-tag-suggest");
@@ -4505,7 +4506,52 @@ function showNoteX(on) {
   chapterEl.textContent = noteChapter ? `Ch ${noteChapter}` : "";
   chapterEl.hidden = !noteChapter;
   renderNoteParts();
+  renderNoteCard();
 }
+/* The quote card: the picture for the note's first post (quote-card.js).
+ * Its design comes from the passage's words, with the offline dictionary
+ * for words it doesn't know; Shuffle tries another. The design (a "brief")
+ * is kept with the note in h.x.card, so the card stays as chosen. */
+const noteCardCanvas = document.getElementById("note-card-canvas");
+const noteCardWhy = document.getElementById("note-card-why");
+const noteCardShuffle = document.getElementById("note-card-shuffle");
+let noteCard = null, noteCardShuffles = 0, noteCardTurn = 0, noteDefinitions = new Map();
+function noteDefine(word) {
+  if (!noteDefinitions.has(word)) {
+    let found = null;
+    try { const raw = NATIVE?.define?.(word); found = raw ? JSON.parse(raw) : null; } catch (_) { found = null; }
+    noteDefinitions.set(word, found);
+  }
+  return noteDefinitions.get(word);
+}
+function renderNoteCard() {
+  if (noteXPanel.hidden || !editingNote || typeof QuoteCard === "undefined") return;
+  if (!noteCard) noteCard = QuoteCard.valid(editingNote.x?.card) ? {...editingNote.x.card} : QuoteCard.brief(editingNote.text, {define: noteDefine});
+  noteCardWhy.textContent = QuoteCard.label(noteCard, noteCardShuffles > 0);
+  const turn = ++noteCardTurn, brief = noteCard, card = {text: editingNote.text, title: BOOK_TITLE, chapter: noteChapter};
+  QuoteCard.ready().then(() => {
+    if (turn !== noteCardTurn || noteXPanel.hidden) return;   // a newer card, or the panel closed meanwhile
+    const drawn = QuoteCard.draw(noteCardCanvas, brief, card);
+    noteCardCanvas.dataset.shape = drawn.shape;
+    noteCardCanvas.setAttribute("aria-label", `Quote card: ${QuoteCard.alt(card.text)}`);
+  });
+}
+noteCardShuffle.addEventListener("mousedown", e => e.preventDefault());   // the keyboard stays where it is
+noteCardShuffle.addEventListener("click", () => {
+  if (!editingNote || typeof QuoteCard === "undefined") return;
+  // On the phone the tap can scroll the editor back up to the focused note
+  // box, taking the new card out of view; it goes back to where it was.
+  const scroller = document.getElementById("note-card"), top = scroller.scrollTop;
+  const keep = () => { if (!noteOverlay.hidden && scroller.scrollTop < top) scroller.scrollTop = top; };
+  requestAnimationFrame(keep);
+  for (const ms of [120, 300, 600]) setTimeout(keep, ms);
+  const before = JSON.stringify(noteCard);
+  let next;
+  do { noteCardShuffles++; next = QuoteCard.brief(editingNote.text, {define: noteDefine, shuffle: noteCardShuffles}); }
+  while (JSON.stringify(next) === before && noteCardShuffles < 100);   // a saved design may be the next one in line
+  noteCard = next;
+  renderNoteCard();
+});
 function openNoteExtras(h) {
   knownTags = libraryTags();
   noteTags = Array.isArray(h.tags) ? h.tags.map(cleanNoteTag).filter(Boolean) : [];
@@ -4513,6 +4559,8 @@ function openNoteExtras(h) {
   noteChapterKnown = !!h.x;
   noteChapter = h.x ? h.x.chapter ?? null : null;
   noteHashtag.value = h.x ? h.x.tag || "" : bookHashtag();
+  noteCard = null; noteCardShuffles = 0; noteDefinitions = new Map();
+  delete noteCardCanvas.dataset.shape;
   renderNoteTags();
   showNoteX(!!h.x);
 }

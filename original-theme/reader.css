@@ -1335,6 +1335,47 @@ body.tb-hidden #overflow-menu {
   color: var(--ink);
   font-size: 14px;
 }
+#note-card-figure {
+  margin: 12px 0 0;
+}
+#note-card-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+#note-card-canvas[data-shape] {
+  aspect-ratio: auto;
+}
+#note-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+}
+#note-card-why {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#note-card-shuffle {
+  flex: none;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--divider);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
 #note-x-label {
   margin: 14px 0 6px;
   color: var(--muted);

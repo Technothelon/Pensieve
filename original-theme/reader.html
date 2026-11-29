@@ -338,6 +338,15 @@
               aria-label="Hashtag for this book"
             />
           </div>
+          <!-- The quote card for the first post (quote-card.js): designed
+               from the passage's words; Shuffle tries another design. -->
+          <figure id="note-card-figure">
+            <canvas id="note-card-canvas" role="img" aria-label="Quote card"></canvas>
+            <figcaption id="note-card-row">
+              <span id="note-card-why"></span>
+              <button id="note-card-shuffle" type="button">Shuffle</button>
+            </figcaption>
+          </figure>
           <p id="note-x-label">On X</p>
           <ol id="note-parts"></ol>
         </div>
@@ -674,6 +683,7 @@
     <script src="reading-layout.js"></script>
     <script src="book-content.js"></script>
     <script src="x-post.js"></script>
+    <script src="quote-card.js"></script>
     <script src="reader.js"></script>
     <script src="annotation-transfer-ui.js"></script>
     <script src="annotation-ui.js"></script>
