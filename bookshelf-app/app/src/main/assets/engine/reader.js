@@ -3468,6 +3468,8 @@ function styleAnnotationSpan(span,h) {
   span.style.borderBottom=h.note&&!underline?'2px solid #8a6d3b':'';
 }
 
+/* The Highlights tab can show only the annotations with one tag. */
+let notesTagFilter = null;
 function renderNotesList() {
   notesList.innerHTML = "";
   const withNotes = [...highlights].sort((a,b)=>Number(!!a.unplaced)-Number(!!b.unplaced) || a.ch-b.ch || a.start-b.start);
@@ -3478,7 +3480,31 @@ function renderNotesList() {
     notesList.appendChild(li);
     return;
   }
+  // This book's tags, most used first, each with how many annotations carry it.
+  const bookTags = new Map();
+  for (const h of withNotes) for (const t of new Set((Array.isArray(h.tags) ? h.tags : []).map(cleanNoteTag).filter(Boolean))) {
+    const seen = bookTags.get(tagKey(t)); if (seen) seen.n++; else bookTags.set(tagKey(t), {name: t, n: 1});
+  }
+  if (notesTagFilter && !bookTags.has(notesTagFilter)) notesTagFilter = null;
+  if (bookTags.size) {
+    const row = document.createElement("li");
+    row.className = "nl-filter";
+    row.setAttribute("aria-label", "Show annotations with a tag");
+    const chip = (key, name, n) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.dataset.tag = key || "";
+      b.setAttribute("aria-pressed", String(notesTagFilter === key));
+      b.append(name);
+      if (n !== undefined) { const c = document.createElement("span"); c.className = "nl-count"; c.textContent = n; b.append(c); }
+      b.addEventListener("click", e => { e.stopPropagation(); notesTagFilter = key; renderNotesList(); });
+      return b;
+    };
+    row.append(chip(null, "All", withNotes.length),
+      ...[...bookTags].sort((a, b) => b[1].n - a[1].n || a[1].name.localeCompare(b[1].name)).map(([key, t]) => chip(key, t.name, t.n)));
+    notesList.appendChild(row);
+  }
   for (const h of withNotes) {
+    if (notesTagFilter && !(Array.isArray(h.tags) && h.tags.some(t => tagKey(cleanNoteTag(t)) === notesTagFilter))) continue;
     const li = document.createElement("li");
     li.dataset.hnId = h.id;
     const q = document.createElement("div");
@@ -3491,6 +3517,13 @@ function renderNotesList() {
     q.style.borderLeft = "3.5px solid " + annotationHex(h);
     q.style.paddingLeft = "10px";
     li.appendChild(q); li.appendChild(n);
+    const tags = Array.isArray(h.tags) ? h.tags.map(cleanNoteTag).filter(Boolean) : [];
+    if (tags.length) {
+      const row = document.createElement("div");
+      row.className = "nl-tags";
+      row.append(...tags.map(t => { const tag = document.createElement("span"); tag.className = "nl-tag"; tag.textContent = t; return tag; }));
+      li.appendChild(row);
+    }
     li.addEventListener("click", () => {
       if(h.unplaced) { window.PensieveAnnotations?.showUnplaced(h); return; }
       typeof pushNavStack === "function" && pushNavStack();
@@ -4293,9 +4326,11 @@ selBar.addEventListener("click", (e) => {
     if (!editingNote) return;
     autoAppliedHlId = null;                   // user added/edited note: highlight is permanent
     noteText.value = editingNote.note || "";
+    openNoteExtras(editingNote);
     selBar.hidden = true;
     noteOverlay.hidden = false;
-    setTimeout(() => noteText.focus(), 50);
+    fitNoteToViewport();
+    setTimeout(() => { noteText.focus(); try { NATIVE?.showKeyboard?.(); } catch (_) {} }, 50);
     return;
   } else if (act && act.startsWith("hl-")) {
     lastHighlightColor = act;
@@ -4334,16 +4369,182 @@ function restoreToolbarSelection(doc) {
 let editingNote = null;
 function closeNoteEditor(saved = false) {
   if (saved && editingNote) {
+    addNoteTag(noteTagInput.value);      // a tag typed but not yet added
     editingNote.note = noteText.value.trim() || undefined;
+    if (noteTags.length) editingNote.tags = [...noteTags]; else delete editingNote.tags;
+    if (noteX.checked) {
+      const tag = XPost.cleanTag(noteHashtag.value);
+      try { localStorage.setItem(X_TAG_KEY, tag); } catch (_) {}
+      editingNote.x = {chapter: noteChapter, tag};
+    } else delete editingNote.x;
     saveHighlights();
     restyleHl(editingNote);              // underline toggle in place — no reload
   }
   editingNote = null;
   noteOverlay.hidden = true;
+  fitNoteToViewport();
+  for (const field of [noteText, noteTagInput, noteHashtag]) field.blur();
+  try { NATIVE?.hideKeyboard?.(); } catch (_) {}
   finalizeSelection('commit');
 }
 document.getElementById("note-save").addEventListener("click", () => closeNoteEditor(true));
 document.getElementById("note-cancel").addEventListener("click", () => closeNoteEditor(false));
+
+/* ---------- Tags and Post to X, in the note editor ----------
+ * A note can carry tags (h.tags). Reaction is always offered first, then
+ * the tags used in any book, most used first, so a tag such as "Clue" stays
+ * one tag across books. "Post to X" (h.x) keeps what the note's X posts
+ * need: the chapter number and the book's hashtag. Turning it on adds the
+ * Reaction tag, which can be taken off again. Posting itself comes later. */
+const noteTagList = document.getElementById("note-tag-list");
+const noteTagInput = document.getElementById("note-tag-input");
+const noteTagSuggest = document.getElementById("note-tag-suggest");
+const noteX = document.getElementById("note-x");
+const noteXPanel = document.getElementById("note-x-panel");
+const noteHashtag = document.getElementById("note-hashtag");
+const noteParts = document.getElementById("note-parts");
+const noteXLabel = document.getElementById("note-x-label");
+const REACTION_TAG = "Reaction";
+const X_TAG_KEY = K("x-hashtag");
+const MAX_NOTE_TAGS = 12;
+let noteTags = [], noteChapter = null, noteChapterKnown = false;
+function tagKey(t) { return t.toLocaleLowerCase(); }   // tags match whatever their case
+function cleanNoteTag(raw) { return String(raw || "").replace(/^[#\s]+/, "").replace(/\s+/g, " ").trim().slice(0, 40); }
+/* Tags used in every book on this device, most used first; Reaction first. */
+function libraryTags() {
+  const counts = new Map();
+  const count = list => { if (Array.isArray(list)) for (const h of list) if (Array.isArray(h?.tags)) for (const t of h.tags) {
+    const name = cleanNoteTag(t); if (!name) continue;
+    const seen = counts.get(tagKey(name)); if (seen) seen.n++; else counts.set(tagKey(name), {name, n: 1});
+  } };
+  count(highlights);
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key !== HN && /^hp:.+:highlights$/.test(key)) { try { count(JSON.parse(localStorage.getItem(key))); } catch (_) {} }
+    }
+  } catch (_) {}
+  const reaction = counts.get(tagKey(REACTION_TAG));
+  counts.delete(tagKey(REACTION_TAG));
+  return [reaction?.name || REACTION_TAG, ...[...counts.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).map(t => t.name)];
+}
+let knownTags = [REACTION_TAG];
+function addNoteTag(raw) {
+  const typed = cleanNoteTag(raw);
+  noteTagInput.value = "";
+  if (!typed || noteTags.length >= MAX_NOTE_TAGS || noteTags.some(t => tagKey(t) === tagKey(typed))) { renderNoteTags(); return; }
+  noteTags.push(knownTags.find(t => tagKey(t) === tagKey(typed)) || typed);   // an existing tag keeps its spelling
+  renderNoteTags();
+}
+function removeNoteTag(name) {
+  noteTags = noteTags.filter(t => tagKey(t) !== tagKey(name));
+  renderNoteTags();
+}
+function renderNoteTags() {
+  noteTagList.replaceChildren(...noteTags.map(name => {
+    const li = document.createElement("li"), label = document.createElement("span"), remove = document.createElement("button");
+    label.textContent = name;
+    remove.type = "button"; remove.textContent = "\u00d7"; remove.setAttribute("aria-label", `Remove ${name}`);
+    remove.addEventListener("mousedown", e => e.preventDefault());   // the keyboard stays where it is
+    remove.addEventListener("click", () => removeNoteTag(name));
+    li.append(label, remove);
+    return li;
+  }));
+  const typed = tagKey(cleanNoteTag(noteTagInput.value));
+  const offered = knownTags.filter(t => !noteTags.some(n => tagKey(n) === tagKey(t)) && (!typed || tagKey(t).includes(typed))).slice(0, 8);
+  noteTagSuggest.replaceChildren(...(noteTags.length >= MAX_NOTE_TAGS ? [] : offered).map(name => {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.tag = name; b.textContent = `+ ${name}`; b.setAttribute("aria-label", `Add the tag ${name}`);
+    b.addEventListener("mousedown", e => e.preventDefault());
+    b.addEventListener("click", () => addNoteTag(name));
+    return b;
+  }));
+  noteTagInput.disabled = noteTags.length >= MAX_NOTE_TAGS;
+}
+function bookHashtag() {
+  try { const saved = localStorage.getItem(X_TAG_KEY); if (saved !== null) return saved; } catch (_) {}
+  return XPost.suggestTag(BOOK_TITLE);
+}
+/* "Ch 4" comes from the chapter's opening words ("Chapter 4 …", "CHAPTER
+ * FOUR"), else from its contents title ("4. The Burrow"). None: no chapter. */
+function reactionChapter(ch) {
+  const frame = curFrame(), doc = frame?.contentDocument;
+  if (doc?.body && frame.dataset.href === spine[ch]) {
+    // Text from separate blocks is kept apart: "Chapter 15" then "Aragog"
+    // must not read as "Chapter 15Aragog".
+    let opening = "", block = null;
+    for (const node of ReadingLayout.textNodes(doc)) {
+      const b = node.parentElement?.closest("p,div,h1,h2,h3,h4,h5,h6,li,dt,dd,blockquote,section,header,figcaption,td,th,pre");
+      if (opening && b !== block) opening += "\n";
+      block = b; opening += node.textContent;
+      if (opening.length >= 240) break;
+    }
+    const n = XPost.chapterNumber(opening.slice(0, 240));
+    if (n) return n;
+  }
+  for (let i = ch; i >= 0; i--) if (tocTitles[spine[i]]) return XPost.chapterNumber(tocTitles[spine[i]], true);
+  return null;
+}
+function renderNoteParts() {
+  if (noteXPanel.hidden) return;
+  const parts = XPost.split(noteText.value, XPost.header(noteChapter, XPost.cleanTag(noteHashtag.value)));
+  noteParts.replaceChildren(...parts.map(text => {
+    const li = document.createElement("li"), body = document.createElement("p"), size = document.createElement("span");
+    body.className = "note-part-text"; body.textContent = text;
+    size.className = "note-part-size"; size.textContent = `${XPost.weight(text)}/${XPost.LIMIT}`;
+    li.append(body, size);
+    return li;
+  }));
+  noteXLabel.textContent = !parts.length ? "On X, as you type" : parts.length === 1 ? "On X · 1 post" : `On X · ${parts.length} posts`;
+}
+function showNoteX(on) {
+  noteX.checked = on;
+  noteXPanel.hidden = !on;
+  if (on && !noteChapterKnown) { noteChapter = editingNote ? reactionChapter(editingNote.ch) : null; noteChapterKnown = true; }
+  const chapterEl = document.getElementById("note-chapter");
+  chapterEl.textContent = noteChapter ? `Ch ${noteChapter}` : "";
+  chapterEl.hidden = !noteChapter;
+  renderNoteParts();
+}
+function openNoteExtras(h) {
+  knownTags = libraryTags();
+  noteTags = Array.isArray(h.tags) ? h.tags.map(cleanNoteTag).filter(Boolean) : [];
+  noteTagInput.value = "";
+  noteChapterKnown = !!h.x;
+  noteChapter = h.x ? h.x.chapter ?? null : null;
+  noteHashtag.value = h.x ? h.x.tag || "" : bookHashtag();
+  renderNoteTags();
+  showNoteX(!!h.x);
+}
+/* With the keyboard up the page keeps its height and the keyboard covers
+ * its lower part, so the open editor is fitted to the part still visible
+ * (the visual viewport); its card then scrolls, with Save kept in view. */
+function fitNoteToViewport() {
+  const vv = window.visualViewport, s = noteOverlay.style;
+  if (!vv || noteOverlay.hidden) { s.top = s.height = s.bottom = ""; return; }
+  s.top = `${vv.offsetTop}px`;
+  s.height = `${vv.height}px`;
+  s.bottom = "auto";
+}
+window.visualViewport?.addEventListener("resize", fitNoteToViewport);
+window.visualViewport?.addEventListener("scroll", fitNoteToViewport);
+noteTagInput.addEventListener("keydown", e => {
+  if (e.key === "Enter" || e.key === ",") { e.preventDefault(); addNoteTag(noteTagInput.value); }
+  else if (e.key === "Backspace" && !noteTagInput.value && noteTags.length) removeNoteTag(noteTags.at(-1));
+});
+noteTagInput.addEventListener("input", () => {
+  // Android keyboards may send the comma as text rather than as a key.
+  if (noteTagInput.value.includes(",")) { const [first] = noteTagInput.value.split(","); addNoteTag(first); return; }
+  renderNoteTags();
+});
+// Flipping the switch leaves the keyboard where it is, as the tag buttons do.
+document.getElementById("note-x-row").addEventListener("mousedown", e => e.preventDefault());
+noteX.addEventListener("change", () => {
+  if (noteX.checked && noteTags.length < MAX_NOTE_TAGS && !noteTags.some(t => tagKey(t) === tagKey(REACTION_TAG))) { noteTags.push(knownTags[0] || REACTION_TAG); renderNoteTags(); }
+  showNoteX(noteX.checked);
+});
+noteText.addEventListener("input", renderNoteParts);
+noteHashtag.addEventListener("input", renderNoteParts);
 
 function saveHighlights() {
   annotationRevision++;

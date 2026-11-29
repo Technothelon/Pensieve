@@ -302,7 +302,46 @@
           id="note-text"
           rows="5"
           placeholder="Write a note…"
-        ></textarea><div id="note-actions">
+        ></textarea>
+        <!-- Tags: Reaction is always offered, then the tags used in any book. -->
+        <div id="note-tags">
+          <ul id="note-tag-list" aria-label="Tags on this note"></ul>
+          <input
+            id="note-tag-input"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            maxlength="40"
+            enterkeyhint="done"
+            placeholder="Add a tag"
+            aria-label="Add a tag"
+          />
+        </div>
+        <div id="note-tag-suggest" aria-label="Suggested tags"></div>
+        <!-- Post to X: the note as it will read on X (x-post.js splits it).
+             Posting itself comes later. -->
+        <label id="note-x-row">
+          <span>Post to X</span>
+          <input id="note-x" type="checkbox" role="switch" />
+        </label>
+        <div id="note-x-panel" hidden>
+          <div id="note-x-meta">
+            <span id="note-chapter"></span>
+            <input
+              id="note-hashtag"
+              type="text"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              maxlength="64"
+              placeholder="#hashtag"
+              aria-label="Hashtag for this book"
+            />
+          </div>
+          <p id="note-x-label">On X</p>
+          <ol id="note-parts"></ol>
+        </div>
+        <div id="note-actions">
           <button id="note-cancel" type="button">Cancel</button>
           <button id="note-save" class="primary-button" type="button">
             Save
@@ -634,6 +673,7 @@
     <script src="annotation-renderer.js"></script>
     <script src="reading-layout.js"></script>
     <script src="book-content.js"></script>
+    <script src="x-post.js"></script>
     <script src="reader.js"></script>
     <script src="annotation-transfer-ui.js"></script>
     <script src="annotation-ui.js"></script>

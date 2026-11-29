@@ -422,6 +422,152 @@ async function trackWheelFrames(page) {
       check(errors.length===0,`${prefix}: no reader errors`,errors);
       await page.close();
     }
+    // Note: tags (Reaction first, then the tags used in any book) and Post to X,
+    // with the note's posts shown as they will read on X.
+    for (const [shell, chrome] of [['HP-Library',''],['original-theme',''],['HP-Library','ink'],['HP-Library','paper']]) {
+      const context=await browser.newContext({viewport:{width:412,height:732},isMobile:true,hasTouch:true});
+      const page=await context.newPage();
+      const errors=[];page.on('pageerror', e=>errors.push(e.stack || String(e)));
+      await page.addInitScript(()=>{
+        localStorage.setItem('hp:book:flow','scroll');
+        // Another book on this device, with its own tags: Clue twice (in two spellings), Foreshadowing once.
+        localStorage.setItem('hp:other-book:highlights',JSON.stringify([
+          {id:'hnx1',ch:0,start:0,end:5,text:'Hello',color:'hl-y',note:'A',tags:['Foreshadowing','Clue']},
+          {id:'hnx2',ch:0,start:9,end:14,text:'world',color:'hl-y',tags:['clue']}]));
+        window.__keyboard=[];
+        window.BookshelfNative={showKeyboard:()=>window.__keyboard.push('show'),hideKeyboard:()=>window.__keyboard.push('hide')};
+      });
+      const prefix=`${shell}${chrome?' '+chrome:''}/note tags`;
+      await page.goto(`http://127.0.0.1:${server.address().port}/${shell}/reader.html?book=book&root=/__selection/${chrome?'&chrome='+chrome:''}`);
+      await page.waitForFunction(()=>typeof curFrame==='function'&&curFrame()?._readerReady&&!activeNavigation);
+      await page.evaluate(()=>{clearTimeout(tbTimer);hideToolbarNow();tocTitles[spine[current]]='4. The Burrow';});await page.waitForTimeout(400);
+      const editor=()=>page.evaluate(()=>{
+        const o=document.getElementById('note-overlay'),c=document.getElementById('note-card').getBoundingClientRect(),ch=document.getElementById('note-chapter');
+        return {open:!o.hidden,tags:[...document.querySelectorAll('#note-tag-list li span')].map(s=>s.textContent),
+          offered:[...document.querySelectorAll('#note-tag-suggest button')].map(b=>b.dataset.tag),
+          x:document.getElementById('note-x').checked,panel:!document.getElementById('note-x-panel').hidden,
+          chapter:ch.hidden?null:ch.textContent,hashtag:document.getElementById('note-hashtag').value,label:document.getElementById('note-x-label').textContent,
+          parts:[...document.querySelectorAll('#note-parts li')].map(li=>({text:li.querySelector('.note-part-text').textContent,size:li.querySelector('.note-part-size').textContent})),
+          card:{l:c.left,t:c.top,r:c.right,b:c.bottom},vw:innerWidth,vh:innerHeight,bar:document.getElementById('sel-bar').hidden,
+          saved:JSON.parse(localStorage.getItem(HN)||'[]'),focused:document.activeElement?.id||null,keyboard:[...window.__keyboard]};
+      });
+      const tap=async selector=>{await page.tap(selector);await page.waitForTimeout(80);};
+      const reopen=async()=>{
+        await page.evaluate(()=>{activeHlId=highlights[0].id;selectedHlId=activeHlId;});await page.waitForTimeout(100);
+        await page.evaluate(()=>document.querySelector('#sel-bar [data-selact="note"]').click());await page.waitForTimeout(120);
+        return editor();
+      };
+      const list=()=>page.evaluate(()=>{renderNotesList();return {
+        filter:[...notesList.querySelectorAll('.nl-filter button')].map(b=>({tag:b.dataset.tag,text:b.textContent,on:b.getAttribute('aria-pressed')==='true'})),
+        entries:[...notesList.querySelectorAll('li[data-hn-id]')].map(li=>({id:li.dataset.hnId,tags:[...li.querySelectorAll('.nl-tag')].map(t=>t.textContent)}))}});
+
+      await select(page,100,320);
+      await button(page,'note');
+      let e=await editor();
+      check(e.open&&e.bar&&e.saved.length===1&&!e.saved[0].tags&&e.tags.length===0,`${prefix}: Note opens the editor on a new highlight with no tags`,e);
+      check(e.offered.join(',')==='Reaction,Clue,Foreshadowing',`${prefix}: it offers Reaction first, then the tags used in other books, most used first`,e.offered);
+      check(!e.x&&!e.panel,`${prefix}: Post to X starts off, with no posts shown`,{x:e.x,panel:e.panel});
+      check(e.focused==='note-text'&&e.keyboard.includes('show'),`${prefix}: the note box is focused with the keyboard up`,{focused:e.focused,keyboard:e.keyboard});
+      check(e.card.l>=0&&e.card.r<=e.vw&&e.card.t>=0&&e.card.b<=e.vh,`${prefix}: the editor fits the screen`,e.card);
+      let l=await list();
+      check(l.filter.length===0&&l.entries.length===1&&l.entries[0].tags.length===0,`${prefix}: with no tags in the book the Highlights tab has no tag row`,l);
+
+      await tap('#note-tag-suggest button[data-tag="Clue"]');e=await editor();
+      check(e.tags.join(',')==='Clue'&&!e.offered.includes('Clue')&&e.focused==='note-text',`${prefix}: tapping a suggested tag adds it, and the note box keeps the keyboard`,e);
+      await page.fill('#note-tag-input','#plot  twist');await page.press('#note-tag-input','Enter');e=await editor();
+      check(e.tags.join(',')==='Clue,plot twist',`${prefix}: a typed tag is added on Enter, without its # and extra spaces`,e.tags);
+      await page.fill('#note-tag-input','CLUE');await page.press('#note-tag-input','Enter');e=await editor();
+      check(e.tags.join(',')==='Clue,plot twist',`${prefix}: the same tag in other letters is not added twice`,e.tags);
+      await page.fill('#note-tag-input','fore');e=await editor();
+      check(e.offered.join(',')==='Foreshadowing',`${prefix}: typing narrows the suggestions`,e.offered);
+      await page.fill('#note-tag-input','foreshadowing,');e=await editor();
+      check(e.tags.join(',')==='Clue,plot twist,Foreshadowing',`${prefix}: a comma adds the tag, spelled as it already is in other books`,e.tags);
+      await tap('#note-tag-list li:nth-child(2) button');e=await editor();
+      check(e.tags.join(',')==='Clue,Foreshadowing'&&e.offered.includes('Reaction'),`${prefix}: × takes a tag off`,e);
+
+      await page.fill('#note-text','Oh no, Dobby.');
+      await page.focus('#note-text');
+      await tap('#note-x');e=await editor();
+      check(e.x&&e.panel&&e.tags.join(',')==='Clue,Foreshadowing,Reaction'&&e.focused==='note-text',`${prefix}: turning on Post to X adds the Reaction tag and leaves the keyboard up`,e);
+      check(e.chapter==='Ch 4'&&e.hashtag==='#SelectionToolbarFixture',`${prefix}: it offers the chapter number and a hashtag made from the title`,{chapter:e.chapter,hashtag:e.hashtag});
+      const short='Ch 4 · #SelectionToolbarFixture\nOh no, Dobby.';
+      check(e.parts.length===1&&e.parts[0].text===short&&e.label==='On X · 1 post'&&e.parts[0].size===`${short.length}/280`,`${prefix}: a short note shows as one post, chapter and hashtag on top, with its size`,e.parts);
+      await tap('#note-tag-list li:nth-child(3) button');e=await editor();
+      check(e.x&&e.tags.join(',')==='Clue,Foreshadowing',`${prefix}: the Reaction tag can be taken off with Post to X still on`,e);
+      await tap('#note-tag-suggest button[data-tag="Reaction"]');
+      const long='He is warning him, not threatening him. '.repeat(16).trim();
+      await page.fill('#note-text',long);e=await editor();
+      check(e.parts.length===3&&e.parts.every((p,i)=>p.text.endsWith(` (${i+1}/3)`)&&Number(p.size.split('/')[0])<=280)&&e.label==='On X · 3 posts'&&e.parts[0].text.startsWith('Ch 4 · #SelectionToolbarFixture\n')&&!e.parts[1].text.includes('#'),
+        `${prefix}: a long note shows as (1/3) to (3/3), each under 280, the header on the first`,e.parts);
+      // A keyboard covering the lower 45% of the page, as on the phone: the page keeps its
+      // height and only the visual viewport shrinks. The card fits above it with Save in view.
+      const kb=await page.evaluate(()=>{const visible=Math.round(innerHeight*0.55),real=Object.getOwnPropertyDescriptor(window,'visualViewport');
+        Object.defineProperty(window,'visualViewport',{configurable:true,value:{height:visible,offsetTop:0,addEventListener(){}}});
+        fitNoteToViewport();
+        const card=document.getElementById('note-card'),save=document.getElementById('note-save'),cr=card.getBoundingClientRect(),sr=save.getBoundingClientRect();
+        const hit=document.elementFromPoint(sr.left+sr.width/2,sr.top+sr.height/2);
+        const out={visible,card:{t:cr.top,b:cr.bottom},scrolls:card.scrollHeight>card.clientHeight+1,save:{t:sr.top,b:sr.bottom},saveHit:save.contains(hit)};
+        if(real)Object.defineProperty(window,'visualViewport',real);else delete window.visualViewport;fitNoteToViewport();out.restored=document.getElementById('note-overlay').getBoundingClientRect().height===innerHeight;return out});
+      check(kb.card.t>=0&&kb.card.b<=kb.visible+0.5&&kb.scrolls&&kb.save.b<=kb.visible+0.5&&kb.saveHit&&kb.restored,
+        `${prefix}: with the keyboard up the editor fits above it, scrolls, and Save stays in view`,kb);
+      await page.fill('#note-hashtag','my book club');e=await editor();
+      check(e.parts[0].text.startsWith('Ch 4 · #MyBookClub\n'),`${prefix}: a hashtag typed with spaces is joined the way X needs`,e.parts[0]);
+      await page.fill('#note-text','The way he says it like a warning.');
+      await page.fill('#note-tag-input','Dobby');
+      await page.click('#note-save');await page.waitForTimeout(250);
+      e=await editor();
+      const h=e.saved[0];
+      check(!e.open&&e.saved.length===1&&h.note==='The way he says it like a warning.'&&h.tags?.join(',')==='Clue,Foreshadowing,Reaction,Dobby'&&h.x?.chapter===4&&h.x?.tag==='#MyBookClub'&&!('reaction' in h),
+        `${prefix}: Save keeps the note, its tags (with one still being typed), and the chapter and hashtag for X`,h);
+      check(e.keyboard.includes('hide'),`${prefix}: closing the editor puts the keyboard away`,e.keyboard);
+      const look=await page.evaluate(id=>{const doc=curFrame().contentDocument,s=doc.querySelector(`[data-hn-id="${id}"]`);return {note:s?.classList.contains('hp-note'),line:s?.style.borderBottom,after:s&&doc.defaultView.getComputedStyle(s,'::after').content}},h.id);
+      check(look.note&&!!look.line&&(look.after==='none'||look.after==='normal'),`${prefix}: on the page it looks like any other note, with no mark`,look);
+
+      // The Highlights tab: each entry's tags, and a row of this book's tags to show only one.
+      await page.evaluate(()=>{highlights.push({...highlights[0],id:'hnz',note:undefined,tags:['Clue'],x:undefined},{...highlights[0],id:'hnw',note:undefined,tags:undefined,x:undefined});saveHighlights();});
+      l=await list();
+      check(l.filter.map(f=>f.text).join('|')==='All3|Clue2|Dobby1|Foreshadowing1|Reaction1'&&l.filter[0].on,`${prefix}: the Highlights tab shows this book's tags, most used first, with All chosen`,l.filter);
+      check(l.entries.length===3&&l.entries.find(x=>x.id===h.id)?.tags.join(',')==='Clue,Foreshadowing,Reaction,Dobby'&&l.entries.find(x=>x.id==='hnw')?.tags.length===0,`${prefix}: each entry shows its tags`,l.entries);
+      await page.evaluate(()=>notesList.querySelector('.nl-filter button[data-tag="clue"]').click());l=await list();
+      check(l.entries.map(x=>x.id).sort().join()===[h.id,'hnz'].sort().join()&&l.filter.find(f=>f.tag==='clue')?.on,`${prefix}: tapping a tag shows only the annotations with it`,l);
+      await page.evaluate(()=>notesList.querySelector('.nl-filter button[data-tag="reaction"]').click());l=await list();
+      check(l.entries.map(x=>x.id).join()===h.id,`${prefix}: Reaction shows only the reactions`,l.entries);
+      await page.evaluate(()=>notesList.querySelector('.nl-filter button[data-tag=""]').click());l=await list();
+      check(l.entries.length===3&&l.filter[0].on,`${prefix}: All shows every annotation again`,l);
+      await page.evaluate(()=>{highlights=highlights.slice(0,1);saveHighlights();});
+
+      // Opening it again: tags and X as saved; Cancel changes nothing; Post to X off keeps the tags.
+      e=await reopen();
+      check(e.open&&e.tags.join(',')==='Clue,Foreshadowing,Reaction,Dobby'&&e.x&&e.chapter==='Ch 4'&&e.hashtag==='#MyBookClub'&&e.parts[0]?.text==='Ch 4 · #MyBookClub\nThe way he says it like a warning.',
+        `${prefix}: Note on the saved note reopens its tags and its X posts as written`,e);
+      await tap('#note-tag-list li:nth-child(1) button');await tap('#note-x');
+      await page.click('#note-cancel');await page.waitForTimeout(150);e=await editor();
+      check(!e.open&&e.saved[0].tags?.length===4&&e.saved[0].x?.tag==='#MyBookClub',`${prefix}: Cancel leaves the note as it was`,e.saved);
+      e=await reopen();await tap('#note-x');await page.click('#note-save');await page.waitForTimeout(150);e=await editor();
+      check(!e.saved[0].x&&e.saved[0].tags?.includes('Reaction'),`${prefix}: turning Post to X off drops the X part and keeps the Reaction tag`,e.saved[0]);
+      e=await reopen();
+      await page.fill('#note-text','Not saved.');
+      const handled=await page.evaluate(()=>closeAnyOverlay());e=await editor();
+      check(handled&&!e.open&&e.saved[0].note==='The way he says it like a warning.',`${prefix}: Back closes the editor and keeps nothing`,{handled,e});
+      e=await reopen();
+      for (let i=0;i<4;i++) await tap('#note-tag-list li:nth-child(1) button');
+      await page.click('#note-save');await page.waitForTimeout(150);e=await editor();
+      check(!('tags' in e.saved[0]),`${prefix}: with every tag taken off the note keeps no tags`,e.saved[0]);
+      // The next note in the book starts its X part with the hashtag used last.
+      await select(page,100,320);await button(page,'note');await tap('#note-x');e=await editor();
+      check(e.open&&e.hashtag==='#MyBookClub',`${prefix}: the next note in the book starts with the hashtag used last`,{hashtag:e.hashtag});
+      await page.click('#note-cancel');await page.waitForTimeout(120);
+
+      // The chapter number from a chapter's own opening words.
+      const fromText=await page.evaluate(()=>{const doc=curFrame().contentDocument,h=doc.createElement('h1');h.textContent='Chapter Two';doc.body.prepend(h);const n=reactionChapter(current);h.remove();return n});
+      // As the phone's copy has it: "Chapter 15" and the title in separate paragraphs, no space between.
+      const split=await page.evaluate(()=>{const doc=curFrame().contentDocument,box=doc.createElement('div');box.innerHTML='<p> </p><p>Chapter 15</p><p><span role="heading">Aragog</span></p>';doc.body.prepend(box);const n=reactionChapter(current);box.remove();return n});
+      const none=await page.evaluate(()=>{delete tocTitles[spine[current]];return reactionChapter(current)});
+      check(split===15,`${prefix}: "Chapter 15" in its own paragraph above the title still gives 15`,{split});
+      check(fromText===2&&none===null,`${prefix}: the chapter comes from its opening "Chapter Two"; with no number anywhere there is none`,{fromText,none});
+      check(errors.length===0,`${prefix}: no reader errors`,errors);
+      await context.close();
+    }
     // No internet: Android answers false and the page shows the offline dictionary's card.
     for (const [shell, chrome] of [['HP-Library',''],['original-theme',''],['HP-Library','ink'],['HP-Library','paper']]) {
       const context=await browser.newContext({viewport:{width:412,height:732},isMobile:true,hasTouch:true});
