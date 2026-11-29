@@ -335,6 +335,16 @@ class DataImportTest {
         assertTrue(p.skipped.drop(1).all { it.passages.isEmpty() })
     }
 
+    @Test fun conflictsShowTagsOnlyWhenEitherSideHasSome() {
+        fun side(vararg tags: Any) = JSONObject().put("color", "hl-y").put("tags", JSONArray().apply { tags.forEach { put(it) } })
+        assertEquals("tags: Reaction, Funny", DataImport.tags(side("Reaction", "Funny"), side()))
+        assertEquals("no tags", DataImport.tags(side(), side("Reaction")))
+        assertNull(DataImport.tags(side(), side()))
+        assertNull("a plan without tags (an older engine) adds nothing", DataImport.tags(JSONObject().put("color", "hl-y"), JSONObject()))
+        assertEquals("tags: Idea", DataImport.tags(side("Idea", 5, "  "), JSONObject()))
+        assertEquals("no tags", DataImport.tags(side(" "), side("Idea")))
+    }
+
     @Test fun aFileAlreadyOnThePhoneHasNothingToImport() {
         val matches = listOf(DataImport.Match(fileBook("a"), DataImport.Kind.SAME, book("a")))
         val p = DataImport.preview(planJson(result("a", true, present = 4)), matches,

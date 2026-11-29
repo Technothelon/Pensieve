@@ -141,10 +141,11 @@ internal class DataImportFlow(
         return (0 until colors.length()).map { colors.getJSONObject(it) }.firstOrNull { it.getString("id") == id }?.getString("name") ?: "Other colour"
     }
 
-    private fun describe(side: JSONObject, palette: JSONObject): String {
+    private fun describe(side: JSONObject, other: JSONObject, palette: JSONObject): String {
         val note = side.optString("note").trim()
         return colourName(side.getString("color"), palette) + " " + (if (side.optString("style") == "underline") "underline" else "highlight") +
-            if (note.isEmpty()) ", no note" else ", note: “" + note.take(140) + (if (note.length > 140) "…" else "") + "”"
+            (if (note.isEmpty()) ", no note" else ", note: “" + note.take(140) + (if (note.length > 140) "…" else "") + "”") +
+            (DataImport.tags(side, other)?.let { "; $it" } ?: "")
     }
 
     private suspend fun shelves(s: Session) = withContext(Dispatchers.IO) {
@@ -198,8 +199,8 @@ internal class DataImportFlow(
                     id = View.generateViewId(); text = label; textSize = 14f; setTextColor(dialog.t.text); dialog.t.ui(activity)?.let { typeface = it }
                     buttonTintList = ColorStateList.valueOf(dialog.t.link); minHeight = dialog.dp(48)
                 }
-                val phone = option("This phone: " + describe(c.phone, palette))
-                val imported = option("Imported: " + describe(c.imported, palette))
+                val phone = option("This phone: " + describe(c.phone, c.imported, palette))
+                val imported = option("Imported: " + describe(c.imported, c.phone, palette))
                 group.addView(phone); group.addView(imported); group.check(phone.id)
                 picks[c.key] = imported
                 dialog.body.addView(group, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dialog.dp(12) })

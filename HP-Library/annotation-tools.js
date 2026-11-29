@@ -112,12 +112,17 @@
     typeof h.color === 'string' && h.color.length <= 100 && (h.pid === undefined || typeof h.pid === 'string') &&
     (h.note === undefined || h.note === null || (typeof h.note === 'string' && h.note.length <= 200000)) &&
     (h.style === undefined || h.style === 'highlight' || h.style === 'underline') &&
-    (h.sourceId === undefined || typeof h.sourceId === 'string');
+    (h.sourceId === undefined || typeof h.sourceId === 'string') &&
+    (h.tags === undefined || (Array.isArray(h.tags) && h.tags.length <= 100 && h.tags.every(t => typeof t === 'string' && t.length <= 1000)));
   const validBookmark = b => isRecord(b) && isInt(b.ch) && (b.y === undefined || typeof b.y === 'number') &&
     (b.anchor === undefined || b.anchor === null || (isRecord(b.anchor) && typeof b.anchor.offset === 'number')) &&
     (b.t === undefined || typeof b.t === 'string') && (b.at === undefined || typeof b.at === 'number');
-  // What a reader sees: the same text, note, colour, style and place.
-  const highlightContent = h => JSON.stringify([h.text, h.note || '', h.color, h.style || 'highlight', h.ch, h.pid ?? null, h.start, h.end, !!h.unplaced]);
+  // A highlight's tags, tidied as the reader shows them; compared ignoring order and case.
+  const tagsOf = h => Array.isArray(h.tags) ? tagList(h.tags.filter(t => typeof t === 'string')) : [];
+  const tagsKey = h => tagsOf(h).map(t => t.toLocaleLowerCase()).sort().join('\n');
+  const tidyTags = h => { if (h.tags === undefined) return h; const next = {...h}, tags = tagsOf(h); if (tags.length) next.tags = tags; else delete next.tags; return next; };
+  // What a reader sees: the same text, note, tags, colour, style and place.
+  const highlightContent = h => JSON.stringify([h.text, h.note || '', h.color, h.style || 'highlight', h.ch, h.pid ?? null, h.start, h.end, !!h.unplaced, tagsKey(h)]);
   // The same annotation: same id or source id, or exactly the same text position (made separately on each phone).
   const sameHighlight = (p, f) => p.id === f.id || (!!f.sourceId && p.sourceId === f.sourceId) ||
     (!f.unplaced && !p.unplaced && p.ch === f.ch && (p.pid ?? null) === (f.pid ?? null) && p.start === f.start && p.end === f.end);
@@ -125,7 +130,7 @@
   const sameBookmark = (p, f) => p.ch === f.ch && ((f.at !== undefined && p.at === f.at) ||
     (p.anchor && f.anchor ? Math.abs(p.anchor.offset - f.anchor.offset) < 80 : !p.anchor && !f.anchor && Math.abs((p.y || 0) - (f.y || 0)) < 300));
   // Another edition: what a reader sees apart from the place, which is this phone's.
-  const editionContent = h => JSON.stringify([h.note || '', h.color, h.style || 'highlight']);
+  const editionContent = h => JSON.stringify([h.note || '', h.color, h.style || 'highlight', tagsKey(h)]);
   const quoteKey = text => normalize(String(text || '')).text.trim();
   // Where a passage appears in a book's sections: {found: 0, 1 or 2 (two or more)}, with the place when once.
   function findOnce(hays, quote) {
@@ -163,7 +168,7 @@
         return list;
       };
       const fileHighlights = migrate(parse(file.highlights, validHighlight, 'highlights'), filePalette)
-        .map(h => Object.prototype.hasOwnProperty.call(colours, h.color) ? {...h, color: colours[h.color]} : h);
+        .map(h => Object.prototype.hasOwnProperty.call(colours, h.color) ? {...h, color: colours[h.color]} : h).map(tidyTags);
       const fileBookmarks = parse(file.bookmarks, validBookmark, 'bookmarks');
       const phone = bookKeys(storage, book.id);
       let phoneHighlights, phoneBookmarks;
@@ -193,8 +198,8 @@
         const key = book.id + '\n' + f.id;
         result.highlights.conflicts++;
         conflicts.push({key, book: book.id, text: p.text,
-          phone: {color: p.color, style: p.style || 'highlight', note: p.note || ''},
-          imported: {color: f.color, style: f.style || 'highlight', note: f.note || ''}});
+          phone: {color: p.color, style: p.style || 'highlight', note: p.note || '', tags: tagsOf(p)},
+          imported: {color: f.color, style: f.style || 'highlight', note: f.note || '', tags: tagsOf(f)}});
         if (chosen.has(key)) {
           const next = {...f, id: p.id};
           replaced.push({before: JSON.stringify(p), after: JSON.stringify(next)});
@@ -231,8 +236,8 @@
   }
   // Highlights from another edition, found by their text here. The same
   // highlight is the same id or source id, or (as the text is unique in the
-  // book) a highlight here on that same text; it differs if its colour, style
-  // or note does. Bookmarks, place and settings stay with the other edition.
+  // book) a highlight here on that same text; it differs if its colour, style,
+  // note or tags do. Bookmarks, place and settings stay with the other edition.
   function otherEdition(book, file, fileHighlights, fileBookmarks, phone, phoneHighlights, texts, result, chosen, conflicts, writes, undo) {
     result.edition = 'other';
     result.highlights.missed = [];
@@ -264,12 +269,14 @@
       const key = book.id + '\n' + f.id;
       result.highlights.conflicts++;
       conflicts.push({key, book: book.id, text: p.text,
-        phone: {color: p.color, style: p.style || 'highlight', note: p.note || ''},
-        imported: {color: g.color, style: g.style || 'highlight', note: g.note || ''}});
+        phone: {color: p.color, style: p.style || 'highlight', note: p.note || '', tags: tagsOf(p)},
+        imported: {color: g.color, style: g.style || 'highlight', note: g.note || '', tags: tagsOf(g)}});
       if (chosen.has(key)) {
-        // The imported colour, style and note, on this phone's place.
+        // The imported colour, style, note and tags, on this phone's place.
         const next = {...p, color: g.color, style: g.style || 'highlight'};
         if ((g.note || '') !== '') next.note = g.note; else delete next.note;
+        const tags = tagsOf(g);
+        if (tags.length) next.tags = tags; else delete next.tags;
         if (g.colorHex) next.colorHex = g.colorHex; else delete next.colorHex;
         replaced.push({before: JSON.stringify(p), after: JSON.stringify(next)});
         merged[at] = next; result.highlights.replaced++;

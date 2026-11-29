@@ -234,6 +234,69 @@ function editionChecks() {
     'edition unit: without this edition\'s text, a highlight to place stops the import (one found by id doesn\'t need it)', refused);
 }
 
+// Tags (29 Nov): a highlight that differs only in its tags is a conflict that
+// shows both sides' tags; the same tags in another order or case are the same.
+const PHONE_T = [H('t-drop', {tags:['Reaction'], x:{chapter:3, tag:'#Alpha'}}), H('t-case', {start:10,end:15,text:'world',tags:['Reaction','funny']}),
+  H('t-add', {start:20,end:25,text:'again'}), H('t-pos-phone', {start:30,end:35,text:'fifth',tags:['Idea']})];
+const FILE_T = [H('t-drop', {x:{chapter:3, tag:'#Alpha'}}), H('t-case', {start:10,end:15,text:'world',tags:['Funny','reaction']}),
+  H('t-add', {start:20,end:25,text:'again',tags:['  #Reaction ','reaction','Quote']}), H('t-pos-file', {start:30,end:35,text:'fifth',tags:['Question']}),
+  H('t-new', {start:40,end:45,text:'sixth',note:'ha',tags:['Reaction'],x:{chapter:3, tag:'#Alpha'}}), H('t-empty', {start:50,end:55,text:'seventh',tags:[' # ']})];
+const SEED_T = {'hp:t:highlights': JSON.stringify(PHONE_T), 'hp:t:last-chapter': '1'};
+const INPUT_T = {removed: [], palette: FILE_PALETTE, colours: {'hl-y':'hl-y'}, choices: [], books: [{id:'t', title:'Tagged', storage:{highlights: JSON.stringify(FILE_T)}}]};
+const PHONE_Q = [{id:'q-phone', ch:1, pid:'document', start:0, end:6, text:'It was', color:'hl-y', tags:['Reaction'], x:{chapter:1, tag:'#Other'}},
+  {id:'q-case', ch:1, pid:'document', start:40, end:73, text:'the clocks were striking thirteen', color:'hl-y', tags:['Idea','Quote']},
+  {id:'q-hello', ch:1, pid:'document', start:76, end:103, text:'He said \u201chello\u201d to the man.', color:'hl-y', tags:['Reaction']}];
+const FILE_Q = [E('q-file', {text:'It was', tags:['Funny'], x:{chapter:4, tag:'#Other'}}), E('q-case2', {text:'the clocks were striking thirteen', tags:['quote','IDEA']}),
+  E('q-none', {text:'He said "hello" to the man.'})];
+const SEED_Q = {'hp:q:highlights': JSON.stringify(PHONE_Q)};
+const INPUT_Q = {removed: [], palette: FILE_PALETTE, colours: {'hl-y':'hl-y'}, choices: [], books: [{id:'q', title:'Quoted', edition:'other', storage:{highlights: JSON.stringify(FILE_Q)}}]};
+
+function tagChecks() {
+  const ctx = {module:{exports:{}}}; vm.createContext(ctx); vm.runInContext(String(tools), ctx);
+  const T = ctx.module.exports;
+  let s = memory(SEED_T);
+  const plan = (input, editions) => JSON.parse(JSON.stringify(T.importPlan(s, JSON.parse(JSON.stringify(input)), editions)));
+  const p = plan(INPUT_T), R = p.books[0], conflict = key => p.conflicts.find(c => c.key === key);
+  const after = JSON.parse(p.writes.find(w => w.key === 'hp:t:highlights')?.after || '[]'), byId = Object.fromEntries(after.map(h => [h.id, h]));
+  check(R.highlights.present === 1 && R.highlights.conflicts === 3 && same(p.conflicts.map(c => c.key).sort(), ['t\nt-add', 't\nt-drop', 't\nt-pos-file']),
+    'tags unit: a highlight that differs only in its tags is a conflict (on the same id, or on the same passage made on each phone); the same tags in another order or case are already present', {h:R.highlights, keys:p.conflicts.map(c => c.key)});
+  check(same(conflict('t\nt-drop')?.phone.tags, ['Reaction']) && same(conflict('t\nt-drop')?.imported.tags, []) &&
+    same(conflict('t\nt-add')?.phone.tags, []) && same(conflict('t\nt-add')?.imported.tags, ['Reaction','Quote']) &&
+    same(conflict('t\nt-pos-file')?.phone.tags, ['Idea']) && same(conflict('t\nt-pos-file')?.imported.tags, ['Question']),
+    'tags unit: each conflict lists both sides\' tags, tidied as the reader shows them', p.conflicts.map(c => [c.key, c.phone.tags, c.imported.tags]));
+  check(same(byId['t-drop']?.tags, ['Reaction']) && byId['t-add'] && byId['t-add'].tags === undefined && same(byId['t-pos-phone']?.tags, ['Idea']),
+    'tags unit: without a choice, this phone\'s tags are kept', [byId['t-drop'], byId['t-add']]);
+  check(same(byId['t-new']?.tags, ['Reaction']) && same(byId['t-new']?.x, {chapter:3, tag:'#Alpha'}) && byId['t-empty'] && !('tags' in byId['t-empty']) && R.highlights.added === 2,
+    'tags unit: a new highlight comes with its tags and its Post to X details; tags that tidy to nothing are dropped', [byId['t-new'], byId['t-empty']]);
+  s = memory(SEED_T);
+  const chosen = plan({...INPUT_T, choices:['t\nt-drop', 't\nt-add']});
+  const ch = Object.fromEntries(JSON.parse(chosen.writes[0].after).map(h => [h.id, h]));
+  check(!('tags' in ch['t-drop']) && same(ch['t-drop'].x, {chapter:3, tag:'#Alpha'}) && same(ch['t-add'].tags, ['Reaction','Quote']) && chosen.books[0].highlights.replaced === 2,
+    'tags unit: choosing the imported version takes its tags (none, or tidied ones)', [ch['t-drop'], ch['t-add']]);
+  T.applyImport(s, chosen.writes);
+  const again = plan({...INPUT_T, choices:['t\nt-drop', 't\nt-add']});
+  check(again.ok && again.writes.length === 0 && again.books[0].highlights.present === 5 && again.conflicts.length === 1,
+    'tags unit: importing the same file again changes nothing (only the conflict not chosen remains)', again.books[0]?.highlights);
+  // Tags that aren't a list of text stop the import.
+  const refuse = (tags, label) => { let e; try { T.importPlan(memory(SEED_T), {...INPUT_T, books:[{id:'t', title:'Tagged', storage:{highlights: JSON.stringify([H('bad', {tags})])}}]}); } catch (x) { e = x.message; }
+    check(/highlight 1 is not valid/.test(e || ''), `tags unit: ${label} stops the whole import`, e); };
+  refuse('Reaction', 'tags that are not a list');
+  refuse(['Reaction', 5], 'a tag that is not text');
+  // Another edition.
+  s = memory(SEED_Q);
+  const q = plan(INPUT_Q, {q:{texts:TEXTS}}), Q = q.books[0];
+  const qc = q.conflicts.find(c => c.key === 'q\nq-file'), qn = q.conflicts.find(c => c.key === 'q\nq-none');
+  check(Q.highlights.present === 1 && q.conflicts.length === 2 && same(qc?.phone.tags, ['Reaction']) && same(qc?.imported.tags, ['Funny']) &&
+    same(qn?.phone.tags, ['Reaction']) && same(qn?.imported.tags, []),
+    'edition tags unit: another edition\'s highlight on the same text with other tags is a conflict listing both; the same tags in another order or case are present', {h:Q.highlights, c:q.conflicts.map(c => [c.key, c.phone.tags, c.imported.tags])});
+  s = memory(SEED_Q);
+  const qChosen = plan({...INPUT_Q, choices:['q\nq-file', 'q\nq-none']}, {q:{texts:TEXTS}});
+  const qh = Object.fromEntries(JSON.parse(qChosen.writes[0].after).map(h => [h.id, h]));
+  check(same(qh['q-phone']?.tags, ['Funny']) && same(qh['q-phone'].x, {chapter:1, tag:'#Other'}) && qh['q-phone'].start === 0 && qh['q-phone'].ch === 1 &&
+    qh['q-hello'] && !('tags' in qh['q-hello']) && !qh['q-file'] && !qh['q-none'],
+    'edition tags unit: choosing the imported version takes its tags; the place and the Post to X chapter stay this edition\'s', [qh['q-phone'], qh['q-hello']]);
+}
+
 // The app's scripts, assembled from DataImport.kt's own literal parts.
 const kt = fs.readFileSync(path.join(root, 'bookshelf-app/app/src/main/java/com/bookshelf/reader/DataImport.kt'), 'utf8');
 function appScript(name, data) {
@@ -249,6 +312,7 @@ function appScript(name, data) {
   check(copies.every(c => new Set(c).size === 1), 'the three engine copies of annotation-tools.js, book-content.js, annotation-library.js and annotation-store.html are identical', copies);
   unitChecks();
   editionChecks();
+  tagChecks();
   const planned = appScript('planScript', INPUT);
   check(planned && planned.startsWith('JSON.stringify((()=>{try{return AnnotationTools.importPlan(localStorage,JSON.parse("') && appScript('applyScript', []) && appScript('undoScript', {}),
     'the app\'s plan, apply and undo scripts are found in DataImport.kt', planned && planned.slice(0, 120));

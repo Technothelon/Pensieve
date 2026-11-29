@@ -371,6 +371,23 @@ internal object DataImport {
         p.presentBookmarks.takeIf { it > 0 }?.let { count(it, "bookmark") },
     ).takeIf { it.isNotEmpty() }?.joinToString(" and ", "Already on this phone: ", ".")
 
+    /** One side of a conflict's tags, as the conflict screen adds them:
+     * "tags: Reaction, Funny", or "no tags" when only the other side has
+     * some; null when neither side has tags. */
+    fun tags(side: JSONObject, other: JSONObject): String? {
+        val mine = tagNames(side)
+        return when {
+            mine.isNotEmpty() -> "tags: " + mine.joinToString(", ")
+            tagNames(other).isNotEmpty() -> "no tags"
+            else -> null
+        }
+    }
+
+    private fun tagNames(side: JSONObject): List<String> {
+        val list = side.optJSONArray("tags") ?: return emptyList()
+        return (0 until list.length()).mapNotNull { list.opt(it) as? String }.map { it.trim() }.filter { it.isNotEmpty() }
+    }
+
     /** What an import added, one line each, for the dialog shown afterwards. */
     fun result(p: Preview, replaced: Int): List<String> = lines(p) +
         listOfNotNull(replaced.takeIf { it > 0 }?.let { count(it, "highlight") + " replaced by the imported version" })
