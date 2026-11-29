@@ -352,13 +352,30 @@
     }
     return found;
   }
+  // A note's tags: no leading #, single spaces, no commas (a comma separates
+  // tags as you type), at most 40 characters; at most 12, one per spelling.
+  function tagName(raw) { return String(raw ?? '').replace(/,/g, ' ').replace(/^[#\s]+/, '').replace(/\s+/g, ' ').trim().slice(0, 40).trim(); }
+  function tagList(list) {
+    const tags = [], seen = new Set();
+    for (const raw of list) {
+      const name = tagName(raw), key = name.toLocaleLowerCase();
+      if (name && !seen.has(key) && tags.length < 12) { seen.add(key); tags.push(name); }
+    }
+    return tags;
+  }
   function validate(data) {
     if(!data || data.format!=='pensieve.annotations' || data.version!==1 || !data.book || typeof data.book.title!=='string' || !Array.isArray(data.annotations) || data.annotations.length>10000) throw Error('Unsupported annotation file');
     const annotations=data.annotations.map((a,i)=>{
       if(typeof a.text!=='string' || !a.text.trim() || a.text.length>200000 || (a.note!==undefined && (typeof a.note!=='string' || a.note.length>200000)) || !hex(a.color?.hex) || (a.color.name!==undefined&&(typeof a.color.name!=='string'||a.color.name.length>80)) || !['highlight','underline'].includes(a.style||'highlight')) throw Error(`Invalid annotation ${i+1}`);
       const loc=a.location;
       if(loc && (!Number.isSafeInteger(loc.start) || !Number.isSafeInteger(loc.end) || loc.start<0 || loc.end<=loc.start || typeof loc.href!=='string' || typeof loc.pid!=='string')) throw Error(`Invalid location for annotation ${i+1}`);
-      return {id:typeof a.id==='string'?a.id.slice(0,200):'',sourceId:typeof a.sourceId==='string'?a.sourceId.slice(0,200):'',text:a.text,note:a.note||'',style:a.style||'highlight',color:{id:a.color.id||'',name:a.color.name||'',hex:hex(a.color.hex)},location:loc?{...loc}:null,chapter:a.chapter||loc?.chapter||'',source:a.source||''};
+      if(a.tags!==undefined && (!Array.isArray(a.tags) || a.tags.length>100 || !a.tags.every(t=>typeof t==='string'))) throw Error(`Invalid tags for annotation ${i+1}`);
+      const x=a.x??null;
+      if(x!==null && (!isRecord(x) || (x.chapter!=null && !(Number.isSafeInteger(x.chapter)&&x.chapter>0)) || (x.tag!==undefined && (typeof x.tag!=='string'||x.tag.length>64)))) throw Error(`Invalid X details for annotation ${i+1}`);
+      const tags=a.tags?tagList(a.tags):[];
+      return {id:typeof a.id==='string'?a.id.slice(0,200):'',sourceId:typeof a.sourceId==='string'?a.sourceId.slice(0,200):'',text:a.text,note:a.note||'',style:a.style||'highlight',color:{id:a.color.id||'',name:a.color.name||'',hex:hex(a.color.hex)},location:loc?{...loc}:null,chapter:a.chapter||loc?.chapter||'',source:a.source||'',
+        // Tags show in every format; the Post to X details travel in the file's own data.
+        ...(tags.length?{tags}:{}),...(x?{x:{chapter:x.chapter??null,tag:x.tag||''}}:{})};
     });
     return {format:data.format,version:1,book:{title:data.book.title,author:data.book.author||'',identifier:data.book.identifier||''},annotations};
   }
@@ -376,8 +393,8 @@
     const json=JSON.stringify(data,null,2);
     if(format==='json') return {content:json+'\n',extension:'json',mime:'application/json'};
     if(format==='html') {
-      const body=data.annotations.map(a=>`<article class="annotation" data-annotation-id="${escapeHTML(a.id)}"><h2>${escapeHTML(a.chapter||'Unplaced')}</h2><p class="colour">${escapeHTML(a.color.name||a.color.hex)} · ${a.color.hex} · ${a.style}</p><blockquote style="${a.style==='underline'?`text-decoration:underline;text-decoration-color:${a.color.hex};text-decoration-thickness:2px`:`background-color:${a.color.hex}4d`}">${escapeHTML(a.text).replace(/\n/g,'<br>')}</blockquote>${a.note?`<p class="note">${escapeHTML(a.note).replace(/\n/g,'<br>')}</p>`:''}</article>`).join('\n');
-      return {content:`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHTML(data.book.title)} — annotations</title><style>body{max-width:48rem;margin:2rem auto;padding:0 1rem;font:16px/1.6 system-ui;color:#202522;background:white}blockquote{margin:1rem 0;padding:1rem;border-radius:.5rem;white-space:pre-wrap}.colour{font-size:.85rem;color:#555}.annotation{margin:2rem 0;border-bottom:1px solid #ddd}.note{white-space:pre-wrap}</style><h1>${escapeHTML(data.book.title)}</h1><p>${escapeHTML(data.book.author)}</p>${body}<script id="pensieve-annotations" type="application/json">${json.replace(/</g,'\\u003c')}</script></html>`,extension:'html',mime:'text/html'};
+      const body=data.annotations.map(a=>`<article class="annotation" data-annotation-id="${escapeHTML(a.id)}"><h2>${escapeHTML(a.chapter||'Unplaced')}</h2><p class="colour">${escapeHTML(a.color.name||a.color.hex)} · ${a.color.hex} · ${a.style}</p><blockquote style="${a.style==='underline'?`text-decoration:underline;text-decoration-color:${a.color.hex};text-decoration-thickness:2px`:`background-color:${a.color.hex}4d`}">${escapeHTML(a.text).replace(/\n/g,'<br>')}</blockquote>${a.note?`<p class="note">${escapeHTML(a.note).replace(/\n/g,'<br>')}</p>`:''}${a.tags?`<p class="tags">${a.tags.map(t=>`<span class="tag">${escapeHTML(t)}</span>`).join(' ')}</p>`:''}</article>`).join('\n');
+      return {content:`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHTML(data.book.title)} — annotations</title><style>body{max-width:48rem;margin:2rem auto;padding:0 1rem;font:16px/1.6 system-ui;color:#202522;background:white}blockquote{margin:1rem 0;padding:1rem;border-radius:.5rem;white-space:pre-wrap}.colour{font-size:.85rem;color:#555}.annotation{margin:2rem 0;border-bottom:1px solid #ddd}.note{white-space:pre-wrap}.tag{display:inline-block;margin:0 .3rem .3rem 0;padding:.1rem .55rem;border-radius:1rem;background:#eef0ee;font-size:.85rem}</style><h1>${escapeHTML(data.book.title)}</h1><p>${escapeHTML(data.book.author)}</p>${body}<script id="pensieve-annotations" type="application/json">${json.replace(/</g,'\\u003c')}</script></html>`,extension:'html',mime:'text/html'};
     }
     if(!['markdown','obsidian'].includes(format)) throw Error('Unknown export format');
     let content=`# ${escapeMD(data.book.title)}\n\n${escapeMD(data.book.author)}\n\n`;
@@ -387,6 +404,7 @@
       if(format==='obsidian') content+=`> [!pensieve-${a.color.hex.slice(1)}] ${escapeMD(a.color.name||'Highlight')}\n`;
       content+=a.text.split(/\r?\n/).map(line=>'> '+escapeMD(line)).join('\n')+'\n\n';
       content+=`**Colour:** ${escapeMD(a.color.name||'Custom')} (${a.color.hex}) · **Style:** ${a.style}\n\n`;
+      if(a.tags) content+=`**Tags:** ${a.tags.map(escapeMD).join(', ')}\n\n`;
       if(a.note) content+=`**Note:**\n\n${a.note.split(/\r?\n/).map(escapeMD).join('\n')}\n\n`;
     }
     content+=`<!-- pensieve-annotations-v1:${encode(json)} -->\n`;
@@ -411,7 +429,7 @@
         saved=quotes.get(normalize(entry.text).text.trim());
       }
       return {...(saved||{id:'',sourceId:'',location:null,source:'Pensieve recovered import'}),
-        text:entry.text,note:entry.note,chapter:entry.chapter==='Unplaced'&&saved&&!saved.chapter?'':entry.chapter||saved?.chapter||'',
+        text:entry.text,note:entry.note,tags:entry.tags||[],chapter:entry.chapter==='Unplaced'&&saved&&!saved.chapter?'':entry.chapter||saved?.chapter||'',
         color:entry.color?{...saved?.color,...entry.color}:saved?.color||{hex:'#f7ed7c',name:'Yellow'},
         style:entry.style||saved?.style||'highlight'};
     });
@@ -442,8 +460,10 @@
         const quote=section.split('**Colour:**')[0].split('\n').filter(line=>/^> ?/.test(line)&&!/^> \[!/.test(line)).map(line=>unescape(line.replace(/^> ?/,''))).join('\n');
         if(!quote.trim())continue;
         const note=section.match(/\*\*Note:\*\*\r?\n\r?\n([\s\S]*)/);
+        const tagLine=section.split('**Note:**')[0].match(/^\*\*Tags:\*\* (.*?)\r?$/m);
         const colour=section.match(/\*\*Colour:\*\* (.*?) \((#[0-9a-f]{6})\) · \*\*Style:\*\* (highlight|underline)/i);
         entries.push({id,text:quote.replace(/\r$/gm,''),note:note?unescape(note[1].replace(envelope?/\r?\n\r?\n$/:/\s+$/,'').replace(/\r\n/g,'\n')):'',chapter:unescape(heading[1].replace(/\r$/,'')),
+          tags:tagLine?unescape(tagLine[1]).split(','):[],
           ...(colour?{color:{name:unescape(colour[1]),hex:hex(colour[2])},style:colour[3].toLowerCase()}:{})});
       }
       return visibleAnnotations(data,entries);
@@ -460,6 +480,7 @@
         const quote=plain(item.querySelector('blockquote'));if(!quote.trim())continue;
         const colour=item.querySelector('.colour')?.textContent.match(/^(.*?) · (#[0-9a-f]{6}) · (highlight|underline)/i);
         entries.push({id:item.getAttribute('data-annotation-id')||'',text:quote,note:plain(item.querySelector('.note')),chapter:plain(item.querySelector('h2')),
+          tags:[...item.querySelectorAll('.tags .tag')].map(t=>t.textContent),
           ...(colour?{color:{name:colour[1],hex:hex(colour[2])},style:colour[3].toLowerCase()}:{})});
       }
       return visibleAnnotations(data,entries);
@@ -481,7 +502,7 @@
     if(!annotations.length) throw Error('No supported annotations found. Use a Pensieve export or Lithium HTML.');
     return validate({format:'pensieve.annotations',version:1,book:{title:doc.querySelector('h1')?.textContent||''},annotations});
   }
-  const api={defaults,palette,migrate,migrateStorage,purgeRemovedBooks,exportBookData,importPlan,findOnce,applyImport,undoImport,normalizer,normalize,matches,findMatches,validate,exportFile,obsidianCSS,parseFile,hex};
+  const api={defaults,palette,migrate,migrateStorage,purgeRemovedBooks,exportBookData,importPlan,findOnce,applyImport,undoImport,normalizer,normalize,matches,findMatches,validate,exportFile,obsidianCSS,parseFile,hex,tagName};
   host.AnnotationTools=api;
   if(typeof module!=='undefined') module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

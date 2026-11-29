@@ -30,7 +30,8 @@ window.AnnotationTransferUI = {create(host) {
       annotations:host.highlights.map(h=>({id:h.id,sourceId:h.sourceId||'',text:h.text,note:h.note||'',style:h.style||'highlight',
         color:{id:h.color,name:host.palette.colors.find(c=>c.id===h.color)?.name||'Custom',hex:host.hex(h)},
         chapter:h.unplaced?(h.chapterLabel||'Unplaced'):(host.titles[host.spine[h.ch]]||`Section ${h.ch+1}`),
-        location:h.unplaced?null:{href:host.spine[h.ch],pid:h.pid||'document',start:h.start,end:h.end,chapter:host.titles[host.spine[h.ch]]||''},source:h.source||''}))});
+        location:h.unplaced?null:{href:host.spine[h.ch],pid:h.pid||'document',start:h.start,end:h.end,chapter:host.titles[host.spine[h.ch]]||''},source:h.source||'',
+        tags:Array.isArray(h.tags)?h.tags.filter(t=>typeof t==='string'):undefined,x:h.x||undefined}))});
   }
   function saveFile(file,suffix='annotations') {
     if(new TextEncoder().encode(file.content).length>8*1024*1024)throw Error('This export exceeds 8 MB. Try Pensieve JSON for a more compact backup.');
@@ -52,7 +53,9 @@ window.AnnotationTransferUI = {create(host) {
     const input=el('input');input.type='file';input.accept='.json,.html,.htm,.md,.markdown';
     input.addEventListener('change',async()=>{const f=input.files[0];if(!f)return;if(f.size>8*1024*1024){host.notify?.('Annotation file exceeds 8 MB');return;}await receiveImport(await f.text());});input.click();
   }
-  const identity = a => JSON.stringify([AnnotationTools.normalize(a.text).text.trim(),a.note||'',a.style||'highlight',host.hex(a)]);
+  const tagsKey = tags => (Array.isArray(tags)?tags:[]).map(t=>AnnotationTools.tagName(t).toLocaleLowerCase()).filter(Boolean).sort().join('\n');
+  const identity = a => JSON.stringify([AnnotationTools.normalize(a.text).text.trim(),a.note||'',a.style||'highlight',host.hex(a),tagsKey(a.tags)]);
+  const importedIdentity = a => JSON.stringify([AnnotationTools.normalize(a.text).text.trim(),a.note||'',a.style,a.color.hex,tagsKey(a.tags)]);
   async function waitActive(run) {
     while(!host.visible || document.hidden) {
       if(run!==generation)return false;
@@ -126,11 +129,10 @@ window.AnnotationTransferUI = {create(host) {
           const saved=row.candidates.find(c=>c.ch===row.savedLocation.ch&&c.start===row.savedLocation.start&&c.end===row.savedLocation.end);
           if(saved)row.savedLocation=saved;else row.candidates.push(row.savedLocation);
         }
-        const importedIdentity=JSON.stringify([AnnotationTools.normalize(a.text).text.trim(),a.note||'',a.style,a.color.hex]);
         row.existing=host.highlights.find(h=>
           (a.id && (h.id===a.id||h.sourceId===a.id)) || (a.sourceId&&h.sourceId===a.sourceId) ||
-          (identity(h)===importedIdentity && row.candidates.length===1 && !h.unplaced && h.ch===row.candidates[0].ch && h.start===row.candidates[0].start && h.end===row.candidates[0].end));
-        if(row.existing)row.status=identity(row.existing)===JSON.stringify([AnnotationTools.normalize(a.text).text.trim(),a.note||'',a.style,a.color.hex])?'duplicate':'conflict';
+          (identity(h)===importedIdentity(a) && row.candidates.length===1 && !h.unplaced && h.ch===row.candidates[0].ch && h.start===row.candidates[0].start && h.end===row.candidates[0].end));
+        if(row.existing)row.status=identity(row.existing)===importedIdentity(a)?'duplicate':'conflict';
         else row.status=row.savedLocation||(row.candidates.length===1&&!row.truncated)?'matched':row.candidates.length?'ambiguous':'unplaced';
         row.action=row.status==='duplicate'||row.status==='conflict'?'skip':row.status==='matched'?String(row.savedLocation?row.candidates.indexOf(row.savedLocation):0):'unplaced';
       }
@@ -144,6 +146,7 @@ window.AnnotationTransferUI = {create(host) {
         item.append(el('p',(row.a.chapter||'Unknown section')+' · '+row.status),el('blockquote',row.a.text));
         item.append(el('p',`${row.a.color.name||'Colour'} ${row.a.color.hex} · ${row.a.style}`));
         if(row.a.note)item.append(el('p',row.a.note));
+        if(row.a.tags)item.append(el('p','Tags: '+row.a.tags.join(', ')));
         const choices=el('select');choices.setAttribute('aria-label','Import action for '+row.a.text.slice(0,60));
         if(row.status==='duplicate')choices.append(new Option('Already present — skip','skip'));
         else if(row.status==='conflict') {choices.append(new Option('Keep existing annotation','skip'),new Option('Use imported annotation','replace'),new Option('Keep both','both'));}
@@ -177,6 +180,7 @@ window.AnnotationTransferUI = {create(host) {
             const location=action==='replace'||action==='both'?(existingLocation||(row.candidates.length===1?row.candidates[0]:null)):row.candidates[Number(action)];
             const record={id:action==='replace'?row.existing.id:'hn-'+crypto.randomUUID(),text:a.text,note:a.note||undefined,color:colour.id,colorHex:colour.hex,style:a.style,
               source:a.source||'Pensieve import',sourceId:a.sourceId||a.id,chapterLabel:a.chapter,anchorQuote:a.text,
+              ...(a.tags?{tags:[...a.tags]}:{}),...(a.x?{x:{...a.x}}:{}),
               ...(location?{ch:location.ch,pid:'document',start:location.start,end:location.end}:{ch:-1,pid:'document',start:0,end:0,unplaced:true})};
             const replaceIndex=action==='replace'?merged.findIndex(h=>h.id===row.existing.id):-1;
             if(replaceIndex>=0)merged[replaceIndex]=record;else merged.push(record);added++;

@@ -160,6 +160,31 @@ async function styleState(page) {
     return {md:AnnotationTools.parseFile(md).annotations[0].note,html:AnnotationTools.parseFile(html).annotations[0].note};
    });
    check(edited.md.startsWith('An edited')&&edited.html.startsWith('An HTML edited'),`${prefix}: visible note edits in owned Markdown and HTML override restoration metadata`,edited);
+   // Tags and the Post to X details travel in every format; the document's own tags win.
+   await page.evaluate(()=>{highlights[0].tags=['Reaction','plot twist'];highlights[0].x={chapter:4,tag:'#Fixture'};saveHighlights();});
+   const tagTrip=await page.evaluate(()=>{const data=PensieveAnnotations.backup();return ['markdown','obsidian','html','json'].map(format=>{
+    const file=AnnotationTools.exportFile(data,format),a=AnnotationTools.parseFile(file.content).annotations[0];
+    return {format,tags:a.tags,x:a.x,shown:format==='json'||file.content.split(/pensieve-annotations-v1|id="pensieve-annotations"/)[0].includes('plot twist')};});});
+   for(const t of tagTrip)check(t.tags?.join()==='Reaction,plot twist'&&t.x?.chapter===4&&t.x?.tag==='#Fixture'&&t.shown,`${prefix}: ${t.format} carries the note's tags, shown in the document, and its Post to X details`,t);
+   const tagEdits=await page.evaluate(()=>{const data=PensieveAnnotations.backup(),md=AnnotationTools.exportFile(data,'markdown').content,html=AnnotationTools.exportFile(data,'html').content;
+    const mentions=structuredClone(data);mentions.annotations[0].note='**Tags:** fake';delete mentions.annotations[0].tags;
+    return {md:AnnotationTools.parseFile(md.replace('**Tags:** Reaction, plot twist','**Tags:** Reaction, Clue')).annotations[0].tags,
+     mdGone:AnnotationTools.parseFile(md.replace('**Tags:** Reaction, plot twist\n\n','')).annotations[0].tags||[],
+     html:AnnotationTools.parseFile(html.replace('<span class="tag">plot twist</span>','')).annotations[0].tags,
+     mentions:AnnotationTools.parseFile(AnnotationTools.exportFile(mentions,'markdown').content).annotations[0].tags||[]};});
+   check(tagEdits.md?.join()==='Reaction,Clue'&&tagEdits.mdGone.length===0&&tagEdits.html?.join()==='Reaction'&&tagEdits.mentions.length===0,
+    `${prefix}: tags edited in the Markdown or HTML win, and a note that mentions "Tags:" is not read as tags`,tagEdits);
+   const rules=await page.evaluate(()=>{const base={format:'pensieve.annotations',version:1,book:{title:'B'},annotations:[{text:'Words',color:{hex:'#f7ed7c'}}]};
+    const one=a=>{try{return AnnotationTools.validate({...base,annotations:[{...base.annotations[0],...a}]}).annotations[0]}catch(e){return e.message}};
+    const plain={...base};
+    return {clean:one({tags:['#plot  twist','Clue','CLUE','a,b',' ','x'.repeat(60),...Array.from({length:20},(_,i)=>'t'+i)]}).tags,
+     notList:one({tags:'Clue'}),notText:one({tags:[1]}),badX:one({x:{chapter:0}}),badTag:one({x:{tag:7}}),notRecord:one({x:false}),plain:one({}),
+     plainJSON:AnnotationTools.exportFile(plain,'json').content,plainMD:AnnotationTools.exportFile(plain,'markdown').content};});
+   check(rules.clean?.[0]==='plot twist'&&rules.clean[1]==='Clue'&&rules.clean[2]==='a b'&&rules.clean[3]==='x'.repeat(40)&&rules.clean.length===12&&!rules.clean.includes('CLUE'),
+    `${prefix}: tags are tidied (no #, single spaces, no commas, 40 characters), one per spelling, at most 12`,rules.clean);
+   check(rules.notList==='Invalid tags for annotation 1'&&rules.notText==='Invalid tags for annotation 1'&&[rules.badX,rules.badTag,rules.notRecord].every(m=>m==='Invalid X details for annotation 1'),
+    `${prefix}: malformed tags or Post to X details are refused`,rules);
+   check(!('tags' in rules.plain)&&!('x' in rules.plain)&&!rules.plainJSON.includes('"tags"')&&!rules.plainMD.includes('**Tags:**'),`${prefix}: an annotation without tags exports exactly as before`,rules);
    const backup=await page.evaluate(()=>PensieveAnnotations.backup());
    await page.evaluate(()=>{finalizeSelection('discard');for(const h of highlights)removeHlSpan(h.id);highlights=[];saveHighlights();});
    await importReview(page,backup);
@@ -167,8 +192,19 @@ async function styleState(page) {
    check(anchored!=='unplaced',`${prefix}: a verified saved location disambiguates repeated quotations in a Pensieve backup`,anchored);
    await importCommit(page);s=await inspect(page);
    check(s.highlights.length===1&&s.highlights[0].style==='underline'&&s.highlights[0].start===backup.annotations[0].location.start&&s.highlights[0].end===backup.annotations[0].location.end,`${prefix}: JSON restoration recovers the exact saved range and underline`,s);
+   check(s.highlights[0].tags?.join()==='Reaction,plot twist'&&s.highlights[0].x?.chapter===4&&s.highlights[0].x?.tag==='#Fixture',`${prefix}: restoring from the file brings back the note's tags and Post to X details`,s.highlights[0]);
    await importReview(page,backup);await importCommit(page);s=await inspect(page);
    check(s.highlights.length===1,`${prefix}: repeating a Pensieve import creates no duplicate`,s);
+   const retagged=structuredClone(backup);retagged.annotations[0].tags=['Clue','reaction'];
+   await importReview(page,retagged);
+   const retagRow=await page.locator('.annotation-review-row').first().textContent();
+   check(await page.locator('.annotation-review-row select').first().inputValue()==='skip'&&retagRow.includes('Tags: Clue, reaction'),`${prefix}: an annotation that differs only in its tags needs conflict review, which shows the imported tags`,retagRow);
+   await page.locator('.annotation-review-row select').first().selectOption('replace');await importCommit(page);s=await inspect(page);
+   check(s.highlights.length===1&&s.highlights[0].tags?.join()==='Clue,reaction'&&s.highlights[0].x?.tag==='#Fixture',`${prefix}: accepting it changes the tags on the same annotation`,s);
+   const reordered=structuredClone(retagged);reordered.annotations[0].tags=['REACTION','clue'];
+   await importReview(page,reordered);
+   check(await page.locator('.annotation-review-row select').first().inputValue()==='skip'&&/already present/i.test(await page.locator('.annotation-review-row').first().textContent()),`${prefix}: the same tags in another order or case are already present`);
+   await importCommit(page);
    const revised=structuredClone(backup);revised.annotations[0].note='An imported note edit';
    await importReview(page,revised);
    check(await page.locator('.annotation-review-row select').first().inputValue()==='skip',`${prefix}: edits to an existing annotation require conflict review`);

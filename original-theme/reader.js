@@ -4409,7 +4409,7 @@ const X_TAG_KEY = K("x-hashtag");
 const MAX_NOTE_TAGS = 12;
 let noteTags = [], noteChapter = null, noteChapterKnown = false;
 function tagKey(t) { return t.toLocaleLowerCase(); }   // tags match whatever their case
-function cleanNoteTag(raw) { return String(raw || "").replace(/^[#\s]+/, "").replace(/\s+/g, " ").trim().slice(0, 40); }
+function cleanNoteTag(raw) { return AnnotationTools.tagName(raw); }   // the same rule as the annotations file
 /* Tags used in every book on this device, most used first; Reaction first. */
 function libraryTags() {
   const counts = new Map();
