@@ -147,6 +147,26 @@ const bookChanges = bookShuffles.slice(1).map((b, i) => ['ornament', 'layout', '
 check(bookShuffles.every(b => b.palette === 'book' && Q.valid(b)) && bookChanges.every(n => n >= 1) && bookChanges.filter(n => n >= 2).length >= 20 &&
   same(Q.brief(passage, {shuffle: 9, book: true}), bookShuffles[9]),
   'Shuffle never changes the book\'s colours: it changes the ornament, layout or type instead (nearly always two of them)', bookChanges);
+/* ---------- painted scenes (step c, 30 Nov) ---------- */
+const scenes = {night: B(TEXTS.night, ''), forest: B(garden, ''), sea: B(TEXTS.sea, '')};
+check(Object.entries(scenes).every(([m, b]) => b.mood === m && b.layout === 'painted' && b.ornament === 'scene-' + m && Q.valid(b)) &&
+  scenes.night.palette === 'dusk' && scenes.forest.palette === 'fern' && scenes.sea.palette === 'tide' && Q.brief(TEXTS.night, {book: true}).palette === 'book' &&
+  same(Q.SCENES, ['scene-night', 'scene-forest', 'scene-sea']),
+  'Night, Green and Sea passages are painted first: layout "painted" with their own scene, on a light paper of their own (or the book\'s colours)', scenes);
+const longNight = 'The moon hung low over the castle, and the stars came out one by one above the dark lake. '.repeat(5);
+check(longNight.length > Q.PAINT_MAX && Q.brief(longNight).mood === 'night' && Q.brief(longNight).layout !== 'painted' && Q.brief(longNight).ornament === 'moon' &&
+  Array.from({length: 30}, (_, k) => Q.brief(longNight, {shuffle: k})).every(b => b.layout !== 'painted'),
+  'a passage longer than 360 characters keeps the ornament card: the words need the whole card', {length: longNight.length, first: Q.brief(longNight)});
+const nightShuffles = Array.from({length: 40}, (_, k) => Q.brief(TEXTS.night, {shuffle: k, book: true}));
+const paintedShuffles = nightShuffles.filter(b => b.layout === 'painted');
+check(paintedShuffles.length >= 5 && nightShuffles.some(b => b.mood === 'night' && b.layout !== 'painted') &&
+  paintedShuffles.every(b => b.ornament === 'scene-' + b.mood && b.palette === 'book') &&
+  nightShuffles.filter(b => !['night', 'forest', 'sea'].includes(b.mood)).every(b => b.layout !== 'painted' && !Q.SCENES.includes(b.ornament)),
+  'Shuffle reaches both painted and ornament cards; only Night, Green and Sea are painted, each with its own scene', nightShuffles.map(b => `${b.mood}/${b.layout}`));
+const ornNight = {...nb, ornament: 'moon', layout: 'scatter'};
+const sceneBad = [{...ornNight, layout: 'painted'}, {...ornNight, ornament: 'scene-night'}, {...scenes.sea, layout: 'centered'}, {...scenes.sea, ornament: 'moon'}, {...scenes.sea, ornament: 'scene-desert'}];
+check(sceneBad.every(b => !Q.valid(b)) && Q.valid(ornNight) && Q.valid({...scenes.sea, mood: 'fear'}) && Q.valid({...scenes.night, ornament: 'scene-sea'}),
+  'a painted card needs a scene and a scene needs the painted layout; any mood may have any scene (for a brief written elsewhere)', sceneBad.map(Q.valid));
 // Home's generated cover picks its tone from the title (TypesetCover.toneFor: Java's string hash, trimmed and in small letters).
 // Expected tones worked out separately, with a Python port of that hash.
 const tones = {'Middlemarch': 0, 'Emma': 1, 'Ulysses': 2, 'Moby-Dick': 3, 'Persuasion': 4, 'Les Misérables': 4, '  THE Hobbit ': 3, '': 0};
@@ -326,8 +346,60 @@ const server = http.createServer((req, res) => {
       'a "book" card is drawn in the book\'s colours: its paper is the cover\'s paper', {corner: drawn.corner, bg: books.hp.colours.bg});
     check(drawn.mood === 'night' && drawn.quietKind === 'prose' && drawn.fallback && drawn.quietFallback, 'without the book\'s colours a "book" card is drawn in the mood\'s own palette (or the quiet card\'s), never not at all', drawn);
     check(drawn.mark.marked && !drawn.mark.unmarked && drawn.mark.outside === 0 && drawn.mark.inside > 150 && drawn.mark.tinted > 60 &&
-      drawn.mark.size >= 36 && drawn.mark.x > drawn.mark.caption.x + drawn.mark.caption.w,
+      drawn.mark.size === Math.round(drawn.mark.caption.size * 1.8) && drawn.mark.size >= 32 && drawn.mark.x > drawn.mark.caption.x + drawn.mark.caption.w,
       'Pensieve\'s swirl follows the caption, small, in the caption\'s colour, and nothing else on the card moves for it', drawn.mark);
+    // Painted scenes (step c): every scene at every length, so every shape of card.
+    const painted = await page.evaluate(colours => {
+      const sentence = 'The moon hung low over the castle and the stars came out above the dark lake, ';
+      const texts = [sentence.slice(0, 60).trim() + '.', (sentence + sentence).slice(0, 190).trim() + '.', (sentence.repeat(4)).slice(0, 280).trim() + '.', (sentence.repeat(5)).slice(0, 355).trim() + '.',
+        Array(12).fill('The stars came out.').join('\n')];   // twelve short paragraphs: the tall card
+      const meets = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+      const cards = [], shapes = new Set(), times = [];
+      for (const scene of QuoteCard.SCENES) for (const text of texts) {
+        const b = {v: 1, mood: scene.slice(6), palette: 'book', ornament: scene, layout: 'painted', type: 'storybook', seed: text.length * 7 + scene.length}, card = {text, title: 'Harry Potter and the Sorcerer’s Stone', chapter: 9, colours};
+        const a = document.createElement('canvas'), z = document.createElement('canvas'), full = document.createElement('canvas');
+        const t0 = performance.now(), g = QuoteCard.draw(full, b, card); full.getContext('2d').getImageData(0, 0, 1, 1); times.push(Math.round(performance.now() - t0));
+        QuoteCard.draw(a, b, card, {words: false}); QuoteCard.draw(z, b, card, {words: false, ornaments: false});
+        shapes.add(g.shape);
+        const P = g.panel, R = {x: P.x0 - 30, y: P.y0 - 30, w: P.w + 60, h: P.h + 60}, k = g.keep[0];
+        const da = a.getContext('2d').getImageData(0, 0, g.width, g.height).data, dz = z.getContext('2d').getImageData(0, 0, g.width, g.height).data;
+        let inKeep = 0, outside = 0, inPanel = 0, panelPx = 0; const sum = [0, 0, 0];
+        for (let y = 0; y < g.height; y++) for (let x = 0; x < g.width; x++) {
+          const i = (y * g.width + x) * 4, d = Math.abs(da[i] - dz[i]) + Math.abs(da[i + 1] - dz[i + 1]) + Math.abs(da[i + 2] - dz[i + 2]);
+          const inR = x >= R.x && x < R.x + R.w && y >= R.y && y < R.y + R.h, inP = x >= P.x0 && x < P.x1 && y >= P.y0 && y < P.y1;
+          if (inP) panelPx++;
+          if (d > 6 && x >= k.x && x < k.x + k.w && y >= k.y && y < k.y + k.h) inKeep++;
+          if (d > 6 && !inR) outside++;
+          if (inP && d > 24) { inPanel++; sum[0] += da[i]; sum[1] += da[i + 1]; sum[2] += da[i + 2]; }
+        }
+        const words = g.lines.every(l => l.x >= g.box.x - 0.5 && l.x + l.w <= g.box.x + g.box.w + 0.5) && g.text.y >= g.box.y - 0.5 &&
+          g.caption.y + g.caption.size * 1.3 <= g.box.y + g.box.h + 0.5 && g.marked && g.mark.x >= g.caption.x + g.caption.w && g.lines.map(l => l.text).join(' ') === text.replace(/\n/g, ' ');
+        cards.push({scene, len: text.length, shape: g.shape, size: g.size, painted: g.painted && g.textured && g.ornaments === 1, words, clear: !meets(R, k) && inKeep === 0, outside,
+          cover: +(inPanel / panelPx).toFixed(2), mean: sum.map(v => Math.round(v / Math.max(1, inPanel)))});
+      }
+      // The same brief paints the same picture; another seed, another picture.
+      const b = {v: 1, mood: 'sea', palette: 'book', ornament: 'scene-sea', layout: 'painted', type: 'classic', seed: 42}, card = {text: texts[0], title: 'A Book', chapter: 1, colours};
+      const url = brief => { const c = document.createElement('canvas'); QuoteCard.draw(c, brief, card); return c.toDataURL(); };
+      // A dark palette gives way to the scene's own light paper; ornament cards stay untextured.
+      const dark = document.createElement('canvas'), gd = QuoteCard.draw(dark, {...b, mood: 'night', ornament: 'scene-night', palette: 'midnight'}, {...card, colours: undefined});
+      const corner = [...dark.getContext('2d').getImageData(4, 4, 1, 1).data].slice(0, 3);
+      const plain = QuoteCard.draw(document.createElement('canvas'), {...b, ornament: 'moon', layout: 'scatter'}, card);
+      return {cards, shapes: [...shapes], times, same: url(b) === url(b), differs: url(b) !== url({...b, seed: 43}), darkColours: gd.colours, corner, plainTextured: plain.textured, plainPainted: plain.painted};
+    }, books.hp.colours);
+    const paintedReport = painted.cards.map(c => `${c.scene} ${c.len} ${c.shape} ${c.size}px cover ${c.cover} out ${c.outside}${c.clear ? '' : ' NOT CLEAR'}${c.words ? '' : ' WORDS'}`);
+    check(painted.cards.every(c => c.painted && c.words) && same(painted.shapes.sort(), ['square', 'tall', 'wide']),
+      'every scene paints at every length, in all three shapes of card, the words whole in their column (beside the painting) or below it, the swirl after the caption', paintedReport);
+    check(painted.cards.every(c => c.clear && c.outside === 0),
+      'the painting stays in its panel (its ragged edge included) and never comes near the words: a card without its words is its bare paper all round them', paintedReport);
+    check(painted.cards.every(c => c.cover >= 0.5),
+      'the panel is painted: at least half of it carries paint', paintedReport);
+    const meanOf = s => painted.cards.filter(c => c.scene === s && c.shape === 'wide').map(c => c.mean)[0];
+    check(painted.cards.filter(c => c.scene !== 'scene-forest').every(c => c.mean[2] >= c.mean[0] + 10),
+      'the paintings are in the book\'s paints: Harry Potter\'s night and sea are blue-green', {night: meanOf('scene-night'), sea: meanOf('scene-sea'), forest: meanOf('scene-forest')});
+    check(painted.same && painted.differs && same(painted.darkColours, Q.palette('dusk')) && painted.corner.every(v => v > 180) && !painted.plainTextured && !painted.plainPainted,
+      'a brief always paints the same picture; on a dark palette the scene gets its own light paper; ornament cards are not painted or textured', {corner: painted.corner, dark: painted.darkColours.bg});
+    const sorted = painted.times.slice().sort((a, b) => a - b), median = sorted[Math.floor(sorted.length / 2)];
+    check(median < 300 && sorted.at(-1) < 600, `a painted card takes ${median} ms on this computer (median of ${sorted.length}; slowest ${sorted.at(-1)} ms); the phone is timed separately`, painted.times);
     // A sheet of cards in their books' colours, for the record.
     const bookSheet = await page.evaluate(books => {
       const samples = [['The moon hung low over the castle, and the stars came out one by one.', ''], ['The garden was green and full of flowers and old oak trees.', ''],

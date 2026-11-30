@@ -15,9 +15,13 @@
  * has the book's own colours (`palette: "book"`): paper, ink and paints
  * taken from its cover (coverColours), or, for a book without one, from the
  * typeset cover Home draws for its title (typesetColours). Shuffle never
- * changes them. The caption ends with Pensieve's swirl, in the caption's
- * colour. Everything is drawn here on a canvas, with the reader's own fonts
- * (fonts/): no network, no pictures but the swirl, no state. */
+ * changes them. Night, Green and Sea passages get a watercolour scene
+ * painted beside or above the words (layout "painted", ornament "scene-…"),
+ * and quiet cards two colours bleeding into each other (see "the painter").
+ * The caption ends with Pensieve's swirl, in the caption's colour.
+ * Everything is drawn here on a canvas, with the reader's own fonts
+ * (fonts/): no network, no pictures but the swirl, no state beyond the
+ * paper's texture, made once for each card size. */
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -49,14 +53,19 @@
   const LAYOUTS = ["centered", "framed", "scatter", "band"];
   // Each mood: its palettes, ornaments, layouts and type, best first, and
   // the words that call for it (base forms; "spiders" finds "spider").
+  // A mood with a `scene` is painted first (layout "painted"), on a light
+  // paper of its own when the book's colours aren't there.
   const MOODS = {
     classic: {name: "Classic", palettes: ["parchment", "dusk"], ornaments: ["flourish", "constellation"], layouts: ["framed", "centered"], types: ["classic", "storybook"],
       words: "book read reader word page story letter write wrote written ink library tale pen quill paper poem poetry verse scroll author"},
     night: {name: "Night", palettes: ["midnight", "amethyst"], ornaments: ["moon", "sparkles", "constellation"], layouts: ["scatter", "centered"], types: ["storybook", "classic"],
+      scene: {ornament: "scene-night", palettes: ["dusk", "inkblue"]},
       words: "night moon star dark darkness sky dream sleep asleep owl midnight shadow evening dusk twilight lantern nocturnal moonlight starlight bedtime"},
     forest: {name: "Green", palettes: ["fern", "parchment"], ornaments: ["leaves", "flowers"], layouts: ["band", "framed"], types: ["storybook", "slab"],
+      scene: {ornament: "scene-forest", palettes: ["fern", "parchment"]},
       words: "tree leaf forest wood woods garden flower grass spring moss root branch bloom petal meadow earth green oak willow vine fern blossom bud orchard hedge seed"},
     sea: {name: "Sea", palettes: ["tide", "dusk"], ornaments: ["waves", "raindrops"], layouts: ["band", "centered"], types: ["classic", "storybook"],
+      scene: {ornament: "scene-sea", palettes: ["tide", "dusk"]},
       words: "sea water rain river wave ocean lake storm shore tide sail ship boat island swim salt drown flood stream current harbour harbor beach pool"},
     fire: {name: "Warm", palettes: ["ember", "sunny"], ornaments: ["sun", "embers"], layouts: ["scatter", "framed"], types: ["slab", "storybook"],
       words: "fire flame burn sun sunlight heat candle gold golden warm blaze ember smoke spark torch glow hearth summer hot"},
@@ -79,6 +88,10 @@
   const LEXICON = new Map();
   for (const mood of MOOD_ORDER) for (const w of MOODS[mood].words.split(" ")) if (!LEXICON.has(w)) LEXICON.set(w, mood);
   const ORNAMENT_NAMES = ["sparkles", "moon", "leaves", "flowers", "hearts", "waves", "raindrops", "sun", "embers", "cobweb", "confetti", "flourish", "constellation", "bloom"];
+  // The painted scenes, each only with the "painted" layout (and it only with them).
+  const SCENE_NAMES = MOOD_ORDER.filter(m => MOODS[m].scene).map(m => MOODS[m].scene.ornament);
+  const PAINTED = "painted";
+  const PAINT_MAX = 360;   // a longer passage needs the whole card for its words
   // Quiet cards: "just beautiful", for the feeling or for the words.
   const QUIET = {
     emotional: {palettes: ["parchment", "rose", "dusk"], types: ["storybook", "classic"]},
@@ -251,9 +264,10 @@
     const passage = tidy(text), r = {...reading(passage, opts.note || "", opts.define), book: !!opts.book}, k = Math.max(0, Math.floor(opts.shuffle || 0));
     // A long passage has no room for ornaments scattered round it.
     const fit = (layout, quiet) => (passage.length > 320 && layout === "scatter" ? (quiet ? "centered" : "framed") : layout);
-    const seed = hash(passage);
+    const seed = hash(passage), mood = MOODS[r.scene];
     const first = r.quiet ? quietCard(passage, r, r.quiet, 0, 0, QUIET_LAYOUTS[0], seed, fit)
-      : sceneCard(passage, r, r.scene, MOODS[r.scene].palettes[0], MOODS[r.scene].ornaments[0], fit(MOODS[r.scene].layouts[0]), MOODS[r.scene].types[0], seed, r.why);
+      : mood.scene && passage.length <= PAINT_MAX ? sceneCard(passage, r, r.scene, mood.scene.palettes[0], mood.scene.ornament, PAINTED, mood.types[0], seed, r.why)
+      : sceneCard(passage, r, r.scene, mood.palettes[0], mood.ornaments[0], fit(mood.layouts[0]), mood.types[0], seed, r.why);
     if (!k) return first;
     let previous = first;
     for (let i = 1; i <= k; i++) previous = another(passage, r, previous, i, fit);
@@ -281,9 +295,12 @@
         next = quietCard(passage, r, r.flavour, pick(q.palettes, rnd), pick(q.types, rnd), pick(QUIET_LAYOUTS, rnd), Math.floor(rnd() * 4294967296), fit);
       } else {
         const moodName = own && x < 0.55 ? own : ranked.length && x < (own ? 0.9 : 0.8) ? pick(ranked, rnd) : pick(MOOD_ORDER, rnd);
-        const mood = MOODS[moodName];
-        next = sceneCard(passage, r, moodName, pick(mood.palettes, rnd), pick(mood.ornaments, rnd), fit(pick(LAYOUTS, rnd)), pick(mood.types, rnd),
-          Math.floor(rnd() * 4294967296), moodName === own ? r.why : []);
+        const mood = MOODS[moodName], why = moodName === own ? r.why : [];
+        // A mood with a scene is painted about half the time.
+        if (mood.scene && passage.length <= PAINT_MAX && rnd() < 0.5)
+          next = sceneCard(passage, r, moodName, pick(mood.scene.palettes, rnd), mood.scene.ornament, PAINTED, pick(mood.types, rnd), Math.floor(rnd() * 4294967296), why);
+        else next = sceneCard(passage, r, moodName, pick(mood.palettes, rnd), pick(mood.ornaments, rnd), fit(pick(LAYOUTS, rnd)), pick(mood.types, rnd),
+          Math.floor(rnd() * 4294967296), why);
       }
       // The book's colours stay; then the type is the third thing that can change.
       const changed = (r.book ? ["ornament", "layout", "type"] : ["palette", "ornament", "layout"]).filter(f => next[f] !== previous[f]).length;
@@ -294,7 +311,8 @@
   // A brief of the fixed format, from the rules or (later) an LLM.
   function valid(b) {
     return !!b && typeof b === "object" && !Array.isArray(b) && b.v === 1 && Object.hasOwn(MOODS, b.mood) &&
-      (Object.hasOwn(PALETTES, b.palette) || b.palette === "book") && ORNAMENT_NAMES.includes(b.ornament) && LAYOUTS.includes(b.layout) && Object.hasOwn(TYPES, b.type) &&
+      (Object.hasOwn(PALETTES, b.palette) || b.palette === "book") && Object.hasOwn(TYPES, b.type) &&
+      ((ORNAMENT_NAMES.includes(b.ornament) && LAYOUTS.includes(b.layout)) || (SCENE_NAMES.includes(b.ornament) && b.layout === PAINTED)) &&
       Number.isSafeInteger(b.seed) && b.seed >= 0 && b.seed < 4294967296 &&
       (b.why === undefined || (Array.isArray(b.why) && b.why.length <= 5 && b.why.every(w => typeof w === "string" && w.length <= 40))) &&
       (b.quiet === undefined || Object.hasOwn(QUIET, b.quiet)) && (b.accent === undefined || (typeof b.accent === "string" && /^[a-zß-ɏ]{1,40}$/.test(b.accent)));
@@ -333,10 +351,15 @@
   /* ---------- layout: the card's shape and where the words go ---------- */
   const SHAPES = [{name: "wide", w: 1200, h: 675, max: 80}, {name: "square", w: 1080, h: 1080, max: 72}, {name: "tall", w: 1080, h: 1350, max: 68}];
   const MIN_SIZE = 30;
-  function frameOf(layout, W, H) {
+  function frameOf(layout, W, H, ornament) {
+    // Painted: the words beside the painting on the wide card, below it on the others.
+    if (layout === PAINTED) return W > H ? {x: Math.round(W * 0.085), y: Math.round(H * 0.1), w: Math.round(W * 0.4), h: Math.round(H * 0.8)}
+      : {x: Math.round(W * 0.1), y: Math.round(H * (W === H ? 0.52 : 0.48)), w: Math.round(W * 0.8), h: Math.round(H * (W === H ? 0.41 : 0.45))};
     const side = Math.round(W * (layout === "framed" ? 0.13 : layout === "scatter" ? 0.12 : 0.1));
     const top = Math.round(H * (layout === "band" ? 0.19 : layout === "centered" ? 0.2 : 0.14));
     const bottom = Math.round(H * (layout === "band" ? 0.19 : 0.13));
+    // A bloom needs the right-hand quarter of the card: the words keep left of it.
+    if (ornament === "bloom") return {x: Math.round(W * 0.1), y: top, w: Math.round(W * 0.64), h: H - top - bottom};
     return {x: side, y: top, w: W - 2 * side, h: H - top - bottom};
   }
   function wrap(ctx, text, width) {
@@ -386,7 +409,7 @@
   function layout(ctx, b, card) {
     const type = TYPES[b.type], passage = tidy(card.text);
     const attempt = (shape, size) => {
-      const box = frameOf(b.layout, shape.w, shape.h);
+      const box = frameOf(b.layout, shape.w, shape.h, b.ornament);
       ctx.font = font(type.text, size);
       if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
       const lines = wrap(ctx, passage, box.w), lh = Math.round(size * 1.38);
@@ -396,8 +419,12 @@
       const quote = b.layout === "centered" ? Math.round(size * 1.1) : 0;
       return {shape, box, size, lines, lh, caption, gap, capH, quote, height: quote + lines.length * lh + gap + capH};
     };
+    // Beside a painting the words are set a little smaller, so the picture
+    // leads; rather than very small type a passage moves to a squarer card.
+    const most = shape => (b.layout === PAINTED ? Math.round(shape.max * 0.375) * 2 : shape.max);
+    const least = shape => (b.layout === PAINTED && shape.name !== "tall" ? 36 : MIN_SIZE);
     for (const shape of SHAPES)
-      for (let size = shape.max; size >= MIN_SIZE; size -= 2) { const a = attempt(shape, size); if (a.height <= a.box.h) return place(ctx, b, a, false); }
+      for (let size = most(shape); size >= least(shape); size -= 2) { const a = attempt(shape, size); if (a.height <= a.box.h) return place(ctx, b, a, false); }
     // Too long for any card: the tall card at the smallest size, the passage cut short with "…".
     const a = attempt(SHAPES[2], MIN_SIZE);
     ctx.font = font(type.text, MIN_SIZE);
@@ -418,7 +445,7 @@
   }
   // Where each line goes: the words and caption centred as a block in the frame.
   function place(ctx, b, a, truncated) {
-    const type = TYPES[b.type], left = b.layout === "scatter";
+    const type = TYPES[b.type], left = b.layout === "scatter" || b.layout === PAINTED;
     ctx.font = font(type.text, a.size);
     if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
     const top = Math.round(a.box.y + (a.box.h - a.height) / 2) + a.quote;
@@ -705,33 +732,43 @@
     }
     return drawn;
   }
-  const tint = (hex, a) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(",")},${a})`;
-  // A soft wash that fades to nothing at its edge.
-  function wash(ctx, c, colour, alpha) {
-    const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.r);
-    g.addColorStop(0, tint(colour, alpha)); g.addColorStop(0.55, tint(colour, alpha * 0.75)); g.addColorStop(1, tint(colour, 0));
-    ctx.save(); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  }
-  /* The quiet card's ornament: two colours bleeding into each other in one
-   * corner, a smaller wash in the opposite one, a few drops; each made
-   * smaller until it clears the words. */
+  /* The quiet card's ornament, in watercolour: two colours bleeding into
+   * each other in one corner, a smaller wash in the opposite one, drops
+   * round the first; each made smaller until it clears the words. */
   function blooms(ctx, W, H, keep, P, rnd) {
-    const m = Math.min(W, H), low = rnd() < 0.7, spots = low ? [[1, 1], [0, 0]] : [[0, 1], [1, 0]];
-    let n = 0;
+    // The main bloom on the right (the words keep left of it), low or high; a smaller wash opposite.
+    const m = Math.min(W, H), low = rnd() < 0.7, spots = low ? [[1, 1], [0, 0]] : [[1, 0], [0, 1]];
+    const L = layerOver({x: 0, y: 0, w: W, h: H}, WASH), c1 = toneOf(P.accent, 68, 0.9, 55), c2 = toneOf(P.accent2, 74, 0.8, 45);
+    const blob = (c, n) => Array.from({length: n}, (_, i) => { const a = (i / n) * Math.PI * 2; return [c.x + Math.cos(a) * c.r * (0.8 + rnd() * 0.4), c.y + Math.sin(a) * c.r * (0.8 + rnd() * 0.4), 0.7]; });
+    let n = 0, main = null;
     spots.forEach(([fx, fy], i) => {
-      const cx = fx ? W - m * 0.04 : m * 0.04, cy = fy ? H - m * 0.04 : m * 0.04, sx = fx ? -1 : 1, sy = fy ? -1 : 1;
-      for (let R = m * (i ? 0.24 : 0.42); R >= m * 0.1; R *= 0.88) {
-        const parts = [{x: cx, y: cy, r: R}, {x: cx + sx * R * 0.6, y: cy + sy * R * 0.3, r: R * 0.62}, {x: cx + sx * R * 0.2, y: cy + sy * R * 0.62, r: R * 0.5}];
+      const cx = fx ? W - m * 0.1 : m * 0.06, cy = fy ? H - m * 0.1 : m * 0.08, sx = fx ? -1 : 1, sy = fy ? -1 : 1;
+      for (let R = m * (i ? 0.18 : 0.4); R >= m * 0.08; R *= 0.88) {
+        const parts = i ? [{x: cx, y: cy, r: R}] : [{x: cx, y: cy, r: R}, {x: cx + sx * R * 0.55, y: cy + sy * R * 0.35, r: R * 0.6}];
         if (parts.some(c => overlaps(c, keep))) continue;
-        parts.forEach((c, k) => wash(ctx, c, k === 1 ? P.accent2 : P.accent, (i ? 0.2 : 0.3) * (k ? 0.85 : 1)));
-        for (let d = 0; d < 9; d++) {
-          const a = rnd() * Math.PI * 2, dist = R * (0.95 + rnd() * 0.45), s = {x: cx + Math.cos(a) * dist, y: cy + Math.sin(a) * dist, r: m * (0.003 + rnd() * rnd() * 0.012)};
-          if (s.x < s.r || s.y < s.r || s.x > W - s.r || s.y > H - s.r || overlaps({...s, r: s.r + 3}, keep)) continue;
-          ctx.save(); ctx.globalAlpha = 0.35 + rnd() * 0.35; ctx.fillStyle = rnd() < 0.5 ? P.accent : P.accent2; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-        }
+        parts.forEach((c, k) => wetWash(L.x, blob(c, i ? 7 : 9), i || k ? c2 : c1, {rnd, layers: i ? 24 : k ? 30 : 36, alpha: i ? 0.025 : 0.035, edge: i ? 0.8 : 0.9}));
+        if (!i) main = {x: cx + sx * R * 0.3, y: cy + sy * R * 0.2, R};
         n++; break;
       }
     });
+    if (!n) return 0;
+    // A wash wanders past its shape; wherever it strays toward the words it
+    // is lifted off again: wholly on the area kept clear (and the 3 pixels
+    // that the half-size layer blurs into it), then softly over 15 more.
+    L.x.save(); L.x.globalCompositeOperation = "destination-out";
+    for (const r of keep) {
+      L.x.globalAlpha = 1; L.x.fillRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6);
+      L.x.globalAlpha = 0.5;
+      for (const e of [6, 10, 14, 18]) L.x.fillRect(r.x - e, r.y - e, r.w + 2 * e, r.h + 2 * e);
+    }
+    L.x.restore();
+    granulate(L, 0.3);
+    ctx.save(); ctx.globalCompositeOperation = "multiply"; ctx.drawImage(L.c, 0, 0, W, H); ctx.restore();
+    for (let d = 0; main && d < 26; d++) {
+      const a = rnd() * Math.PI * 2, dist = main.R * (0.9 + rnd() * 0.8), s = {x: main.x + Math.cos(a) * dist, y: main.y + Math.sin(a) * dist * 0.7, r: 0.8 + rnd() * rnd() * 5};
+      if (s.x < s.r || s.y < s.r || s.x > W - s.r || s.y > H - s.r || overlaps({...s, r: s.r + 3}, keep)) continue;
+      ctx.save(); ctx.globalAlpha = 0.25 + rnd() * 0.35; ctx.fillStyle = rnd() < 0.5 ? c1 : c2; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
     return n;
   }
   // The accent word's colour: the palette's accent, darkened toward the ink
@@ -864,6 +901,290 @@
     markTiles.set(colour, t);
     return t;
   }
+  /* ---------- the painter: watercolour ----------
+   * After Tyler Hobbs' layered polygons: a wash is many faint copies of one
+   * shape, each deformed again, so the paint pools at its edges and stays
+   * soft inside. Washes are painted at half size (they are soft anyway) on
+   * layers that cover only the painting, then laid on with "multiply", as
+   * glazes are; branches, waves and the sail are drawn at full size. Lights
+   * (the moon, stars, mist, the glitter on the sea) are lifted out, as a
+   * brush lifts wet paint. The paper's texture and the pigment's grain are
+   * made once (for each card size) from fixed seeds; everything else comes
+   * from the brief's seed, so a brief always paints the same picture. */
+  const WASH = 0.5;
+  const canvasOf = (w, h) => { const c = document.createElement("canvas"); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
+  function gauss(rnd) { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function noise1(seed) {
+    const r = random(seed), n = 512, t = new Float32Array(n);
+    for (let i = 0; i < n; i++) t[i] = r();
+    return x => { const i = Math.floor(x), f = x - i, a = t[((i % n) + n) % n], b = t[(((i + 1) % n) + n) % n]; return a + (b - a) * f * f * (3 - 2 * f); };
+  }
+  function fbm1(seed) {
+    const ns = [0, 1, 2, 3, 4].map(k => noise1(seed + k * 101));
+    return x => { let s = 0, a = 0.5, f = 1, total = 0; for (const n of ns) { s += a * n(x * f); total += a; a *= 0.5; f *= 2.13; } return s / total; };
+  }
+  // A colour at another lightness, its chroma scaled and capped (LCh).
+  function toneOf(hex, L, cMul = 1, cMax = 90) { const [, a, b] = hexLab(hex); return lchHex(L, Math.min(cMax, Math.hypot(a, b) * cMul), Math.atan2(b, a)); }
+  // Of the two paints, the one nearer a hue (radians in LCh): blue for the sky and sea, green for pines.
+  function paintFor(P, hue) {
+    const gap = c => { const [, a, b] = hexLab(c), d = Math.abs(Math.atan2(b, a) - hue) % (2 * Math.PI); return d > Math.PI ? 2 * Math.PI - d : d; };
+    return gap(P.accent) <= gap(P.accent2) ? P.accent : P.accent2;
+  }
+  function deform(pts, depth, rnd) {
+    let p = pts;
+    for (let d = 0; d < depth; d++) {
+      const out = [];
+      for (let i = 0; i < p.length; i++) {
+        const a = p[i], b = p[(i + 1) % p.length], len = Math.hypot(b.x - a.x, b.y - a.y), v = (a.v + b.v) / 2;
+        out.push(a, {x: (a.x + b.x) / 2 + gauss(rnd) * len * v * 0.45, y: (a.y + b.y) / 2 + gauss(rnd) * len * v * 0.45, v: v * (0.55 + rnd() * 0.4)});
+      }
+      p = out;
+    }
+    return p;
+  }
+  function polygon(ctx, s) { ctx.beginPath(); s.forEach((p, j) => (j ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); }
+  // One wash of `colour` over `pts` ([x, y, how far that corner wanders]).
+  function wetWash(ctx, pts, colour, o) {
+    const rnd = o.rnd, layers = o.layers || 32, alpha = o.alpha || 0.045, d2 = o.d2 ?? 3;
+    const base = deform(pts.map(q => ({x: q[0], y: q[1], v: q[2] ?? 0.6})), o.d1 ?? 3, rnd);
+    let mid = base;
+    ctx.save(); ctx.fillStyle = colour; ctx.strokeStyle = colour; ctx.lineWidth = 1.4; ctx.lineJoin = "round";
+    for (let i = 0; i < layers; i++) {
+      if (i % 10 === 0) mid = deform(base, 1, rnd);
+      polygon(ctx, deform(mid, d2, rnd)); ctx.globalAlpha = alpha; ctx.fill();
+      if (o.edge && i % 2 === 0) { ctx.globalAlpha = alpha * o.edge; ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+  // A layer over the region R ({x, y, w, h}) of the card at scale k, drawn on in the card's coordinates.
+  function layerOver(R, k) {
+    const c = canvasOf(R.w * k, R.h * k), x = c.getContext("2d");
+    x.setTransform(k, 0, 0, k, -R.x * k, -R.y * k);
+    return {c, x, R, k};
+  }
+  // Layer L laid on `dst`, a layer over the same region (any scale).
+  function glaze(dst, L, op = "multiply") {
+    const d = dst.x;
+    d.save(); d.setTransform(1, 0, 0, 1, 0, 0); d.globalCompositeOperation = op; d.imageSmoothingEnabled = true; d.imageSmoothingQuality = "high";
+    d.drawImage(L.c, 0, 0, dst.c.width, dst.c.height); d.restore();
+  }
+  let grainTile = null;
+  // Pigment settling in the paper's grain, only where the layer has paint.
+  function granulate(L, a) {
+    if (!grainTile) {
+      const c = canvasOf(256, 256), x = c.getContext("2d"), img = x.createImageData(256, 256), r = random(0x5eed);
+      for (let i = 0; i < img.data.length; i += 4) if (r() < 0.16) { img.data[i] = 30; img.data[i + 1] = 25; img.data[i + 2] = 20; img.data[i + 3] = 40 + r() * 150; }
+      x.putImageData(img, 0, 0); grainTile = c;
+    }
+    const x = L.x;
+    x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "source-atop"; x.globalAlpha = a;
+    x.fillStyle = x.createPattern(grainTile, "repeat"); x.fillRect(0, 0, L.c.width, L.c.height); x.restore();
+  }
+  const papers = new Map();
+  // The paper: soft blotches, fine grain and fibres, at half size, once for each card size.
+  function paperFor(W, H) {
+    const key = `${W}x${H}`;
+    if (papers.has(key)) return papers.get(key);
+    const w = Math.ceil(W / 2), h = Math.ceil(H / 2), c = canvasOf(w, h), x = c.getContext("2d", {willReadFrequently: true}), r = random(0x9a9e7);
+    x.fillStyle = "#fff"; x.fillRect(0, 0, w, h);
+    for (const [sw, a] of [[18, 0.1], [70, 0.08], [260, 0.06]]) {
+      const sh = Math.max(2, Math.round((sw * h) / w)), s = canvasOf(sw, sh), sx = s.getContext("2d"), id = sx.createImageData(sw, sh);
+      for (let i = 0; i < id.data.length; i += 4) { const v = Math.round(255 * (0.7 + 0.3 * r())); id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; }
+      sx.putImageData(id, 0, 0); x.globalAlpha = a; x.globalCompositeOperation = "multiply"; x.drawImage(s, 0, 0, w, h);
+    }
+    x.globalAlpha = 1; x.globalCompositeOperation = "source-over";
+    const id = x.getImageData(0, 0, w, h), d = id.data;
+    for (let i = 0; i < d.length; i += 4) { const g = (r() - 0.5) * 10; d[i] += g; d[i + 1] += g; d[i + 2] += g; }
+    x.putImageData(id, 0, 0);
+    x.globalCompositeOperation = "multiply"; x.strokeStyle = "rgba(60,50,40,0.05)"; x.lineWidth = 0.5;
+    for (let i = 0; i < 260; i++) {
+      const px = r() * w, py = r() * h, a = r() * 7, l = 3 + r() * 8;
+      x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + Math.cos(a) * l * 0.5 + gauss(r) * 1.5, py + Math.sin(a) * l * 0.5 + gauss(r) * 1.5, px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke();
+    }
+    papers.set(key, c);
+    return c;
+  }
+  function liftDisc(ctx, x, y, rad, a, soft = 0.9) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(soft, `rgba(0,0,0,${a})`); g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.save(); ctx.globalCompositeOperation = "destination-out"; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+  // A row of soft ellipses lifted out: mist lying along a valley.
+  function liftMist(ctx, y, h, x0, x1, a, rnd) {
+    ctx.save(); ctx.globalCompositeOperation = "destination-out";
+    for (let i = 0, n = 9; i < n; i++) {
+      const x = x0 + ((x1 - x0) * (i + rnd())) / n, rx = ((x1 - x0) / n) * (1.2 + rnd()), ry = h * (0.6 + rnd() * 0.8), yy = y + gauss(rnd) * h * 0.3;
+      ctx.save(); ctx.translate(x, yy); ctx.scale(rx / ry, 1);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, ry);
+      g.addColorStop(0, `rgba(0,0,0,${a * (0.6 + rnd() * 0.4)})`); g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, ry, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+    ctx.restore();
+  }
+  // A bare tree: a leader and side branches, each thinner, leaning up. The
+  // strokes are gathered by width and drawn together (a few strokes, not thousands).
+  function bareTree(ctx, x, y, h, ink, rnd) {
+    const strokes = new Map(), up = -Math.PI / 2;
+    const add = (w, alpha, seg) => { const key = `${Math.max(0.6, Math.round(w * 2) / 2)}|${alpha}`; if (!strokes.has(key)) strokes.set(key, []); strokes.get(key).push(seg); };
+    const branch = (x, y, len, ang, w, depth) => {
+      if (depth <= 0 || len < 2.5) return;
+      const x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len, cx = (x + x2) / 2 + gauss(rnd) * len * 0.1, cy = (y + y2) / 2 + gauss(rnd) * len * 0.1;
+      add(w, 1, [x, y, cx, cy, x2, y2]);
+      if (w > 2.5) add(w * 0.4, 0.35, [x + w * 0.4, y, cx + w * 0.5, cy, x2 + w * 0.3, y2]);   // the lit side of a thick limb
+      const lead = ang + gauss(rnd) * 0.14;
+      branch(x2, y2, len * (0.74 + rnd() * 0.1), lead + (up - lead) * 0.08, w * 0.7, depth - 1);
+      const sides = depth > 3 && rnd() < 0.35 ? 2 : 1;
+      for (let i = 0; i < sides; i++) {
+        const sgn = (i === 0) === (rnd() < 0.5) ? 1 : -1, a = ang + sgn * (0.45 + rnd() * 0.45);
+        branch(x2, y2, len * (0.55 + rnd() * 0.15), a + (up - a) * 0.1, w * 0.55, depth - 1 - (rnd() < 0.3 ? 1 : 0));
+      }
+    };
+    branch(x, y, h * 0.34, up + gauss(rnd) * 0.05, h * 0.035, 9);
+    ctx.save(); ctx.strokeStyle = ink; ctx.lineCap = "round";
+    for (const [key, segs] of strokes) {
+      const [w, alpha] = key.split("|").map(Number);
+      ctx.lineWidth = w; ctx.globalAlpha = 0.88 * alpha; ctx.beginPath();
+      for (const s of segs) { ctx.moveTo(s[0], s[1]); ctx.quadraticCurveTo(s[2], s[3], s[4], s[5]); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // A pine's outline, tier on tier, wider below.
+  function pine(x, base, h, w, rnd) {
+    const tiers = 6 + Math.floor(rnd() * 4), L = [], R = [];
+    for (let i = 1; i <= tiers; i++) {
+      const t = i / tiers, y = base - h + h * t * 0.92, half = w * 0.5 * t * (0.75 + rnd() * 0.35);
+      L.push([x - half, y, 0.18], [x - half * 0.38, y - (h / tiers) * 0.28, 0.12]);
+      R.push([x + half * 0.38, y - (h / tiers) * 0.28, 0.12], [x + half, y, 0.18]);
+    }
+    return [[x, base - h, 0.05], ...R, [x + w * 0.04, base, 0.05], [x - w * 0.04, base, 0.05], ...L.reverse()];
+  }
+  // A line of hills across the painting, from noise.
+  function ridge(B, y0, amp, seed, freq) {
+    const f = fbm1(seed), pts = [[B.x0 - 30, B.y1 + 40, 0.1]];
+    for (let i = 0, n = 26; i <= n; i++) pts.push([B.x0 - 30 + ((B.w + 60) * i) / n, y0 - amp * (f(((i * freq) / n) * 4) - 0.35) * 2, 0.22]);
+    pts.push([B.x1 + 30, B.y1 + 40, 0.1]);
+    return pts;
+  }
+  /* The scenes. Each paints the panel B ({x0, y0, x1, y1, w, h}) on S, a
+   * full-size layer over it, in the card's paints. */
+  function nightScene(S, B, P, rnd) {
+    const base = paintFor(P, 4.6), glow = P.accent, sky = layerOver(S.R, WASH), size = Math.sqrt(B.w * B.h);
+    wetWash(sky.x, [[B.x0 - 60, B.y0 - 60, 0.2], [B.x1 + 60, B.y0 - 60, 0.2], [B.x1 + 60, B.y0 + B.h * 0.5, 0.7], [B.x0 - 60, B.y0 + B.h * 0.58, 0.7]], toneOf(base, 30, 1.1, 50), {rnd, layers: 34, alpha: 0.055});
+    wetWash(sky.x, [[B.x0 - 60, B.y0 + B.h * 0.25, 0.5], [B.x1 + 60, B.y0 + B.h * 0.2, 0.5], [B.x1 + 60, B.y0 + B.h * 0.72, 0.6], [B.x0 - 60, B.y0 + B.h * 0.75, 0.6]], toneOf(mixLab(base, glow, 0.45), 55, 1, 45), {rnd, layers: 26, alpha: 0.04});
+    granulate(sky, 0.35); glaze(S, sky);
+    // The moon and stars lifted out of the sky, at full size so their edges stay crisp.
+    const mx = B.x0 + B.w * (0.55 + rnd() * 0.25), my = B.y0 + B.h * (0.2 + rnd() * 0.08), mr = size * 0.07;
+    liftDisc(S.x, mx, my, mr * 3.2, 0.35, 0.1); liftDisc(S.x, mx, my, mr, 1, 0.86);
+    for (let i = 0, n = Math.round((70 * B.w * B.h) / 310000); i < n; i++) {
+      const sx = B.x0 + rnd() * B.w, sy = B.y0 + rnd() * B.h * 0.5;
+      if (Math.hypot(sx - mx, sy - my) < mr * 2) continue;
+      liftDisc(S.x, sx, sy, 0.8 + rnd() * rnd() * 2.6, 0.9, 0.5);
+    }
+    S.x.save(); S.x.globalAlpha = 0.18; S.x.fillStyle = toneOf(glow, 80, 0.8, 40); S.x.beginPath(); S.x.arc(mx, my, mr * 0.98, 0, Math.PI * 2); S.x.fill(); S.x.restore();
+    [[0.6, 0.06, 56, 0.55, 0.04], [0.7, 0.07, 41, 0.7, 0.05], [0.82, 0.06, 24, 0.6, 0.06]].forEach(([yy, amp, Lv, cm, al], k) => {
+      const L = layerOver(S.R, WASH);
+      wetWash(L.x, ridge(B, B.y0 + B.h * yy, B.h * amp, 31 + k * 7 + Math.floor(rnd() * 99), 1.2 + k * 0.4), toneOf(k === 2 ? mixLab(base, P.ink, 0.5) : base, Lv, cm, 40), {rnd, layers: 26, alpha: al, d1: 2, d2: 2, edge: 0.7});
+      granulate(L, 0.3); glaze(S, L);
+      if (k < 2) liftMist(S.x, B.y0 + B.h * (yy + 0.07), B.h * 0.05, B.x0 - 40, B.x1 + 40, 0.5, rnd);
+    });
+    const ty = B.y0 + B.h * 0.84, n = 2 + Math.floor(rnd() * 2) + (B.w > B.h * 1.4 ? 1 : 0);
+    for (let i = 0; i < n; i++) bareTree(S.x, B.x0 + B.w * (0.12 + (0.76 * (i + rnd() * 0.6)) / n), ty + rnd() * B.h * 0.05, B.h * (0.5 + rnd() * 0.25), P.ink, rnd);
+  }
+  function forestScene(S, B, P, rnd) {
+    const green = paintFor(P, 2.4), skyPaint = paintFor(P, 4.2), L0 = layerOver(S.R, WASH), wide = Math.max(0.85, B.w / B.h);
+    wetWash(L0.x, [[B.x0 - 60, B.y0 - 60, 0.2], [B.x1 + 60, B.y0 - 60, 0.2], [B.x1 + 60, B.y0 + B.h * 0.55, 0.6], [B.x0 - 60, B.y0 + B.h * 0.6, 0.6]], toneOf(skyPaint, 82, 0.45, 30), {rnd, layers: 26, alpha: 0.05});
+    wetWash(L0.x, [[B.x0 + B.w * 0.2, B.y0 + B.h * 0.2, 0.6], [B.x1, B.y0 + B.h * 0.15, 0.6], [B.x1, B.y0 + B.h * 0.5, 0.6], [B.x0 + B.w * 0.3, B.y0 + B.h * 0.55, 0.6]], toneOf(P.accent, 82, 0.7, 45), {rnd, layers: 18, alpha: 0.04});
+    granulate(L0, 0.25); glaze(S, L0);
+    // Rows of pines, paler and smaller further off, mist between them.
+    [[0.5, 74, 0.45, 0.3], [0.62, 60, 0.6, 0.42], [0.76, 46, 0.75, 0.55], [0.92, 30, 0.8, 0.7]].forEach(([yy, Lv, cm, hh], k) => {
+      const L = layerOver(S.R, WASH), col = toneOf(k === 3 ? mixLab(green, P.ink, 0.35) : green, Lv, cm, 45), baseY = B.y0 + B.h * yy, count = Math.round((7 + k * 2) * wide);
+      wetWash(L.x, [[B.x0 - 40, baseY - B.h * 0.03, 0.15], [B.x1 + 40, baseY - B.h * 0.04, 0.15], [B.x1 + 40, B.y1 + 50, 0.1], [B.x0 - 40, B.y1 + 50, 0.1]], col, {rnd, layers: 14, alpha: 0.06, d1: 2, d2: 2});
+      for (let i = 0; i < count; i++) {
+        const x = B.x0 - 20 + ((B.w + 40) * (i + rnd() * 0.8)) / count, h = B.h * hh * (0.55 + rnd() * 0.5), w = h * (0.32 + rnd() * 0.1);
+        wetWash(L.x, pine(x, baseY + rnd() * B.h * 0.03, h, w, rnd), col, {rnd, layers: 8, alpha: 0.12, d1: 1, d2: 2, edge: 0.6});
+      }
+      granulate(L, 0.3); glaze(S, L);
+      if (k < 3) liftMist(S.x, baseY + B.h * 0.02, B.h * 0.045, B.x0 - 40, B.x1 + 40, 0.45, rnd);
+    });
+    // Light falling through the trees.
+    S.x.save(); S.x.globalCompositeOperation = "destination-out";
+    for (let i = 0; i < 3; i++) {
+      const x = B.x0 + B.w * (0.3 + rnd() * 0.5), w0 = B.w * 0.03, w1 = B.w * 0.1, g = S.x.createLinearGradient(0, B.y0, 0, B.y1);
+      g.addColorStop(0, "rgba(0,0,0,0.25)"); g.addColorStop(1, "rgba(0,0,0,0)");
+      S.x.fillStyle = g; S.x.beginPath(); S.x.moveTo(x - w0, B.y0); S.x.lineTo(x + w0, B.y0); S.x.lineTo(x + w1 - B.w * 0.12, B.y1); S.x.lineTo(x - w1 - B.w * 0.12, B.y1); S.x.fill();
+    }
+    S.x.restore();
+  }
+  function seaScene(S, B, P, rnd) {
+    const blue = paintFor(P, 4.5), hz = B.y0 + B.h * (0.5 + rnd() * 0.08), L0 = layerOver(S.R, WASH), size = Math.sqrt(B.w * B.h);
+    wetWash(L0.x, [[B.x0 - 60, B.y0 - 60, 0.2], [B.x1 + 60, B.y0 - 60, 0.2], [B.x1 + 60, hz - B.h * 0.12, 0.5], [B.x0 - 60, hz - B.h * 0.1, 0.5]], toneOf(blue, 72, 0.5, 35), {rnd, layers: 28, alpha: 0.045});
+    wetWash(L0.x, [[B.x0 - 60, hz - B.h * 0.2, 0.5], [B.x1 + 60, hz - B.h * 0.24, 0.5], [B.x1 + 60, hz + 4, 0.05], [B.x0 - 60, hz + 4, 0.05]], toneOf(P.accent, 76, 0.8, 50), {rnd, layers: 22, alpha: 0.045, d1: 2});
+    granulate(L0, 0.25);
+    // Clouds lifted out of the wet sky.
+    for (let i = 0; i < 5; i++) {
+      const cx = B.x0 + rnd() * B.w, cy = B.y0 + B.h * (0.1 + rnd() * 0.25);
+      for (let j = 0; j < 4; j++) liftDisc(L0.x, cx + gauss(rnd) * B.w * 0.05, cy + gauss(rnd) * B.h * 0.015, B.h * (0.04 + rnd() * 0.04), 0.35, 0.2);
+    }
+    glaze(S, L0);
+    const sx = B.x0 + B.w * (0.3 + rnd() * 0.4), sr = size * 0.065, sy = hz - sr * 0.9;
+    liftDisc(S.x, sx, sy, sr * 2.8, 0.3, 0.1); liftDisc(S.x, sx, sy, sr, 1, 0.85);
+    S.x.save(); S.x.globalAlpha = 0.22; S.x.fillStyle = toneOf(P.accent, 78, 0.9, 50); S.x.beginPath(); S.x.arc(sx, sy, sr * 0.98, 0, Math.PI * 2); S.x.fill(); S.x.restore();
+    const L1 = layerOver(S.R, WASH);
+    wetWash(L1.x, [[B.x0 - 60, hz, 0.02], [B.x1 + 60, hz, 0.02], [B.x1 + 60, B.y1 + 60, 0.3], [B.x0 - 60, B.y1 + 60, 0.3]], toneOf(blue, 50, 0.9, 50), {rnd, layers: 26, alpha: 0.05, d1: 2, d2: 2});
+    wetWash(L1.x, [[B.x0 - 60, hz + B.h * 0.18, 0.4], [B.x1 + 60, hz + B.h * 0.14, 0.4], [B.x1 + 60, B.y1 + 60, 0.3], [B.x0 - 60, B.y1 + 60, 0.3]], toneOf(blue, 36, 0.9, 50), {rnd, layers: 22, alpha: 0.05, d1: 2, d2: 2});
+    granulate(L1, 0.3); glaze(S, L1);
+    // Glitter on the water below the sun.
+    S.x.save(); S.x.globalCompositeOperation = "destination-out";
+    for (let i = 0; i < 90; i++) {
+      const t = rnd(), y = hz + 3 + t * t * (B.y1 - hz), w = (4 + t * 30) * (0.5 + rnd()), x = sx + gauss(rnd) * (sr * 0.6 + t * B.w * 0.08);
+      S.x.globalAlpha = 0.5 + rnd() * 0.4; S.x.fillRect(x - w / 2, y, w, 1 + t * 2.5);
+    }
+    S.x.restore();
+    // Dry-brush strokes for the waves, nearer ones bolder.
+    const nz = noise1(Math.floor(rnd() * 1e6));
+    S.x.save(); S.x.strokeStyle = toneOf(blue, 26, 0.9, 40); S.x.lineCap = "round";
+    for (let i = 0; i < 70; i++) {
+      const t = rnd(), y = hz + 6 + t * t * (B.y1 - hz - 6), x = B.x0 + rnd() * B.w, len = 8 + t * 70 * (0.4 + rnd());
+      S.x.globalAlpha = 0.25 + 0.35 * t; S.x.lineWidth = 0.8 + t * 2.4; S.x.beginPath();
+      for (let k = 0; k <= 8; k++) {
+        const xx = x + (len * k) / 8, yy = y + Math.sin((k / 8) * Math.PI) * -1.5 * (1 + t);
+        if (nz(xx * 0.08 + y) < 0.35 || !k) S.x.moveTo(xx, yy); else S.x.lineTo(xx, yy);
+      }
+      S.x.stroke();
+    }
+    // A distant sail and two birds.
+    const bx = B.x0 + B.w * (rnd() < 0.5 ? 0.18 + rnd() * 0.12 : 0.68 + rnd() * 0.12), bs = size * 0.065;
+    S.x.globalAlpha = 0.85; S.x.fillStyle = P.ink;
+    S.x.beginPath(); S.x.moveTo(bx, hz - 2); S.x.lineTo(bx, hz - bs); S.x.lineTo(bx + bs * 0.55, hz - 3); S.x.closePath(); S.x.fill();
+    S.x.beginPath(); S.x.moveTo(bx - bs * 0.35, hz - 1); S.x.lineTo(bx + bs * 0.65, hz - 1); S.x.lineTo(bx + bs * 0.5, hz + bs * 0.12); S.x.lineTo(bx - bs * 0.2, hz + bs * 0.12); S.x.closePath(); S.x.fill();
+    S.x.lineWidth = 1.6; S.x.strokeStyle = P.ink; S.x.globalAlpha = 0.7;
+    for (let i = 0; i < 2; i++) {
+      const x = B.x0 + B.w * (0.5 + rnd() * 0.35), y = B.y0 + B.h * (0.12 + rnd() * 0.15), s = 7 + rnd() * 5;
+      S.x.beginPath(); S.x.moveTo(x - s, y - s * 0.3); S.x.quadraticCurveTo(x - s * 0.4, y - s * 0.6, x, y); S.x.quadraticCurveTo(x + s * 0.4, y - s * 0.6, x + s, y - s * 0.3); S.x.stroke();
+    }
+    S.x.restore();
+  }
+  const SCENE_PAINTERS = {"scene-night": nightScene, "scene-forest": forestScene, "scene-sea": seaScene};
+  // Where the painting goes: right of the words on the wide card, above them on the others.
+  function panelOf(W, H) {
+    const m = Math.round(Math.min(W, H) * 0.05);
+    const B = W > H ? {x0: Math.round(W * 0.545), y0: m, x1: W - m, y1: H - m} : {x0: m, y0: m, x1: W - m, y1: Math.round(H * (W === H ? 0.46 : 0.42))};
+    return {...B, w: B.x1 - B.x0, h: B.y1 - B.y0};
+  }
+  // The scene, its edges left ragged as a wash leaves them, glazed onto the card.
+  function paintScene(ctx, b, P, B, rnd) {
+    const pad = 30, R = {x: B.x0 - pad, y: B.y0 - pad, w: B.w + 2 * pad, h: B.h + 2 * pad};
+    R.w += R.w % 2; R.h += R.h % 2;   // even, so the half-size layers line up
+    const S = layerOver(R, 1);
+    SCENE_PAINTERS[b.ornament](S, B, P, rnd);
+    const M = layerOver(R, WASH);
+    wetWash(M.x, [[B.x0, B.y0, 0.07], [B.x0 + B.w / 2, B.y0, 0.05], [B.x1, B.y0, 0.05], [B.x1, B.y0 + B.h / 2, 0.05], [B.x1, B.y1, 0.05], [B.x0 + B.w / 2, B.y1, 0.05], [B.x0, B.y1, 0.07], [B.x0, B.y0 + B.h / 2, 0.08]],
+      "#000", {rnd, layers: 26, alpha: 0.12, d1: 2, d2: 3});
+    glaze(S, M, "destination-in");
+    ctx.save(); ctx.globalCompositeOperation = "multiply"; ctx.drawImage(S.c, R.x, R.y); ctx.restore();
+    return R;
+  }
   function background(ctx, W, H, P, rnd) {
     const g = ctx.createLinearGradient(0, 0, W, H);
     g.addColorStop(0, P.bg); g.addColorStop(1, P.bg2);
@@ -881,15 +1202,21 @@
    * `opts.ornaments` or `opts.mark` false leaves those out. */
   function draw(canvas, b, card, opts = {}) {
     if (!valid(b)) b = brief(card.text);
-    const ctx = canvas.getContext("2d"), P = paletteOf(b, card.colours), type = TYPES[b.type], orn = ORNAMENTS[b.ornament];
+    const ctx = canvas.getContext("2d"), painted = b.layout === PAINTED, type = TYPES[b.type], orn = ORNAMENTS[b.ornament];
+    let P = paletteOf(b, card.colours);
+    // Watercolour needs light paper: a dark palette gives way to the scene's own.
+    if (painted && luminance(P.bg) < 0.4) P = PALETTES[MOODS[b.mood].scene?.palettes[0] || "parchment"];
     const geo = layout(ctx, b, card);
     canvas.width = geo.width; canvas.height = geo.height;
     const W = geo.width, H = geo.height, m = Math.min(W, H), rnd = random(b.seed);
     background(ctx, W, H, P, rnd);
     const pad = m * 0.035;
     const keep = [{x: geo.block.x - pad, y: geo.block.y - pad, w: geo.block.w + 2 * pad, h: geo.block.h + 2 * pad}];
-    let ornaments = 0;
-    if (opts.ornaments !== false) ornaments = decorate(ctx, W, H, b, P, orn, keep, rnd, m);
+    let ornaments = 0, panel = null;
+    if (opts.ornaments !== false) {
+      if (painted) { panel = panelOf(W, H); paintScene(ctx, b, P, panel, rnd); ornaments = 1; }
+      else ornaments = decorate(ctx, W, H, b, P, orn, keep, rnd, m);
+    }
     let accented = 0, marked = false;
     if (opts.words !== false) accented = lettering(ctx, W, b, P, type, geo);
     if (opts.words !== false && opts.mark !== false) {
@@ -899,7 +1226,10 @@
         ctx.drawImage(tile, geo.mark.x, geo.mark.y, geo.mark.size, geo.mark.size); ctx.restore(); marked = true;
       }
     }
-    return {...geo, ornaments, accented, marked, colours: {...P}, brief: b, keep};
+    // A watercolour card is on textured paper, words and all.
+    const textured = painted || !!orn?.bloom;
+    if (textured) { ctx.save(); ctx.globalCompositeOperation = "multiply"; ctx.drawImage(paperFor(W, H), 0, 0, W, H); ctx.restore(); }
+    return {...geo, ornaments, accented, marked, colours: {...P}, brief: b, keep, painted, panel, textured};
   }
   function decorate(ctx, W, H, b, P, orn, keep, rnd, m) {
     let ornaments = 0;
@@ -958,7 +1288,7 @@
       ctx.save(); ctx.fillStyle = P.accent2; ctx.globalAlpha = 0.9; ctx.font = font(TYPES.storybook.text.map((v, i) => (i === 1 ? "normal" : v)), geo.size * 2.6);
       if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
       ctx.textBaseline = "alphabetic"; ctx.textAlign = "center";
-      ctx.fillText("“", W / 2, geo.text.y - geo.quote * 0.05 + geo.size * 0.35); ctx.restore();
+      ctx.fillText("“", geo.box.x + geo.box.w / 2, geo.text.y - geo.quote * 0.05 + geo.size * 0.35); ctx.restore();
     }
     ctx.save(); ctx.fillStyle = P.ink; ctx.textBaseline = "top"; ctx.textAlign = "left"; ctx.font = font(type.text, geo.size);
     if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
@@ -981,7 +1311,7 @@
     ctx.restore();
     const c = geo.caption;
     ctx.save(); ctx.strokeStyle = P.accent; ctx.lineWidth = 2.5; ctx.lineCap = "round";
-    const ruleW = Math.min(64, c.w * 0.5), ruleX = b.layout === "scatter" ? c.x : W / 2 - ruleW / 2, ruleY = c.y - geo.size * 0.45;
+    const ruleW = Math.min(64, c.w * 0.5), ruleX = b.layout === "scatter" || b.layout === PAINTED ? c.x : geo.box.x + geo.box.w / 2 - ruleW / 2, ruleY = c.y - geo.size * 0.45;
     ctx.beginPath(); ctx.moveTo(ruleX, ruleY); ctx.lineTo(ruleX + ruleW, ruleY); ctx.stroke(); ctx.restore();
     ctx.save(); ctx.fillStyle = P.muted; ctx.textBaseline = "top"; ctx.textAlign = "left"; setCaption(ctx, type, c.size);
     ctx.fillText(c.text, c.x, c.y); ctx.restore();
@@ -991,5 +1321,6 @@
   return {brief, score, valid, label, alt, ready, layout, draw, tidy, forms, coverColours, typesetColours, typesetTone, validColours,
     accentInk: p => accentInk(typeof p === "string" ? PALETTES[p] : p), palette: name => ({...PALETTES[name]}), QUIET: Object.keys(QUIET),
     PALETTES: Object.keys(PALETTES), ORNAMENTS: ORNAMENT_NAMES.slice(), LAYOUTS: LAYOUTS.slice(), TYPES: Object.keys(TYPES), MOODS: MOOD_ORDER.slice(),
+    SCENES: SCENE_NAMES.slice(), PAINTED, PAINT_MAX,
     moodName: m => MOODS[m]?.name || ""};
 });
