@@ -22,8 +22,9 @@ const server=http.createServer((req,res)=>{
   if(name==='package.opf')return res.end('<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Annotation rendering fixture</dc:title></metadata><manifest><item id="a" href="chapter.xhtml" media-type="application/xhtml+xml"/><item id="b" href="next.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>');
   return res.end('<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Rendering</title></head><body>'+chapter+'</body></html>');
  }
- const file=path.resolve(root,'.'+url.pathname);if(!file.startsWith(root+path.sep)||!fs.existsSync(file)){res.writeHead(404);return res.end();}
- res.setHeader('Content-Type',{'.html':'text/html','.js':'text/javascript','.css':'text/css','.ttf':'font/ttf'}[path.extname(file)]||'application/octet-stream');fs.createReadStream(file).pipe(res);
+ let rel=url.pathname;try{rel=decodeURIComponent(rel)}catch(_){}
+ const file=path.resolve(root,'.'+rel);if(!file.startsWith(root+path.sep)||!fs.existsSync(file)){res.writeHead(404);return res.end();}
+ res.setHeader('Content-Type',{'.html':'text/html','.js':'text/javascript','.css':'text/css','.ttf':'font/ttf','.xhtml':'application/xhtml+xml','.xml':'application/xml','.opf':'application/oebps-package+xml','.ncx':'application/x-dtbncx+xml','.json':'application/json','.jpg':'image/jpeg','.png':'image/png'}[path.extname(file)]||'application/octet-stream');fs.createReadStream(file).pipe(res);
 });
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:'/home/technothelon/.cache/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-linux64/chrome-headless-shell',args:['--no-sandbox']});try{
 for(const shell of ['HP-Library','original-theme']){
@@ -86,6 +87,39 @@ for(const shell of ['HP-Library','original-theme']){
     return {status:result.status,current,ready:frame._readerReady,writes:annotationWrites,before:cancelWritesBefore,unchanged:highlights.filter(h=>h.ch===1).every(h=>h.start===0&&!h.unplaced&&h.note==='preserve')};
   });
   check(cancelled.status==='cancelled'&&cancelled.current===0&&!cancelled.ready&&cancelled.writes===cancelled.before&&cancelled.unchanged,`${shell}/${flow}: cancelled navigation never reveals a partially painted chapter or saves stale corrections`,cancelled);
+  await p.close();
+ }
+ // The HP stylesheet's drop cap is the first paragraph's own first span. A
+ // highlight inside that paragraph must keep body size and never float.
+ for(const flow of ['scroll','paged']){
+  const p=await browser.newPage({viewport:{width:412,height:732}});const pageErrors=[];p.on('pageerror',e=>pageErrors.push(String(e)));
+  await p.addInitScript(flow=>localStorage.setItem('hp:harry-potter-and-the-sorcerer-s-stone:flow',flow),flow);
+  await p.goto(`http://127.0.0.1:${server.address().port}/${shell}/reader.html?book=harry-potter-and-the-sorcerer-s-stone&root=/HP-Library/books/`);
+  await p.waitForFunction(()=>curFrame()?._readerReady&&!activeNavigation,null,{timeout:60000});
+  await p.evaluate(()=>{
+    const ch=spine.findIndex(h=>/content12\.xhtml$/.test(h));window.dropcapChapter=ch;
+    window.dropcapMark=(id,quote,note)=>({id,ch,pid:'document',start:0,end:2,anchorQuote:quote,text:quote,color:'hl-y',...(note?{note}:{})});
+    window.dropcapMeasure=id=>{
+      const d=curFrame().contentDocument,w=d.defaultView,style=n=>w.getComputedStyle(n),size=n=>parseFloat(style(n).fontSize);
+      const para=d.querySelector('p.dropcap-parent'),cap=para.firstElementChild,base=size(para);
+      return {enhanced:d.body.classList.contains('hp-enhanced'),cap:{text:cap.textContent,float:style(cap).float,ratio:+(size(cap)/base).toFixed(2)},
+        spans:[...d.querySelectorAll(`[data-hn-id="${id}"]`)].map(n=>({text:n.textContent,float:style(n).float,ratio:+(size(n)/base).toFixed(2),firstElement:n.parentNode.firstElementChild===n,inCap:cap.contains(n)}))};
+    };
+    // As on the phone: a note on "Flying lessons", mid-way through the first paragraph.
+    highlights.push(dropcapMark('dc-inside','Flying lessons would be starting','test note'));
+    saveHighlights();loadChapter(dropcapChapter);
+  });
+  await p.waitForFunction(()=>current===dropcapChapter&&curFrame()?._readerReady&&!activeNavigation,null,{timeout:60000});
+  let r=await p.evaluate(()=>dropcapMeasure('dc-inside'));
+  check(r.enhanced&&r.cap.text==='H'&&r.cap.float==='left'&&r.cap.ratio>2.5,`${shell}/${flow}: the chapter's first letter is still the drop cap`,r);
+  check(r.spans.length>0&&r.spans.some(x=>x.firstElement)&&r.spans.every(x=>x.float==='none'&&x.ratio===1),`${shell}/${flow}: a highlight in the drop-cap paragraph keeps body size and does not float`,r);
+  r=await p.evaluate(async()=>{
+    const d=curFrame().contentDocument;
+    highlights.push(dropcapMark('dc-letter','Harry had never believed'));saveHighlights();
+    await renderHighlights(d);return dropcapMeasure('dc-letter');
+  });
+  check(r.cap.float==='left'&&r.cap.ratio>2.5&&r.spans.some(x=>x.inCap&&x.text==='H')&&r.spans.some(x=>!x.inCap)&&r.spans.every(x=>x.float==='none'&&(x.inCap||x.ratio===1)),`${shell}/${flow}: a highlight over the drop cap keeps the big letter and normal-size text`,r);
+  check(!pageErrors.length,`${shell}/${flow}: drop-cap chapter loads without page errors`,pageErrors);
   await p.close();
  }
 }

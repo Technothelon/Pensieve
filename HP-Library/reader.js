@@ -2052,7 +2052,9 @@ const READER_CSS = `
   /* split rules: engines without :has support drop only the second rule */
   body > p.s3 { ${CHAPTER_TYPO} }
   body > p:has(span[role="heading"]) { ${CHAPTER_TYPO} }
-  .dropcap-parent span:first-child {
+  /* Only the paragraph's own first span is the drop cap. A highlight,
+     search mark or other span nested in the text must not become one. */
+  .dropcap-parent > span:first-child:not(.hp-hl) {
     float: left; font-size: 3.1em; line-height: .82; padding: .02em .07em 0 0;
     font-family: "HarryPotterFawkes-Regular", Georgia, serif;
   }
