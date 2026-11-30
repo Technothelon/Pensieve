@@ -18,6 +18,8 @@ const chapter = `<!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml"><head
 // saves whole words (104 characters) and leaves the native selection at 100;
 // after a colour choice it re-selects the saved range, so it reads 104.
 const SNAPPED_100 = 104;
+let fixtureMeta = null;
+const served = [];
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://localhost');
   if (u.pathname.startsWith('/__selection/book/')) {
@@ -26,6 +28,9 @@ const server = http.createServer((req, res) => {
     if (name === 'META-INF/container.xml') return res.end('<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="package.opf"/></rootfiles></container>');
     if (name === 'package.opf') return res.end('<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Selection toolbar fixture</dc:title></metadata><manifest><item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/><item id="chapter2" href="chapter2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="chapter"/><itemref idref="chapter2"/></spine></package>');
     if (name === 'chapter.xhtml' || name === 'chapter2.xhtml') return res.end(chapter);
+    // The book's meta.json, as the app keeps it, and its cover (Harry Potter's), when the run has them.
+    if (name === 'meta.json' && fixtureMeta) { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify(fixtureMeta)); }
+    if (decodeURIComponent(name) === 'images/front cover.jpg' && fixtureMeta?.cover) { served.push(name); res.setHeader('Content-Type', 'image/jpeg'); return fs.createReadStream(path.join(root, 'HP-Library/books/harry-potter-and-the-sorcerer-s-stone/cover.jpg')).pipe(res); }
     res.writeHead(404); return res.end();
   }
   const f = path.resolve(root, '.' + decodeURIComponent(u.pathname));
@@ -426,6 +431,9 @@ async function trackWheelFrames(page) {
     // Note: tags (Reaction first, then the tags used in any book) and Post to X,
     // with the note's posts shown as they will read on X.
     for (const [shell, chrome] of [['HP-Library',''],['original-theme',''],['HP-Library','ink'],['HP-Library','paper']]) {
+      // The book's colours come from its cover; without one, from Home's typeset cover for meta.json's title; without meta.json, for the folder name.
+      fixtureMeta = shell==='original-theme' ? {id:'book',title:'Persuasion'} : chrome==='paper' ? null : {id:'book',title:'Selection toolbar fixture',cover:'images/front cover.jpg'};
+      served.length = 0;
       const context=await browser.newContext({viewport:{width:412,height:732},isMobile:true,hasTouch:true});
       const page=await context.newPage();
       const errors=[];page.on('pageerror', e=>errors.push(e.stack || String(e)));
@@ -462,9 +470,12 @@ async function trackWheelFrames(page) {
           const c=document.getElementById('note-card-canvas'),f=document.getElementById('note-card-figure').getBoundingClientRect(),card=document.getElementById('note-card').getBoundingClientRect();
           let ink=0;const d=c.width>300?c.getContext('2d').getImageData(0,0,c.width,c.height).data:[];for(let i=0;i<d.length;i+=4*101)ink+=d[i]+d[i+1]*3+d[i+2]*7;
           const h=editingNote;
+          const paperShare=d=>{if(!bookColours||!d.length)return 0;const hx=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)),a=hx(bookColours.bg),ab=hx(bookColours.bg2).map((v,k)=>v-a[k]),L=ab.reduce((s,v)=>s+v*v,0)||1;
+            let n=0,seen=0;for(let i=0;i<d.length;i+=4*97){seen++;const p=[d[i],d[i+1],d[i+2]],t=Math.max(0,Math.min(1,ab.reduce((s,v,k)=>s+v*(p[k]-a[k]),0)/L));if(Math.hypot(...p.map((v,k)=>v-(a[k]+ab[k]*t)))<=14)n++;}return n/seen};
           return {shown:!document.getElementById('note-x-panel').hidden&&f.height>0,w:c.width,h:c.height,shape:c.dataset.shape||null,
             why:document.getElementById('note-card-why').textContent,brief:noteCard,label:noteCard?QuoteCard.label(noteCard,!noteCardAuto):null,
-            note:document.getElementById('note-text').value,rules:h?QuoteCard.brief(h.text,{note:document.getElementById('note-text').value}):null,valid:QuoteCard.valid(noteCard),alt:c.getAttribute('aria-label'),passage:h?QuoteCard.alt(h.text):null,
+            note:document.getElementById('note-text').value,rules:h?QuoteCard.brief(h.text,{note:document.getElementById('note-text').value,book:!!bookColours}):null,
+            colours:bookColours??null,paper:paperShare(d),valid:QuoteCard.valid(noteCard),alt:c.getAttribute('aria-label'),passage:h?QuoteCard.alt(h.text):null,
             sig:`${c.width}x${c.height}:${ink}`,fits:f.left>=card.left-0.5&&f.right<=card.right+0.5,
             focused:document.activeElement?.id||null,defined:[...window.__defined]};
         });
@@ -514,6 +525,17 @@ async function trackWheelFrames(page) {
         `${prefix}: under the card it says why (${card.why}); the card is described by its passage; the keyboard stays up`,{why:card.why,alt:card.alt,focused:card.focused});
       check(card.defined.length>=1&&card.defined.length<=6&&card.defined.every(w=>w.length>=5&&(card.passage.toLowerCase().includes(w)||card.note.toLowerCase().includes(w))),
         `${prefix}: words the lists don't know, in the passage and the note, are looked up in the offline dictionary, six at most`,card.defined);
+      const want=fixtureMeta?.cover?await page.evaluate(async()=>{const img=new Image();img.src='/__selection/book/images/front%20cover.jpg';await img.decode();
+          const w=48,h=Math.max(1,Math.min(96,Math.round(48*img.naturalHeight/img.naturalWidth))),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(img,0,0,w,h);
+          return QuoteCard.coverColours(x.getImageData(0,0,w,h).data,w,h)}):QC.typesetColours(fixtureMeta?fixtureMeta.title:'book');
+      check(card.brief?.palette==='book'&&JSON.stringify(card.colours)===JSON.stringify(want)&&card.paper>0.5&&(!fixtureMeta?.cover||served.includes('images/front%20cover.jpg')),
+        `${prefix}: the card has the book's colours, ${fixtureMeta?.cover?'from its cover (its path in meta.json, a space and all)':fixtureMeta?'from Home\'s typeset cover for its title':'from the typeset cover for its folder name, with no meta.json'}`,{brief:card.brief,colours:card.colours,want,paper:card.paper,served});
+      const legacy=await page.evaluate(()=>{const before={x:editingNote.x,note:editingNote.note};
+        editingNote.x={chapter:4,card:{...noteCard,palette:'midnight'}};editingNote.note=document.getElementById('note-text').value;noteCard=null;noteCardDrawn='';renderNoteCard();
+        const out={auto:noteCardAuto,palette:noteCard.palette,label:QuoteCard.label(noteCard,!noteCardAuto)};
+        editingNote.x=before.x;editingNote.note=before.note;noteCard=null;noteCardDrawn='';renderNoteCard();return out});
+      check(legacy.auto&&legacy.palette==='book'&&!legacy.label.startsWith('Shuffled'),`${prefix}: a card saved before cards had the book's colours still follows the note, now in the book's colours`,legacy);
+      card=await cardState();
       const firstCard=card;
       await page.fill('#note-text','So creepy. A nightmare.');await page.waitForTimeout(600);card=await cardState();
       check(card.brief?.mood==='fear'&&!card.brief.quiet&&card.why.startsWith('From \u201ccreepy\u201d')&&JSON.stringify(card.brief)===JSON.stringify(card.rules)&&card.sig!==firstCard.sig,
@@ -524,8 +546,8 @@ async function trackWheelFrames(page) {
       const beforeShuffle=card;
       await page.screenshot({path:path.join(out,`note-card-${shell}${chrome?'-'+chrome:''}.png`)});
       await tap('#note-card-shuffle');card=await cardState();
-      check(card.valid&&JSON.stringify(card.brief)!==JSON.stringify(firstCard.brief)&&card.sig!==firstCard.sig&&card.why.startsWith('Shuffled \u00b7 ')&&card.focused==='note-text',
-        `${prefix}: Shuffle draws another design, says so, and leaves the keyboard up`,{before:firstCard.brief,after:card.brief,why:card.why});
+      check(card.valid&&JSON.stringify(card.brief)!==JSON.stringify(firstCard.brief)&&card.sig!==firstCard.sig&&card.why.startsWith('Shuffled \u00b7 ')&&card.focused==='note-text'&&card.brief.palette==='book'&&card.paper>0.5,
+        `${prefix}: Shuffle draws another design in the same colours, says so, and leaves the keyboard up`,{before:firstCard.brief,after:card.brief,why:card.why});
       check(card.defined.length===beforeShuffle.defined.length,`${prefix}: Shuffle doesn't look the words up again`,card.defined);
       // As on the phone: the tap scrolls the editor up to the focused note box. The card comes back into view.
       const kept=await page.evaluate(async()=>{const c=document.getElementById('note-card');c.style.maxHeight='300px';

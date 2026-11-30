@@ -11,8 +11,13 @@
  * only praises the passage ("beautiful", "chills", "the prose"), the card is
  * a quiet one, where the words carry it. `accent` is the one word drawn in
  * the accent colour: a word the note quotes from the passage, else the one
- * passage word that carries the mood. Everything is drawn here on a canvas,
- * with the reader's own fonts (fonts/): no network, no pictures, no state. */
+ * passage word that carries the mood. In the reader every card of a book
+ * has the book's own colours (`palette: "book"`): paper, ink and paints
+ * taken from its cover (coverColours), or, for a book without one, from the
+ * typeset cover Home draws for its title (typesetColours). Shuffle never
+ * changes them. The caption ends with Pensieve's swirl, in the caption's
+ * colour. Everything is drawn here on a canvas, with the reader's own fonts
+ * (fonts/): no network, no pictures but the swirl, no state. */
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -241,9 +246,9 @@
   /* The brief for a passage and the reader's note (`opts.note`). `shuffle`
    * 0 is the rules' own choice; each higher number is another design for the
    * same passage and note, the same every time, and never the same design
-   * twice in a row. */
+   * twice in a row. With `opts.book` every card has the book's colours. */
   function brief(text, opts = {}) {
-    const passage = tidy(text), r = reading(passage, opts.note || "", opts.define), k = Math.max(0, Math.floor(opts.shuffle || 0));
+    const passage = tidy(text), r = {...reading(passage, opts.note || "", opts.define), book: !!opts.book}, k = Math.max(0, Math.floor(opts.shuffle || 0));
     // A long passage has no room for ornaments scattered round it.
     const fit = (layout, quiet) => (passage.length > 320 && layout === "scatter" ? (quiet ? "centered" : "framed") : layout);
     const seed = hash(passage);
@@ -256,12 +261,12 @@
   }
   function sceneCard(passage, r, mood, palette, ornament, layout, type, seed, why) {
     const accent = keyWord(passage, r, mood, null);
-    return {v: 1, mood, palette, ornament, layout, type, seed, why, ...(accent ? {accent} : {})};
+    return {v: 1, mood, palette: r.book ? "book" : palette, ornament, layout, type, seed, why, ...(accent ? {accent} : {})};
   }
   function quietCard(passage, r, quiet, palette, type, layout, seed, fit) {
     const q = QUIET[quiet], mood = r.lean || "classic", accent = keyWord(passage, r, r.lean, quiet);
     const palettes = quiet === "emotional" && (r.lean === "love" || r.lean === "joy") ? ["rose", "parchment", "dusk"] : q.palettes;
-    return {v: 1, mood, palette: typeof palette === "number" ? palettes[palette] : palette, ornament: "bloom", layout: fit(layout, true),
+    return {v: 1, mood, palette: r.book ? "book" : typeof palette === "number" ? palettes[palette] : palette, ornament: "bloom", layout: fit(layout, true),
       type: typeof type === "number" ? q.types[type] : type, seed, why: [], quiet, ...(accent ? {accent} : {})};
   }
   function another(passage, r, previous, i, fit) {
@@ -280,7 +285,8 @@
         next = sceneCard(passage, r, moodName, pick(mood.palettes, rnd), pick(mood.ornaments, rnd), fit(pick(LAYOUTS, rnd)), pick(mood.types, rnd),
           Math.floor(rnd() * 4294967296), moodName === own ? r.why : []);
       }
-      const changed = ["palette", "ornament", "layout"].filter(f => next[f] !== previous[f]).length;
+      // The book's colours stay; then the type is the third thing that can change.
+      const changed = (r.book ? ["ornament", "layout", "type"] : ["palette", "ornament", "layout"]).filter(f => next[f] !== previous[f]).length;
       if (changed >= 2 || (changed === 1 && tries > 8)) return next;
     }
     return {...previous, seed: (previous.seed + 1) >>> 0};
@@ -288,7 +294,7 @@
   // A brief of the fixed format, from the rules or (later) an LLM.
   function valid(b) {
     return !!b && typeof b === "object" && !Array.isArray(b) && b.v === 1 && Object.hasOwn(MOODS, b.mood) &&
-      Object.hasOwn(PALETTES, b.palette) && ORNAMENT_NAMES.includes(b.ornament) && LAYOUTS.includes(b.layout) && Object.hasOwn(TYPES, b.type) &&
+      (Object.hasOwn(PALETTES, b.palette) || b.palette === "book") && ORNAMENT_NAMES.includes(b.ornament) && LAYOUTS.includes(b.layout) && Object.hasOwn(TYPES, b.type) &&
       Number.isSafeInteger(b.seed) && b.seed >= 0 && b.seed < 4294967296 &&
       (b.why === undefined || (Array.isArray(b.why) && b.why.length <= 5 && b.why.every(w => typeof w === "string" && w.length <= 40))) &&
       (b.quiet === undefined || Object.hasOwn(QUIET, b.quiet)) && (b.accent === undefined || (typeof b.accent === "string" && /^[a-zß-ɏ]{1,40}$/.test(b.accent)));
@@ -385,8 +391,8 @@
       if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
       const lines = wrap(ctx, passage, box.w), lh = Math.round(size * 1.38);
       const capSize = Math.max(20, Math.min(28, Math.round(size * 0.44)));
-      const caption = fitCaption(ctx, type, card, box.w, capSize);
-      const gap = Math.round(size * 0.95) + 4, capH = Math.round(caption.size * 1.3);
+      const caption = fitCaption(ctx, type, card, box.w - markOf(capSize).room, capSize);   // the swirl follows the caption
+      const gap = Math.round(size * 0.95) + 4, capH = Math.round(caption.size * 1.4);   // room for the swirl, which stands a little below the letters
       const quote = b.layout === "centered" ? Math.round(size * 1.1) : 0;
       return {shape, box, size, lines, lh, caption, gap, capH, quote, height: quote + lines.length * lh + gap + capH};
     };
@@ -405,6 +411,11 @@
     }
     return place(ctx, b, a, true);
   }
+  // The swirl after the caption: nearly twice as tall as its letters, a little apart.
+  function markOf(capSize) {
+    const size = Math.round(capSize * 1.8), gap = Math.round(capSize * 0.55);
+    return {size, gap, room: size + gap};
+  }
   // Where each line goes: the words and caption centred as a block in the frame.
   function place(ctx, b, a, truncated) {
     const type = TYPES[b.type], left = b.layout === "scatter";
@@ -415,13 +426,14 @@
     const textW = Math.max(0, ...widths);
     const lines = a.lines.map((text, i) => ({text, w: widths[i], x: left ? a.box.x : a.box.x + (a.box.w - widths[i]) / 2, y: top + i * a.lh}));
     setCaption(ctx, type, a.caption.size);
-    const capW = ctx.measureText(a.caption.text).width;
-    const capY = top + a.lines.length * a.lh + a.gap;
-    const caption = {text: a.caption.text, size: a.caption.size, w: capW, x: left ? a.box.x : a.box.x + (a.box.w - capW) / 2, y: capY};
-    const blockX = left ? a.box.x : a.box.x + (a.box.w - Math.max(textW, capW)) / 2;
-    return {width: a.shape.w, height: a.shape.h, shape: a.shape.name, size: a.size, lineHeight: a.lh, lines, caption, truncated, box: a.box,
+    const capW = ctx.measureText(a.caption.text).width, mk = markOf(a.caption.size), rowW = capW + mk.room;
+    const capY = top + a.lines.length * a.lh + a.gap, capX = left ? a.box.x : a.box.x + (a.box.w - rowW) / 2;
+    const caption = {text: a.caption.text, size: a.caption.size, w: capW, x: capX, y: capY};
+    const mark = {x: capX + capW + mk.gap, y: capY + a.caption.size * 0.5 - mk.size / 2, size: mk.size};
+    const blockX = left ? a.box.x : a.box.x + (a.box.w - Math.max(textW, rowW)) / 2;
+    return {width: a.shape.w, height: a.shape.h, shape: a.shape.name, size: a.size, lineHeight: a.lh, lines, caption, mark, truncated, box: a.box,
       text: {x: left ? a.box.x : a.box.x + (a.box.w - textW) / 2, y: top, w: textW, h: a.lines.length * a.lh},
-      block: {x: blockX, y: top - a.quote, w: Math.max(textW, capW), h: a.height}, quote: a.quote};
+      block: {x: blockX, y: top - a.quote, w: Math.max(textW, rowW), h: a.height}, quote: a.quote};
   }
 
   /* ---------- motifs: each drawn round the origin, about `s` across ---------- */
@@ -735,6 +747,123 @@
     for (let t = 0.05; t < 1 && Math.min(contrast(c, P.bg), contrast(c, P.bg2)) < 4.5; t += 0.05) c = mixHex(P.accent, P.ink, t);
     return c;
   }
+
+  /* ---------- the book's colours ---------- */
+  // Colours as the eye sees them (CIE Lab, and LCh: lightness, chroma, hue).
+  const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const rgbHex = c => "#" + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+  function rgbLab(r, g, b) {
+    const f = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const R = f(r), G = f(g), B = f(b), q = t => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+    const X = q((R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047), Y = q(R * 0.2126 + G * 0.7152 + B * 0.0722), Z = q((R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883);
+    return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
+  }
+  function labHex([L, a, b]) {
+    const Y = (L + 16) / 116, f = t => (t * t * t > 0.008856 ? t * t * t : (t - 16 / 116) / 7.787);
+    const X = f(a / 500 + Y) * 0.95047, Yl = f(Y), Z = f(Y - b / 200) * 1.08883;
+    const g = v => (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(Math.max(v, 0), 1 / 2.4) - 0.055) * 255;
+    return rgbHex([g(X * 3.2406 - Yl * 1.5372 - Z * 0.4986), g(-X * 0.9689 + Yl * 1.8758 + Z * 0.0415), g(X * 0.0557 - Yl * 0.204 + Z * 1.057)]);
+  }
+  const lchHex = (L, C, h) => labHex([L, C * Math.cos(h), C * Math.sin(h)]);
+  const hexLab = h => rgbLab(...hexRgb(h));
+  const mixLab = (a, b, t) => { const A = hexLab(a), B = hexLab(b); return labHex(A.map((v, i) => v + (B[i] - v) * t)); };
+  const COLOUR_KEYS = ["bg", "bg2", "ink", "muted", "accent", "accent2"];
+  const validColours = c => !!c && typeof c === "object" && COLOUR_KEYS.every(k => typeof c[k] === "string" && /^#[0-9a-f]{6}$/i.test(c[k]));
+  /* A card palette from a cover's main colours (`clusters`: [{lab, share}]).
+   * The paper is warm, leaning a little to the cover's leading colour; the ink
+   * is its darkest colour made dark enough to read (7 : 1); the paints are
+   * its most colourful ones, kept apart; the caption reads at 4.5 : 1. A cover
+   * without colour gets toned greys, not invented colours. */
+  function bookPalette(clusters) {
+    const cl = clusters.map(c => ({...c, C: Math.hypot(c.lab[1], c.lab[2]), h: Math.atan2(c.lab[2], c.lab[1])}))
+      .filter(c => c.share > 0.008).sort((a, b) => b.share - a.share);
+    const gap = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    const pigments = [];
+    for (const c of cl.filter(c => c.C > 14 && c.lab[0] > 18 && c.lab[0] < 88).sort((a, b) => b.C * Math.sqrt(b.share) - a.C * Math.sqrt(a.share)))
+      if (pigments.every(p => gap(p.lab, c.lab) > 18)) pigments.push(c);
+    const lead = pigments[0] || cl[0], darkest = cl.reduce((a, c) => (c.lab[0] < a.lab[0] ? c : a));
+    const bg = mixLab("#f8f3ea", lchHex(95, Math.min(lead.C, 30), lead.h), 0.18);
+    const bg2 = mixLab(bg, lchHex(87, Math.min(lead.C, 18), lead.h), 0.42);
+    const inkHue = darkest.C > 6 ? darkest.h : lead.h, inkC = Math.min(Math.max(darkest.C, 6), 14);
+    const readable = (L, C, need) => { let c = lchHex(L, C, inkHue); while (L > 0 && Math.min(contrast(c, bg), contrast(c, bg2)) < need) c = lchHex(L -= 2, C, inkHue); return c; };
+    const ink = readable(Math.min(darkest.lab[0], 20), inkC, 7), muted = readable(46, Math.min(inkC, 12), 4.5);
+    const tone = (c, lo, hi, most) => lchHex(Math.max(lo, Math.min(hi, c.lab[0])), Math.min(c.C, most), c.h);
+    let accent, accent2;
+    if (pigments.length) {
+      accent = tone(pigments[0], 36, 58, 70);
+      // One colourful colour: the second paint is a lighter, softer wash of it.
+      accent2 = pigments[1] ? tone(pigments[1], 48, 74, 60) : lchHex(Math.min(74, Math.max(36, Math.min(58, pigments[0].lab[0])) + 18), Math.min(pigments[0].C, 70) * 0.7, pigments[0].h);
+    } else {
+      accent = lchHex(44, Math.min(lead.C, 10), inkHue);
+      accent2 = lchHex(66, Math.min(lead.C, 8), inkHue);
+    }
+    return {bg, bg2, ink, muted, accent, accent2};
+  }
+  /* The book's colours from its cover's pixels (RGBA, as getImageData gives
+   * them; a small copy is enough): seven main colours found by k-means in
+   * Lab, from a fixed start, so the same cover always gives the same colours.
+   * Null if there is too little to go on. */
+  function coverColours(data, width, height) {
+    const px = [], n = Math.min(data?.length || 0, width * height * 4);
+    for (let i = 0; i + 3 < n; i += 4) if (data[i + 3] >= 128) px.push(rgbLab(data[i], data[i + 1], data[i + 2]));
+    if (px.length < 16) return null;
+    const d2 = (p, q) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2, rnd = random(7);
+    const cs = [px[Math.floor(rnd() * px.length)]], near = px.map(p => d2(p, cs[0]));
+    while (cs.length < 7) {
+      let total = 0; for (const v of near) total += v;
+      if (!total) break;   // fewer colours than that
+      let s = total * rnd(), i = 0;
+      for (; i < near.length - 1; i++) { s -= near[i]; if (s <= 0) break; }
+      cs.push(px[i]); for (let j = 0; j < px.length; j++) near[j] = Math.min(near[j], d2(px[j], px[i]));
+    }
+    const own = new Int32Array(px.length);
+    for (let round = 0; round < 16; round++) {
+      px.forEach((p, i) => { let best = 0, bd = Infinity; cs.forEach((q, j) => { const d = d2(p, q); if (d < bd) { bd = d; best = j; } }); own[i] = best; });
+      const sum = cs.map(() => [0, 0, 0, 0]);
+      px.forEach((p, i) => { const s = sum[own[i]]; s[0] += p[0]; s[1] += p[1]; s[2] += p[2]; s[3]++; });
+      sum.forEach((s, j) => { if (s[3]) cs[j] = [s[0] / s[3], s[1] / s[3], s[2] / s[3]]; });
+    }
+    const counts = cs.map(() => 0); own.forEach(j => counts[j]++);
+    return bookPalette(cs.map((lab, j) => ({lab, share: counts[j] / px.length})));
+  }
+  // Home's cover for a book without one (TypesetCover.kt): a ground and the
+  // type set on it, picked from the title the same way.
+  const TONES = [["#33405a", "#f3ead8"], ["#7a2128", "#f4dcaa"], ["#c9b597", "#2a241e"], ["#221d1a", "#e5b64c"], ["#2f4a3f", "#eee5cf"]];
+  function typesetTone(title) {
+    let h = 0;
+    const t = String(title ?? "").trim().toLowerCase();
+    for (let i = 0; i < t.length; i++) h = (Math.imul(31, h) + t.charCodeAt(i)) | 0;
+    return ((h % TONES.length) + TONES.length) % TONES.length;
+  }
+  function typesetColours(title) {
+    const [ground, type] = TONES[typesetTone(title)];
+    return bookPalette([{lab: hexLab(ground), share: 0.85}, {lab: hexLab(type), share: 0.15}]);
+  }
+  // The palette a brief is drawn in. "book" needs the book's colours; without
+  // them it falls back to the mood's (or the quiet card's) own first palette.
+  function paletteOf(b, colours) {
+    if (b.palette !== "book") return PALETTES[b.palette];
+    if (validColours(colours)) return colours;
+    return PALETTES[b.quiet ? QUIET[b.quiet].palettes[0] : MOODS[b.mood].palettes[0]];
+  }
+
+  /* ---------- the mark: Pensieve's swirl, from the app's icon ---------- */
+  // 64 x 64 coverage values (0 to 255), base64; tinted when drawn.
+  const MARK_SIZE = 64;
+  const MARK = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAndsbAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABQ/70AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCT/0gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADsAP9pAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAS0EA311u/6kAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADe/TAAAAP+0AP8A8QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ/8WAAAAAAD/rwD/LfFMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAW/8AAAAAAADm/0N4/xEA/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEn//8IAAACD//8A//+3AP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJX///////8A/////wD/ZwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///+F/////7gA/4sAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////8AAP9OAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABQVBHB//////+6////ACb/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAvdQUALX///////T/////AAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/7oAAMj/////////////UgAb/zUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//bAAA/////////////42r//oAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABa7//////////////////////84FAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////+z/ACv///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////x0AAEX//5gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////68dAGDa////////////9xkAAGT/6AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALktc9AAAAAACu/////////5L/////////rJ3/7wgAAOv/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADf/wAAAAAAAAAACGypXQBM//////////////9QAP//2AAAZKQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADz/0UAAAAAADn//zUAAPj//////////////yn//6wAUP//bgBuIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//83AAAAAP//JAAk/////////////////1D////0//9d////AJ0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///wAAAP//AADL/////////////////zX/////m8r////N//8iAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAb///YAAD/zgD0///////////////eCPP///////f/AP////+6/0MAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKT///8A/9QA////////////yAUU//////////////8A2P///8HQoQAAAAAAAAAAAAAAAAAAAAAAAAAAABsAAAAAl/////f/C/////////8pK////////////////////wA1/////8S/AAAAAAAAAAAAAAAAAAAAAAAAAAAA/w4AAAA1/////////////zvz/////////////////9z////6AAD/////4YoAAAAAAAAAAAAAAAAAAAAAAAAAAKP/1yIAAACh/////////////////////////9f///8L/////1AAAKv////9AAAAAAAAAAAAAAAAAAAAAAAAAAAA/////8URAAA7/////////////////7KI////////AP/97///OQAAVv///4MAAAAAAAAAAAAAAAAAAAAAAAAAACT////////////wyP/////9+v//////////////AN746////wAUAABF///YAAAAAAAAAAAAAAAAAAAAAAAAAAAAeP//////////////////////////////////ANDz6P////8A+gAAAOb/ygAAAAAAAAAAAAAAAAAAAAAAAAAAAAAg///////////////////////////////jTvjs4v//////AP8AAAAA/1IAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEWb//////////////////////////81//vw////////SwD/AAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//cAB26f///9X/////////feH/////////////+gCp/wAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABUYP/////ahVv//////////////////////////wAd/zkAAOIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJhkAf///////////////////////////////iwAR/+UAK0UAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2AAAAMf//////////////////////////AABL/80AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHf8AAAAA/8v6/////////////////5oAAB3//xYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH/wAAAP//AAD///////////9SO8Lc2/+TCwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJD/pgD/sQBk///////6////5bh1IAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc////5AA//////7//4UAAAAAAACS/3sAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////Of////////8AAAAAAAAAAAD/+wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4//////////////AAAAAAC6//8QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKn/////////////////UgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/YP//////////////////QwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACK/wDE/////////////////1cAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//MATv///////////////y0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP87AP//////Xv////+vAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAD/+P//////NWv///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAA/wv/kv////+XAB3/NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMh4AP8AAP/////vEQAW/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAz/wD/ABT///8AFv//mwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8A/wBs//8r//cAAFL//4MAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA5rvsAnf/wAABe//sIAABH/zkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8gg3D/VwAAAAAz//8AAACKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/54i/0sAAAAAAAAA/2wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADzXf+3AAAAAAAAAAAFUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIoA/wAAAAAAAAAAABkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKVerAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOXMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAaQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==";
+  let markAlpha = null;
+  const markTiles = new Map();
+  function markTile(colour) {
+    if (typeof document === "undefined" || typeof atob !== "function") return null;
+    if (markTiles.has(colour)) return markTiles.get(colour);
+    if (!markAlpha) { const s = atob(MARK); markAlpha = new Uint8ClampedArray(s.length); for (let i = 0; i < s.length; i++) markAlpha[i] = s.charCodeAt(i); }
+    const t = document.createElement("canvas"); t.width = t.height = MARK_SIZE;
+    const x = t.getContext("2d"), img = x.createImageData(MARK_SIZE, MARK_SIZE), [r, g, b] = hexRgb(colour);
+    for (let i = 0; i < markAlpha.length; i++) { img.data[i * 4] = r; img.data[i * 4 + 1] = g; img.data[i * 4 + 2] = b; img.data[i * 4 + 3] = markAlpha[i]; }
+    x.putImageData(img, 0, 0);
+    markTiles.set(colour, t);
+    return t;
+  }
   function background(ctx, W, H, P, rnd) {
     const g = ctx.createLinearGradient(0, 0, W, H);
     g.addColorStop(0, P.bg); g.addColorStop(1, P.bg2);
@@ -746,12 +875,13 @@
     for (let i = 0; i < 1400; i++) ctx.fillRect(rnd() * W, rnd() * H, 1.6, 1.6);
     ctx.restore();
   }
-  /* Draws the card for `card` ({text, title, chapter}) on `canvas`, sizing
-   * the canvas to the card. Returns where everything went. For checking,
-   * `opts.words` or `opts.ornaments` false leaves those out. */
+  /* Draws the card for `card` ({text, title, chapter, colours}) on `canvas`,
+   * sizing the canvas to the card; `colours` are the book's, for a "book"
+   * brief. Returns where everything went. For checking, `opts.words`,
+   * `opts.ornaments` or `opts.mark` false leaves those out. */
   function draw(canvas, b, card, opts = {}) {
     if (!valid(b)) b = brief(card.text);
-    const ctx = canvas.getContext("2d"), P = PALETTES[b.palette], type = TYPES[b.type], orn = ORNAMENTS[b.ornament];
+    const ctx = canvas.getContext("2d"), P = paletteOf(b, card.colours), type = TYPES[b.type], orn = ORNAMENTS[b.ornament];
     const geo = layout(ctx, b, card);
     canvas.width = geo.width; canvas.height = geo.height;
     const W = geo.width, H = geo.height, m = Math.min(W, H), rnd = random(b.seed);
@@ -760,9 +890,16 @@
     const keep = [{x: geo.block.x - pad, y: geo.block.y - pad, w: geo.block.w + 2 * pad, h: geo.block.h + 2 * pad}];
     let ornaments = 0;
     if (opts.ornaments !== false) ornaments = decorate(ctx, W, H, b, P, orn, keep, rnd, m);
-    let accented = 0;
+    let accented = 0, marked = false;
     if (opts.words !== false) accented = lettering(ctx, W, b, P, type, geo);
-    return {...geo, ornaments, accented, brief: b, keep};
+    if (opts.words !== false && opts.mark !== false) {
+      const tile = markTile(P.muted);
+      if (tile) {
+        ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(tile, geo.mark.x, geo.mark.y, geo.mark.size, geo.mark.size); ctx.restore(); marked = true;
+      }
+    }
+    return {...geo, ornaments, accented, marked, colours: {...P}, brief: b, keep};
   }
   function decorate(ctx, W, H, b, P, orn, keep, rnd, m) {
     let ornaments = 0;
@@ -851,7 +988,8 @@
     return accented;
   }
 
-  return {brief, score, valid, label, alt, ready, layout, draw, tidy, forms, accentInk: name => accentInk(PALETTES[name]), palette: name => ({...PALETTES[name]}), QUIET: Object.keys(QUIET),
+  return {brief, score, valid, label, alt, ready, layout, draw, tidy, forms, coverColours, typesetColours, typesetTone, validColours,
+    accentInk: p => accentInk(typeof p === "string" ? PALETTES[p] : p), palette: name => ({...PALETTES[name]}), QUIET: Object.keys(QUIET),
     PALETTES: Object.keys(PALETTES), ORNAMENTS: ORNAMENT_NAMES.slice(), LAYOUTS: LAYOUTS.slice(), TYPES: Object.keys(TYPES), MOODS: MOOD_ORDER.slice(),
     moodName: m => MOODS[m]?.name || ""};
 });

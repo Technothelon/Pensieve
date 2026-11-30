@@ -4528,20 +4528,52 @@ function noteDefine(word) {
   }
   return noteDefinitions.get(word);
 }
-const noteCardBrief = (note, shuffle = 0) => QuoteCard.brief(editingNote.text, {define: noteDefine, note, shuffle});
+/* Every card in a book has the book's colours: from its cover, or, for a
+ * book without one, from the cover Home typesets for its title (meta.json's
+ * title, else the book's folder name, as Home has it). Worked out once, the
+ * first time the editor opens; null if that fails, and the cards keep their
+ * own palettes. The brief only says "book", so a saved card follows the
+ * cover and never depends on the exact pixels. */
+let bookColours, bookColoursLoading = null;
+function loadBookColours() {
+  if (!bookColoursLoading) bookColoursLoading = (async () => {
+    let meta = {};
+    try { const r = await fetch(ROOT + "meta.json"); if (r.ok) meta = await r.json(); } catch (_) { meta = {}; }
+    let colours = null;
+    if (typeof meta?.cover === "string" && meta.cover) {
+      try {
+        const img = new Image();
+        img.src = ROOT + meta.cover.split("/").map(encodeURIComponent).join("/");
+        await Promise.race([img.decode(), new Promise((_, fail) => setTimeout(() => fail(new Error("cover too slow")), 5000))]);
+        // A small copy is all the colours need.
+        const w = 48, h = Math.max(1, Math.min(96, Math.round(48 * img.naturalHeight / img.naturalWidth)));
+        const c = document.createElement("canvas"); c.width = w; c.height = h;
+        const ctx = c.getContext("2d", {willReadFrequently: true});
+        ctx.drawImage(img, 0, 0, w, h);
+        colours = QuoteCard.coverColours(ctx.getImageData(0, 0, w, h).data, w, h);
+      } catch (_) { colours = null; }
+    }
+    try { bookColours = colours || QuoteCard.typesetColours(typeof meta?.title === "string" ? meta.title : BOOK); }
+    catch (_) { bookColours = null; }
+  })();
+  return bookColoursLoading;
+}
+const noteCardBrief = (note, shuffle = 0) => QuoteCard.brief(editingNote.text, {define: noteDefine, note, shuffle, book: !!bookColours});
 const sameCard = (a, b) => { const key = c => JSON.stringify(Object.keys(c || {}).sort().map(k => [k, c[k]])); return key(a) === key(b); };
 function renderNoteCard() {
   if (noteXPanel.hidden || !editingNote || typeof QuoteCard === "undefined") return;
+  if (bookColours === undefined) { loadBookColours().then(renderNoteCard); return; }   // the card waits for the book's colours
   if (!noteCard) {
     // A saved card that the rules would choose again for the saved note
-    // was never shuffled: it goes on following the note.
+    // was never shuffled: it goes on following the note. (One saved before
+    // cards had the book's colours counts too: only its palette differs.)
     const saved = editingNote.x?.card;
-    if (QuoteCard.valid(saved)) { noteCard = {...saved}; noteCardAuto = sameCard(saved, noteCardBrief(editingNote.note || "")); }
+    if (QuoteCard.valid(saved)) { noteCard = {...saved}; const rules = noteCardBrief(editingNote.note || ""); noteCardAuto = sameCard({...saved, palette: rules.palette}, rules); }
     else noteCardAuto = true;
   }
   if (noteCardAuto) noteCard = noteCardBrief(noteText.value);
   noteCardWhy.textContent = QuoteCard.label(noteCard, !noteCardAuto);
-  const card = {text: editingNote.text, title: BOOK_TITLE, chapter: noteChapter}, drawn = JSON.stringify([noteCard, card]);
+  const card = {text: editingNote.text, title: BOOK_TITLE, chapter: noteChapter, colours: bookColours || undefined}, drawn = JSON.stringify([noteCard, card]);
   if (drawn === noteCardDrawn && noteCardCanvas.dataset.shape) return;   // the same picture: no redraw
   noteCardDrawn = drawn;
   const turn = ++noteCardTurn, brief = noteCard;
@@ -4554,7 +4586,7 @@ function renderNoteCard() {
 }
 noteCardShuffle.addEventListener("mousedown", e => e.preventDefault());   // the keyboard stays where it is
 noteCardShuffle.addEventListener("click", () => {
-  if (!editingNote || typeof QuoteCard === "undefined") return;
+  if (!editingNote || typeof QuoteCard === "undefined" || bookColours === undefined) return;   // no card yet
   // On the phone the tap can scroll the editor back up to the focused note
   // box, taking the new card out of view; it goes back to where it was.
   const scroller = document.getElementById("note-card"), top = scroller.scrollTop;
@@ -4576,6 +4608,7 @@ function openNoteExtras(h) {
   noteHashtag.value = h.x ? h.x.tag || "" : bookHashtag();
   noteCard = null; noteCardShuffles = 0; noteDefinitions = new Map(); noteCardAuto = true; noteCardDrawn = "";
   clearTimeout(noteCardTimer);
+  if (typeof QuoteCard !== "undefined") loadBookColours();   // ready by the time Post to X is on
   delete noteCardCanvas.dataset.shape;
   renderNoteTags();
   showNoteX(!!h.x);

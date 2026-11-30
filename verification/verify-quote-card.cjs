@@ -7,6 +7,9 @@
 // 30 Nov: the reader's note counts (double), a passage needs two words of a
 // mood for a scene, "just beautiful" gets a quiet card, and one key word can
 // be drawn in the accent colour.
+// 30 Nov, step b: in the reader every card has its book's colours, from the
+// cover (or Home's typeset cover for its title), and the caption ends with
+// Pensieve's swirl.
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -87,7 +90,7 @@ check(Array.from({length: 30}, (_, k) => Q.brief(longText, {shuffle: k})).every(
 const nb = briefs.night;
 const bad = [{...nb, v: 2}, {...nb, palette: 'neon'}, {...nb, seed: -1}, {...nb, seed: 1.5},
   {...nb, why: ['x'.repeat(41)]}, {...nb, why: 'moon'}, {...nb, quiet: 'loud'}, {...nb, accent: 'Moon'}, {...nb, accent: 'two words'}, {...nb, accent: 'x'.repeat(41)}, null, [], 'night'];
-check(bad.every(b => !Q.valid(b)) && Q.valid({...nb, why: undefined}) && Q.valid({...nb, quiet: 'prose', accent: 'moon'}),
+check(bad.every(b => !Q.valid(b)) && Q.valid({...nb, why: undefined}) && Q.valid({...nb, quiet: 'prose', accent: 'moon'}) && Q.valid({...nb, palette: 'book'}),
   'a brief from elsewhere (later, an LLM) is checked: an unknown name, version, seed, why, quiet kind or accent word is refused', bad.map(Q.valid));
 check(Q.label(nb) === 'From “moon”, “stars” · Night' && Q.label(briefs.plain) === 'Just beautiful · the words' && Q.label(Q.brief('Follow the spiders.')) === 'Just beautiful · the feeling' &&
   Q.label(nb, true) === 'Shuffled · Night' && Q.label(briefs.plain, true) === 'Shuffled · Just beautiful',
@@ -134,14 +137,53 @@ const contrast = (a, b) => { const l = h => { const c = [1, 3, 5].map(i => parse
 const accents = Q.PALETTES.map(n => { const P = Q.palette(n), c = Q.accentInk(n); return {n, c, bg: contrast(c, P.bg), bg2: contrast(c, P.bg2), ink: contrast(c, P.ink)}; });
 check(accents.every(a => a.bg >= 4.5 && a.bg2 >= 4.5 && a.ink >= 1.4),
   'the accent word reads as well as the words round it (4.5 : 1 on every palette) and still stands apart from the ink', accents);
+
+/* ---------- the book's colours (step b, 30 Nov) ---------- */
+const bookNight = Q.brief(TEXTS.night, {book: true}), bookQuiet = Q.brief(TEXTS.plain, {note: 'that word “thirteen”', book: true});
+check(same(bookNight, {...briefs.night, palette: 'book'}) && same(bookQuiet, {...B(TEXTS.plain, 'that word “thirteen”'), palette: 'book'}) && Q.valid(bookNight) && Q.valid(bookQuiet),
+  'in the reader the card is the same design with the book\'s colours: the brief says palette "book" (scenes and quiet cards alike)', [bookNight, bookQuiet]);
+const bookShuffles = Array.from({length: 25}, (_, k) => Q.brief(passage, {shuffle: k, book: true}));
+const bookChanges = bookShuffles.slice(1).map((b, i) => ['ornament', 'layout', 'type'].filter(f => b[f] !== bookShuffles[i][f]).length);
+check(bookShuffles.every(b => b.palette === 'book' && Q.valid(b)) && bookChanges.every(n => n >= 1) && bookChanges.filter(n => n >= 2).length >= 20 &&
+  same(Q.brief(passage, {shuffle: 9, book: true}), bookShuffles[9]),
+  'Shuffle never changes the book\'s colours: it changes the ornament, layout or type instead (nearly always two of them)', bookChanges);
+// Home's generated cover picks its tone from the title (TypesetCover.toneFor: Java's string hash, trimmed and in small letters).
+// Expected tones worked out separately, with a Python port of that hash.
+const tones = {'Middlemarch': 0, 'Emma': 1, 'Ulysses': 2, 'Moby-Dick': 3, 'Persuasion': 4, 'Les Misérables': 4, '  THE Hobbit ': 3, '': 0};
+check(Object.entries(tones).every(([t, n]) => Q.typesetTone(t) === n), 'a book without a cover gets the tone Home\'s typeset cover has for its title',
+  Object.fromEntries(Object.keys(tones).map(t => [t, Q.typesetTone(t)])));
+const readable = P => ({ink: Math.min(contrast(P.ink, P.bg), contrast(P.ink, P.bg2)), muted: Math.min(contrast(P.muted, P.bg), contrast(P.muted, P.bg2)),
+  word: Math.min(contrast(Q.accentInk(P), P.bg), contrast(Q.accentInk(P), P.bg2)), paint: contrast(P.accent, P.bg)});
+const isReadable = r => r.ink >= 7 && r.muted >= 4.5 && r.word >= 4.5 && r.paint >= 2;
+const typeset = ['Middlemarch', 'Emma', 'Ulysses', 'Moby-Dick', 'Persuasion'].map(t => ({t, P: Q.typesetColours(t), r: readable(Q.typesetColours(t))}));
+check(typeset.every(x => Q.validColours(x.P) && isReadable(x.r)) && new Set(typeset.map(x => x.P.accent)).size === 5,
+  'each of the five typeset tones gives readable colours (words 7 : 1, caption and key word 4.5 : 1, paint visible on the paper), each its own', typeset);
+// Covers made up pixel by pixel: two colours, greys, almost nothing.
+const fill = (w, h, at) => { const d = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = at(x, y), i = (y * w + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = c[3] ?? 255; } return d; };
+const redBlue = fill(48, 72, (x, y) => (y < 40 ? [180, 30, 40] : y < 64 ? [30, 60, 170] : [20, 18, 24]));
+const greys = fill(48, 72, (x, y) => { const v = 30 + ((x * 5 + y * 3) % 200); return [v, v, v]; });
+const rb = Q.coverColours(redBlue, 48, 72), grey = Q.coverColours(greys, 48, 72), hue = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return {r, g, b, spread: Math.max(r, g, b) - Math.min(r, g, b)}; };
+check(Q.validColours(rb) && same(rb, Q.coverColours(redBlue, 48, 72)) && hue(rb.accent).r > hue(rb.accent).b + 40 && hue(rb.accent2).b > hue(rb.accent2).r + 40 && isReadable(readable(rb)),
+  'a cover\'s colours: its most colourful one is the first paint, the next one the second, and the same cover always gives the same colours', rb);
+check(Q.validColours(grey) && ['bg', 'ink', 'accent', 'accent2'].every(k => hue(grey[k]).spread <= 24) && isReadable(readable(grey)) &&
+  Q.coverColours(fill(48, 72, () => [255, 255, 255, 0]), 48, 72) === null && Q.coverColours(fill(2, 2, () => [200, 0, 0]), 2, 2) === null,
+  'a cover without colour gives toned greys, not made-up colours; a see-through or tiny image gives none', {grey, hues: ['bg', 'ink', 'accent', 'accent2'].map(k => hue(grey[k]).spread)});
+check(!Q.validColours({...rb, ink: 'red'}) && !Q.validColours({bg: '#ffffff'}) && !Q.validColours(null),
+  'colours from elsewhere are checked: six #rrggbb colours or none', null);
+
 const alt = Q.alt('word '.repeat(300)), altShort = Q.alt('  Two\n\nparagraphs  here ');
 check(alt.length <= 1000 && alt.endsWith('…') && !alt.includes('wor…') && altShort === 'Two paragraphs here',
   'the picture\'s description on X is the passage, at most 1000 characters, cut at a word', {length: alt.length, end: alt.slice(-8), altShort});
 
 /* ---------- drawing, in a browser with the reader's fonts ---------- */
+// Real covers: Harry Potter (deep blue), Frankenstein (pale, olive), Maleficent (dark, fiery), Abundance (white, green and blue).
+const COVERS = {hp: 'HP-Library/books/harry-potter-and-the-sorcerer-s-stone/cover.jpg', frankenstein: 'verification/books/frankenstein/OEBPS/4498721087330391043_cover.jpg',
+  maleficent: 'verification/books/maleficent/cover.jpeg', abundance: 'verification/books/abundance/e9781668023501/images/9781668023501.jpg'};
 const server = http.createServer((req, res) => {
   if (req.url === '/card.html') { res.setHeader('Content-Type', 'text/html'); return res.end('<!doctype html><meta charset="utf-8"><body><script src="quote-card.js"></script></body>'); }
-  const f = path.resolve(root, 'HP-Library', '.' + decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  const name = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (name.startsWith('/covers/') && COVERS[name.slice(8)]) { res.setHeader('Content-Type', 'image/jpeg'); return fs.createReadStream(path.join(root, COVERS[name.slice(8)])).pipe(res); }
+  const f = path.resolve(root, 'HP-Library', '.' + name);
   if (!f.startsWith(path.join(root, 'HP-Library') + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); return res.end(); }
   res.setHeader('Content-Type', f.endsWith('.js') ? 'text/javascript' : f.endsWith('.ttf') ? 'font/ttf' : 'text/html');
   fs.createReadStream(f).pipe(res);
@@ -169,12 +211,14 @@ const server = http.createServer((req, res) => {
         n++; shapes.add(g.shape);
         const inside = r => r.x >= 0 && r.y >= 0 && r.x + r.w <= g.width + 0.5 && r.y + r.h <= g.height + 0.5;
         const words = g.lines.every(l => l.x >= g.box.x - 0.5 && l.x + l.w <= g.box.x + g.box.w + 0.5) && g.caption.w <= g.box.w + 0.5 &&
-          inside(g.text) && g.caption.y + g.caption.size * 1.3 <= g.box.y + g.box.h + 0.5 && g.text.y >= g.box.y - 0.5;
+          inside(g.text) && g.caption.y + g.caption.size * 1.3 <= g.box.y + g.box.h + 0.5 && g.text.y >= g.box.y - 0.5 &&
+          g.marked && g.mark.x >= g.caption.x + g.caption.w && g.mark.x + g.mark.size <= g.box.x + g.box.w + 0.5 &&
+          g.mark.y >= g.block.y - 0.5 && g.mark.y + g.mark.size <= g.block.y + g.block.h + 0.5;
         if (!words || g.ornaments < 1 || g.lines.map(l => l.text).join(' ') !== text || c.width !== g.width) bad.push({ornament, layout, g: {lines: g.lines.length, orn: g.ornaments, box: g.box, text: g.text}});
       }));
       return {n, bad, shapes: [...shapes]};
     });
-    check(grid.n === 56 && grid.bad.length === 0, 'all 14 ornaments (the quiet card\'s bloom too) draw in all 4 layouts (every palette and type in turn), the words whole and inside their frame', grid);
+    check(grid.n === 56 && grid.bad.length === 0, 'all 14 ornaments (the quiet card\'s bloom too) draw in all 4 layouts (every palette and type in turn), the words whole and inside their frame, the swirl after the caption and inside it too', grid);
     // The words are never covered: inside the area kept clear round them, a card
     // drawn without its words is pixel for pixel its bare background.
     const clear = await page.evaluate(() => {
@@ -238,6 +282,67 @@ const server = http.createServer((req, res) => {
     });
     check(accent.on === 2 && accent.off === 0 && accent.absent === 0 && accent.differs && accent.same && accent.pixOn > 200 && accent.pixOn > accent.pixOff * 5 && accent.linesSame,
       'the accent word is drawn in the accent colour wherever it falls, nothing else moves; a word not in the passage changes nothing', accent);
+    // The book's colours, from real covers, as the reader takes them: a 48-pixel-wide copy.
+    const books = await page.evaluate(async names => {
+      const out = {};
+      for (const n of names) {
+        const img = new Image(); img.src = '/covers/' + n; await img.decode();
+        const w = 48, h = Math.max(1, Math.min(96, Math.round(48 * img.naturalHeight / img.naturalWidth)));
+        const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(img, 0, 0, w, h);
+        const t0 = performance.now(), colours = QuoteCard.coverColours(x.getImageData(0, 0, w, h).data, w, h), ms = performance.now() - t0;
+        out[n] = {colours, ms, again: JSON.stringify(QuoteCard.coverColours(x.getImageData(0, 0, w, h).data, w, h)) === JSON.stringify(colours)};
+      }
+      return out;
+    }, Object.keys(COVERS));
+    const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+    const coverReport = Object.fromEntries(Object.entries(books).map(([n, b]) => [n, {...b.colours, ms: Math.round(b.ms), ...readable(b.colours)}]));
+    check(Object.values(books).every(b => Q.validColours(b.colours) && isReadable(readable(b.colours)) && b.again && b.ms < 150),
+      'each real cover gives readable colours (words 7 : 1, caption and key word 4.5 : 1, paint visible), the same each time, in well under a second', coverReport);
+    const [hpA, malA, frA] = [books.hp, books.maleficent, books.frankenstein].map(b => rgb(b.colours.accent));
+    check(hpA[2] > hpA[0] + 60 && malA[0] > malA[2] + 60 && frA[1] > frA[2] && new Set(Object.values(books).map(b => b.colours.accent)).size === 4,
+      'the paints come from the cover: blue for Harry Potter, warm for Maleficent, olive for Frankenstein', {hp: books.hp.colours.accent, maleficent: books.maleficent.colours.accent, frankenstein: books.frankenstein.colours.accent});
+    const drawn = await page.evaluate(colours => {
+      const text = 'The moon hung low over the castle, and the stars came out one by one.', card = {text, title: 'Harry Potter and the Sorcerer’s Stone', chapter: 3};
+      const b = {...QuoteCard.brief(text), palette: 'book'};
+      const paint = (brief, more = {}, opts = {}) => { const c = document.createElement('canvas'), g = QuoteCard.draw(c, brief, {...card, ...more}, opts); return {c, g, url: c.toDataURL()}; };
+      const withBook = paint(b, {colours}), without = paint(b), own = paint({...b, palette: 'midnight'});   // Night's own first palette
+      const quiet = {...QuoteCard.brief('It was a bright cold day in April.'), palette: 'book'}, quietOwn = paint({...quiet, palette: 'parchment'}), quietWithout = paint(quiet);
+      const px = (c, x, y) => [...c.getContext('2d').getImageData(x, y, 1, 1).data].slice(0, 3);
+      // The swirl: the card with and without it differ only inside its square, where it is in the caption's colour.
+      const noMark = paint(b, {colours}, {mark: false}), m = withBook.g.mark, mu = [1, 3, 5].map(i => parseInt(colours.muted.slice(i, i + 2), 16));
+      const A = withBook.c.getContext('2d').getImageData(0, 0, withBook.c.width, withBook.c.height).data, Z = noMark.c.getContext('2d').getImageData(0, 0, noMark.c.width, noMark.c.height).data;
+      let outside = 0, inside = 0, tinted = 0;
+      for (let y = 0; y < withBook.c.height; y++) for (let x = 0; x < withBook.c.width; x++) {
+        const i = (y * withBook.c.width + x) * 4, d = Math.abs(A[i] - Z[i]) + Math.abs(A[i + 1] - Z[i + 1]) + Math.abs(A[i + 2] - Z[i + 2]);
+        const ins = x >= m.x - 1 && x <= m.x + m.size + 1 && y >= m.y - 1 && y <= m.y + m.size + 1;
+        if (!d) continue;
+        if (ins) { inside++; if (Math.abs(A[i] - mu[0]) + Math.abs(A[i + 1] - mu[1]) + Math.abs(A[i + 2] - mu[2]) < 40) tinted++; } else outside++;
+      }
+      return {mood: b.mood, quietKind: quiet.quiet, corner: px(withBook.c, 3, 3), colours: withBook.g.colours, fallback: without.url === own.url, quietFallback: quietWithout.url === quietOwn.url, differs: withBook.url !== without.url,
+        mark: {...m, marked: withBook.g.marked, unmarked: noMark.g.marked, inside, outside, tinted, caption: withBook.g.caption}};
+    }, books.hp.colours);
+    const near = (a, b, d) => a.every((v, i) => Math.abs(v - b[i]) <= d);
+    check(near(drawn.corner, rgb(books.hp.colours.bg), 12) && same(drawn.colours, books.hp.colours) && drawn.differs,
+      'a "book" card is drawn in the book\'s colours: its paper is the cover\'s paper', {corner: drawn.corner, bg: books.hp.colours.bg});
+    check(drawn.mood === 'night' && drawn.quietKind === 'prose' && drawn.fallback && drawn.quietFallback, 'without the book\'s colours a "book" card is drawn in the mood\'s own palette (or the quiet card\'s), never not at all', drawn);
+    check(drawn.mark.marked && !drawn.mark.unmarked && drawn.mark.outside === 0 && drawn.mark.inside > 150 && drawn.mark.tinted > 60 &&
+      drawn.mark.size >= 36 && drawn.mark.x > drawn.mark.caption.x + drawn.mark.caption.w,
+      'Pensieve\'s swirl follows the caption, small, in the caption\'s colour, and nothing else on the card moves for it', drawn.mark);
+    // A sheet of cards in their books' colours, for the record.
+    const bookSheet = await page.evaluate(books => {
+      const samples = [['The moon hung low over the castle, and the stars came out one by one.', ''], ['The garden was green and full of flowers and old oak trees.', ''],
+        ['Whatever our souls are made of, his and mine are the same.', 'chills'], ['Follow the spiders.', 'so creepy'], ['It was a bright cold day in April, and the clocks were striking thirteen.', 'that word “thirteen”']];
+      const rows = [...Object.entries(books).map(([n, b]) => [n, b.colours]), ...['Emma', 'Moby-Dick', 'Persuasion'].map(t => ['typeset: ' + t, QuoteCard.typesetColours(t)])];
+      const cw = 600, ch = 338, gap = 10, S = document.createElement('canvas'); S.width = 150 + samples.length * (cw + gap); S.height = rows.length * (ch + gap) + gap;
+      const s = S.getContext('2d'); s.fillStyle = '#2b2b2b'; s.fillRect(0, 0, S.width, S.height);
+      rows.forEach(([n, colours], i) => {
+        const y = gap + i * (ch + gap); s.fillStyle = '#ddd'; s.font = '15px sans-serif'; s.fillText(n, 8, y + 18);
+        Object.values(colours).forEach((hex, k) => { s.fillStyle = hex; s.fillRect(8 + (k % 2) * 66, y + 32 + Math.floor(k / 2) * 34, 60, 28); });
+        samples.forEach(([text, note], k) => { const c = document.createElement('canvas'); QuoteCard.draw(c, QuoteCard.brief(text, {note, book: true}), {text, title: n.replace('typeset: ', ''), chapter: 3, colours}); s.drawImage(c, 150 + k * (cw + gap), y, cw, cw * c.height / c.width); });
+      });
+      return S.toDataURL('image/png');
+    }, books);
+    fs.writeFileSync(path.join(out, 'book-colours.png'), Buffer.from(bookSheet.split(',')[1], 'base64'));
     // A sheet of cards, for the record.
     const sheet = await page.evaluate(() => {
       const samples = [['Follow the spiders.', 'Harry Potter and the Chamber of Secrets', 15], ['The moon hung low over the castle, and the stars came out one by one above the dark lake.', 'A Night Book', 3],
