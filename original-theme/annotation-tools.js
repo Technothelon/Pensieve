@@ -373,12 +373,15 @@
   // A quote card's design (quote-card.js): names the reader's set may not
   // know yet are kept, and the reader falls back to its own choice.
   const CARD_NAMES=['mood','palette','ornament','layout','type'];
+  const CARD_EXTRAS=['quiet','accent'];   // a quiet card's kind; the word in the accent colour
   function validCard(c) {
     return isRecord(c) && c.v===1 && CARD_NAMES.every(k=>typeof c[k]==='string' && c[k].length>0 && c[k].length<=40) &&
       Number.isSafeInteger(c.seed) && c.seed>=0 && c.seed<4294967296 &&
-      (c.why===undefined || (Array.isArray(c.why) && c.why.length<=5 && c.why.every(w=>typeof w==='string' && w.length<=40)));
+      (c.why===undefined || (Array.isArray(c.why) && c.why.length<=5 && c.why.every(w=>typeof w==='string' && w.length<=40))) &&
+      CARD_EXTRAS.every(k=>c[k]===undefined || (typeof c[k]==='string' && c[k].length>0 && c[k].length<=40));
   }
-  function cardOf(c) { return {v:1,...Object.fromEntries(CARD_NAMES.map(k=>[k,c[k]])),seed:c.seed,...(c.why?{why:[...c.why]}:{})}; }
+  function cardOf(c) { return {v:1,...Object.fromEntries(CARD_NAMES.map(k=>[k,c[k]])),seed:c.seed,...(c.why?{why:[...c.why]}:{}),
+    ...Object.fromEntries(CARD_EXTRAS.filter(k=>c[k]!==undefined).map(k=>[k,c[k]]))}; }
   function validate(data) {
     if(!data || data.format!=='pensieve.annotations' || data.version!==1 || !data.book || typeof data.book.title!=='string' || !Array.isArray(data.annotations) || data.annotations.length>10000) throw Error('Unsupported annotation file');
     const annotations=data.annotations.map((a,i)=>{

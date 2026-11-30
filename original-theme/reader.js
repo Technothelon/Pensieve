@@ -4375,6 +4375,8 @@ function closeNoteEditor(saved = false) {
     if (noteX.checked) {
       const tag = XPost.cleanTag(noteHashtag.value);
       try { localStorage.setItem(X_TAG_KEY, tag); } catch (_) {}
+      // A card still following the note is made for the note as saved (typing may not have paused yet).
+      if (noteCard && noteCardAuto && typeof QuoteCard !== "undefined") noteCard = noteCardBrief(noteText.value);
       editingNote.x = {chapter: noteChapter, tag, ...(noteCard ? {card: noteCard} : {})};
     } else delete editingNote.x;
     saveHighlights();
@@ -4509,13 +4511,15 @@ function showNoteX(on) {
   renderNoteCard();
 }
 /* The quote card: the picture for the note's first post (quote-card.js).
- * Its design comes from the passage's words, with the offline dictionary
- * for words it doesn't know; Shuffle tries another. The design (a "brief")
- * is kept with the note in h.x.card, so the card stays as chosen. */
+ * Its design comes from the passage's words and the note's, with the
+ * offline dictionary for words it doesn't know; Shuffle tries another. The
+ * design (a "brief") is kept with the note in h.x.card, so the card stays as
+ * chosen. While the card is the rules' own choice it follows the note as
+ * it's typed; once shuffled, it stays put. */
 const noteCardCanvas = document.getElementById("note-card-canvas");
 const noteCardWhy = document.getElementById("note-card-why");
 const noteCardShuffle = document.getElementById("note-card-shuffle");
-let noteCard = null, noteCardShuffles = 0, noteCardTurn = 0, noteDefinitions = new Map();
+let noteCard = null, noteCardShuffles = 0, noteCardTurn = 0, noteDefinitions = new Map(), noteCardAuto = true, noteCardDrawn = "", noteCardTimer = 0;
 function noteDefine(word) {
   if (!noteDefinitions.has(word)) {
     let found = null;
@@ -4524,15 +4528,27 @@ function noteDefine(word) {
   }
   return noteDefinitions.get(word);
 }
+const noteCardBrief = (note, shuffle = 0) => QuoteCard.brief(editingNote.text, {define: noteDefine, note, shuffle});
+const sameCard = (a, b) => { const key = c => JSON.stringify(Object.keys(c || {}).sort().map(k => [k, c[k]])); return key(a) === key(b); };
 function renderNoteCard() {
   if (noteXPanel.hidden || !editingNote || typeof QuoteCard === "undefined") return;
-  if (!noteCard) noteCard = QuoteCard.valid(editingNote.x?.card) ? {...editingNote.x.card} : QuoteCard.brief(editingNote.text, {define: noteDefine});
-  noteCardWhy.textContent = QuoteCard.label(noteCard, noteCardShuffles > 0);
-  const turn = ++noteCardTurn, brief = noteCard, card = {text: editingNote.text, title: BOOK_TITLE, chapter: noteChapter};
+  if (!noteCard) {
+    // A saved card that the rules would choose again for the saved note
+    // was never shuffled: it goes on following the note.
+    const saved = editingNote.x?.card;
+    if (QuoteCard.valid(saved)) { noteCard = {...saved}; noteCardAuto = sameCard(saved, noteCardBrief(editingNote.note || "")); }
+    else noteCardAuto = true;
+  }
+  if (noteCardAuto) noteCard = noteCardBrief(noteText.value);
+  noteCardWhy.textContent = QuoteCard.label(noteCard, !noteCardAuto);
+  const card = {text: editingNote.text, title: BOOK_TITLE, chapter: noteChapter}, drawn = JSON.stringify([noteCard, card]);
+  if (drawn === noteCardDrawn && noteCardCanvas.dataset.shape) return;   // the same picture: no redraw
+  noteCardDrawn = drawn;
+  const turn = ++noteCardTurn, brief = noteCard;
   QuoteCard.ready().then(() => {
     if (turn !== noteCardTurn || noteXPanel.hidden) return;   // a newer card, or the panel closed meanwhile
-    const drawn = QuoteCard.draw(noteCardCanvas, brief, card);
-    noteCardCanvas.dataset.shape = drawn.shape;
+    const geo = QuoteCard.draw(noteCardCanvas, brief, card);
+    noteCardCanvas.dataset.shape = geo.shape;
     noteCardCanvas.setAttribute("aria-label", `Quote card: ${QuoteCard.alt(card.text)}`);
   });
 }
@@ -4545,11 +4561,10 @@ noteCardShuffle.addEventListener("click", () => {
   const keep = () => { if (!noteOverlay.hidden && scroller.scrollTop < top) scroller.scrollTop = top; };
   requestAnimationFrame(keep);
   for (const ms of [120, 300, 600]) setTimeout(keep, ms);
-  const before = JSON.stringify(noteCard);
   let next;
-  do { noteCardShuffles++; next = QuoteCard.brief(editingNote.text, {define: noteDefine, shuffle: noteCardShuffles}); }
-  while (JSON.stringify(next) === before && noteCardShuffles < 100);   // a saved design may be the next one in line
-  noteCard = next;
+  do { noteCardShuffles++; next = noteCardBrief(noteText.value, noteCardShuffles); }
+  while (sameCard(next, noteCard) && noteCardShuffles < 100);   // a saved design may be the next one in line
+  noteCard = next; noteCardAuto = false;
   renderNoteCard();
 });
 function openNoteExtras(h) {
@@ -4559,7 +4574,8 @@ function openNoteExtras(h) {
   noteChapterKnown = !!h.x;
   noteChapter = h.x ? h.x.chapter ?? null : null;
   noteHashtag.value = h.x ? h.x.tag || "" : bookHashtag();
-  noteCard = null; noteCardShuffles = 0; noteDefinitions = new Map();
+  noteCard = null; noteCardShuffles = 0; noteDefinitions = new Map(); noteCardAuto = true; noteCardDrawn = "";
+  clearTimeout(noteCardTimer);
   delete noteCardCanvas.dataset.shape;
   renderNoteTags();
   showNoteX(!!h.x);
@@ -4591,7 +4607,12 @@ noteX.addEventListener("change", () => {
   if (noteX.checked && noteTags.length < MAX_NOTE_TAGS && !noteTags.some(t => tagKey(t) === tagKey(REACTION_TAG))) { noteTags.push(knownTags[0] || REACTION_TAG); renderNoteTags(); }
   showNoteX(noteX.checked);
 });
-noteText.addEventListener("input", renderNoteParts);
+noteText.addEventListener("input", () => {
+  renderNoteParts();
+  // The card follows the note once typing pauses.
+  clearTimeout(noteCardTimer);
+  if (noteCardAuto) noteCardTimer = setTimeout(renderNoteCard, 400);
+});
 noteHashtag.addEventListener("input", renderNoteParts);
 
 function saveHighlights() {

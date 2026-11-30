@@ -161,7 +161,7 @@ async function styleState(page) {
    });
    check(edited.md.startsWith('An edited')&&edited.html.startsWith('An HTML edited'),`${prefix}: visible note edits in owned Markdown and HTML override restoration metadata`,edited);
    // Tags and the Post to X details travel in every format; the document's own tags win.
-   const CARD={v:1,mood:'night',palette:'midnight',ornament:'moon',layout:'scatter',type:'storybook',seed:42,why:['moon']};
+   const CARD={v:1,mood:'love',palette:'rose',ornament:'bloom',layout:'centered',type:'storybook',seed:42,why:[],quiet:'emotional',accent:'souls'};
    await page.evaluate(card=>{highlights[0].tags=['Reaction','plot twist'];highlights[0].x={chapter:4,tag:'#Fixture',card};saveHighlights();},CARD);
    const tagTrip=await page.evaluate(()=>{const data=PensieveAnnotations.backup();return ['markdown','obsidian','html','json'].map(format=>{
     const file=AnnotationTools.exportFile(data,format),a=AnnotationTools.parseFile(file.content).annotations[0];
@@ -182,12 +182,16 @@ async function styleState(page) {
      notList:one({tags:'Clue'}),notText:one({tags:[1]}),badX:one({x:{chapter:0}}),badTag:one({x:{tag:7}}),notRecord:one({x:false}),plain:one({}),
      badCard:one({x:{card:'night'}}),badSeed:one({x:{card:{v:1,mood:'night',palette:'midnight',ornament:'moon',layout:'scatter',type:'storybook',seed:-1}}}),
      newName:one({x:{card:{v:1,mood:'night',palette:'aurora',ornament:'moon',layout:'scatter',type:'storybook',seed:3,extra:'dropped'}}}).x?.card,
+     badQuiet:one({x:{card:{v:1,mood:'love',palette:'rose',ornament:'bloom',layout:'centered',type:'storybook',seed:3,quiet:7}}}),
+     badAccent:one({x:{card:{v:1,mood:'love',palette:'rose',ornament:'bloom',layout:'centered',type:'storybook',seed:3,accent:'x'.repeat(41)}}}),
+     newQuiet:one({x:{card:{v:1,mood:'love',palette:'rose',ornament:'bloom',layout:'centered',type:'storybook',seed:3,quiet:'wistful',accent:'souls'}}}).x?.card,
      plainJSON:AnnotationTools.exportFile(plain,'json').content,plainMD:AnnotationTools.exportFile(plain,'markdown').content};});
    check(rules.clean?.[0]==='plot twist'&&rules.clean[1]==='Clue'&&rules.clean[2]==='a b'&&rules.clean[3]==='x'.repeat(40)&&rules.clean.length===12&&!rules.clean.includes('CLUE'),
     `${prefix}: tags are tidied (no #, single spaces, no commas, 40 characters), one per spelling, at most 12`,rules.clean);
-   check(rules.notList==='Invalid tags for annotation 1'&&rules.notText==='Invalid tags for annotation 1'&&[rules.badX,rules.badTag,rules.notRecord,rules.badCard,rules.badSeed].every(m=>m==='Invalid X details for annotation 1')&&
+   check(rules.notList==='Invalid tags for annotation 1'&&rules.notText==='Invalid tags for annotation 1'&&[rules.badX,rules.badTag,rules.notRecord,rules.badCard,rules.badSeed,rules.badQuiet,rules.badAccent].every(m=>m==='Invalid X details for annotation 1')&&
+    rules.newQuiet?.quiet==='wistful'&&rules.newQuiet?.accent==='souls'&&
     JSON.stringify(rules.newName)==='{"v":1,"mood":"night","palette":"aurora","ornament":"moon","layout":"scatter","type":"storybook","seed":3}',
-    `${prefix}: malformed tags or Post to X details (a card design included) are refused; a design name this reader doesn't know is kept, other extras dropped`,rules);
+    `${prefix}: malformed tags or Post to X details (a card design, its quiet kind and accent word included) are refused; a design name this reader doesn't know is kept, other extras dropped`,rules);
    check(!('tags' in rules.plain)&&!('x' in rules.plain)&&!rules.plainJSON.includes('"tags"')&&!rules.plainMD.includes('**Tags:**'),`${prefix}: an annotation without tags exports exactly as before`,rules);
    const backup=await page.evaluate(()=>PensieveAnnotations.backup());
    await page.evaluate(()=>{finalizeSelection('discard');for(const h of highlights)removeHlSpan(h.id);highlights=[];saveHighlights();});

@@ -463,8 +463,8 @@ async function trackWheelFrames(page) {
           let ink=0;const d=c.width>300?c.getContext('2d').getImageData(0,0,c.width,c.height).data:[];for(let i=0;i<d.length;i+=4*101)ink+=d[i]+d[i+1]*3+d[i+2]*7;
           const h=editingNote;
           return {shown:!document.getElementById('note-x-panel').hidden&&f.height>0,w:c.width,h:c.height,shape:c.dataset.shape||null,
-            why:document.getElementById('note-card-why').textContent,brief:noteCard,label:noteCard?QuoteCard.label(noteCard,noteCardShuffles>0):null,
-            rules:h?QuoteCard.brief(h.text):null,valid:QuoteCard.valid(noteCard),alt:c.getAttribute('aria-label'),passage:h?QuoteCard.alt(h.text):null,
+            why:document.getElementById('note-card-why').textContent,brief:noteCard,label:noteCard?QuoteCard.label(noteCard,!noteCardAuto):null,
+            note:document.getElementById('note-text').value,rules:h?QuoteCard.brief(h.text,{note:document.getElementById('note-text').value}):null,valid:QuoteCard.valid(noteCard),alt:c.getAttribute('aria-label'),passage:h?QuoteCard.alt(h.text):null,
             sig:`${c.width}x${c.height}:${ink}`,fits:f.left>=card.left-0.5&&f.right<=card.right+0.5,
             focused:document.activeElement?.id||null,defined:[...window.__defined]};
         });
@@ -512,14 +512,21 @@ async function trackWheelFrames(page) {
         `${prefix}: Post to X shows the quote card the rules chose for the passage, drawn 1200 x 675 and fitting the editor`,card);
       check(card.why===card.label&&card.why.length>0&&card.alt===`Quote card: ${card.passage}`&&card.focused==='note-text',
         `${prefix}: under the card it says why (${card.why}); the card is described by its passage; the keyboard stays up`,{why:card.why,alt:card.alt,focused:card.focused});
-      check(card.defined.length>=1&&card.defined.length<=6&&card.defined.every(w=>w.length>=5&&card.passage.toLowerCase().includes(w)),
-        `${prefix}: words the lists don't know are looked up in the offline dictionary, six at most`,card.defined);
+      check(card.defined.length>=1&&card.defined.length<=6&&card.defined.every(w=>w.length>=5&&(card.passage.toLowerCase().includes(w)||card.note.toLowerCase().includes(w))),
+        `${prefix}: words the lists don't know, in the passage and the note, are looked up in the offline dictionary, six at most`,card.defined);
       const firstCard=card;
+      await page.fill('#note-text','So creepy. A nightmare.');await page.waitForTimeout(600);card=await cardState();
+      check(card.brief?.mood==='fear'&&!card.brief.quiet&&card.why.startsWith('From \u201ccreepy\u201d')&&JSON.stringify(card.brief)===JSON.stringify(card.rules)&&card.sig!==firstCard.sig,
+        `${prefix}: the card follows the note as it's typed ("creepy" makes it Dread)`,{brief:card.brief,why:card.why});
+      await page.fill('#note-text','Oh no, Dobby.');await page.waitForTimeout(600);card=await cardState();
+      check(JSON.stringify(card.brief)===JSON.stringify(firstCard.brief)&&card.sig===firstCard.sig&&card.why===firstCard.why,
+        `${prefix}: taking those words out brings the first card back`,{brief:card.brief,first:firstCard.brief});
+      const beforeShuffle=card;
       await page.screenshot({path:path.join(out,`note-card-${shell}${chrome?'-'+chrome:''}.png`)});
       await tap('#note-card-shuffle');card=await cardState();
       check(card.valid&&JSON.stringify(card.brief)!==JSON.stringify(firstCard.brief)&&card.sig!==firstCard.sig&&card.why.startsWith('Shuffled \u00b7 ')&&card.focused==='note-text',
         `${prefix}: Shuffle draws another design, says so, and leaves the keyboard up`,{before:firstCard.brief,after:card.brief,why:card.why});
-      check(card.defined.length===firstCard.defined.length,`${prefix}: Shuffle doesn't look the words up again`,card.defined);
+      check(card.defined.length===beforeShuffle.defined.length,`${prefix}: Shuffle doesn't look the words up again`,card.defined);
       // As on the phone: the tap scrolls the editor up to the focused note box. The card comes back into view.
       const kept=await page.evaluate(async()=>{const c=document.getElementById('note-card');c.style.maxHeight='300px';
         document.getElementById('note-card-figure').scrollIntoView({block:'nearest'});const top=c.scrollTop;
@@ -580,8 +587,11 @@ async function trackWheelFrames(page) {
       check(e.open&&e.tags.join(',')==='Clue,Foreshadowing,Reaction,Dobby'&&e.x&&e.chapter==='Ch 4'&&e.hashtag==='#MyBookClub'&&e.parts[0]?.text==='Ch 4 · #MyBookClub\nThe way he says it like a warning.',
         `${prefix}: Note on the saved note reopens its tags and its X posts as written`,e);
       card=await cardState();
-      check(JSON.stringify(card.brief)===JSON.stringify(shuffledCard)&&card.why===QC.label(shuffledCard)&&!card.why.startsWith('Shuffled'),
-        `${prefix}: it reopens with the card as chosen`,{brief:card.brief,why:card.why});
+      check(JSON.stringify(card.brief)===JSON.stringify(shuffledCard)&&card.why===QC.label(shuffledCard,true)&&card.why.startsWith('Shuffled'),
+        `${prefix}: it reopens with the card as chosen, still saying it was shuffled`,{brief:card.brief,why:card.why});
+      await page.fill('#note-text','So creepy. A nightmare.');await page.waitForTimeout(600);card=await cardState();
+      check(JSON.stringify(card.brief)===JSON.stringify(shuffledCard),`${prefix}: a shuffled card stays put while the note is edited`,card.brief);
+      await page.fill('#note-text','The way he says it like a warning.');
       const reopened=card;await tap('#note-card-shuffle');card=await cardState();
       check(JSON.stringify(card.brief)!==JSON.stringify(shuffledCard)&&card.sig!==reopened.sig,`${prefix}: Shuffle on a saved card moves on to a design not already shown`,card.brief);
       await tap('#note-tag-list li:nth-child(1) button');await tap('#note-x');

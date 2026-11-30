@@ -2,12 +2,17 @@
  * A card shows the passage, then the book's title and chapter, in one of
  * Pensieve's own designs: a palette, an ornament, a layout and a type.
  * Which ones is a "brief", a small object with a fixed format:
- *   {v: 1, mood, palette, ornament, layout, type, seed, why: [words]}
- * Today the brief comes from rules: word lists, punctuation, the passage's
- * length and the offline dictionary (a word's base form and its meanings).
- * The fixed format lets an LLM write the brief later. Everything is drawn
- * here on a canvas, with the reader's own fonts (fonts/): no network, no
- * pictures, no state. */
+ *   {v: 1, mood, palette, ornament, layout, type, seed, why: [words],
+ *    quiet?: "emotional" | "prose", accent?: word}
+ * The brief comes from rules: the passage's words and punctuation, the
+ * reader's note (its words count double), the passage's length and the
+ * offline dictionary (a word's base form and its meanings). A passage needs
+ * two words of one mood for a scene of its own; otherwise, or when the note
+ * only praises the passage ("beautiful", "chills", "the prose"), the card is
+ * a quiet one, where the words carry it. `accent` is the one word drawn in
+ * the accent colour: a word the note quotes from the passage, else the one
+ * passage word that carries the mood. Everything is drawn here on a canvas,
+ * with the reader's own fonts (fonts/): no network, no pictures, no state. */
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -53,22 +58,39 @@
     love: {name: "Love", palettes: ["rose", "parchment"], ornaments: ["hearts", "flowers"], layouts: ["scatter", "framed"], types: ["storybook", "classic"],
       words: "love heart kiss dear darling beloved tender sweet sweetheart embrace adore romance romantic marry wedding lover desire passion fond hug soul"},
     magic: {name: "Magic", palettes: ["amethyst", "midnight"], ornaments: ["sparkles", "constellation", "moon"], layouts: ["scatter", "centered"], types: ["storybook", "slab"],
-      words: "magic magical spell wand wizard witch potion charm enchant enchanted fairy curse cauldron sorcerer broomstick dragon unicorn wizardry witchcraft hex prophecy"},
+      words: "magic magical spell wand wizard witch potion charm enchant enchanted fairy curse cauldron sorcerer broomstick dragon unicorn wizardry witchcraft hex prophecy whimsical"},
     fear: {name: "Dread", palettes: ["ash", "midnight"], ornaments: ["cobweb", "raindrops"], layouts: ["framed", "band"], types: ["slab", "classic"],
-      words: "fear afraid scream blood dead death die spider terror horror creep creepy monster shiver tremble dread ghost grave kill murder poison panic nightmare scared terrified petrified horrible evil arachnid fang"},
+      words: "fear afraid scream blood dead death die spider terror horror creep creepy monster shiver tremble dread ghost grave kill murder poison panic nightmare scared terrified petrified horrible evil arachnid fang scary spooky eerie haunting haunted sinister ominous chilling terrifying frightening"},
     joy: {name: "Joy", palettes: ["sunny", "rose"], ornaments: ["confetti", "sparkles", "flowers"], layouts: ["scatter", "centered"], types: ["slab", "storybook"],
-      words: "laugh laughter smile joy happy delight giggle grin fun glad cheer hooray merry celebrate party dance sing play wonderful brilliant joke"},
+      words: "laugh laughter smile joy happy delight giggle grin fun glad cheer hooray merry celebrate party dance sing play wonderful brilliant joke funny hilarious lol haha lmao"},
     sorrow: {name: "Blue", palettes: ["dusk", "tide"], ornaments: ["raindrops", "leaves"], layouts: ["centered", "band"], types: ["classic", "storybook"],
-      words: "sad sadness grief cry tear sorrow lonely alone lost miss mourn weep sob broken ache regret goodbye farewell funeral empty gone"},
+      words: "sad sadness grief cry tear sorrow lonely alone lost miss mourn weep sob broken ache regret goodbye farewell funeral empty gone tragic melancholy bittersweet"},
     wonder: {name: "Wonder", palettes: ["inkblue", "parchment"], ornaments: ["constellation", "flourish", "sparkles"], layouts: ["centered", "framed"], types: ["classic", "storybook"],
-      words: "think thought wonder why perhaps mind idea question truth mystery secret curious strange imagine puzzle riddle clue know understand meaning believe suppose maybe"},
+      words: "think thought wonder why perhaps mind idea question truth mystery secret curious strange imagine puzzle riddle clue know understand meaning believe suppose maybe mysterious"},
   };
   const MOOD_ORDER = Object.keys(MOODS);
   // A tie goes to the stronger feeling: "glow… wand… spiders" reads as Dread.
   const PRIORITY = ["fear", "magic", "love", "sorrow", "joy", "night", "sea", "forest", "fire", "wonder", "classic"];
   const LEXICON = new Map();
   for (const mood of MOOD_ORDER) for (const w of MOODS[mood].words.split(" ")) if (!LEXICON.has(w)) LEXICON.set(w, mood);
-  const ORNAMENT_NAMES = ["sparkles", "moon", "leaves", "flowers", "hearts", "waves", "raindrops", "sun", "embers", "cobweb", "confetti", "flourish", "constellation"];
+  const ORNAMENT_NAMES = ["sparkles", "moon", "leaves", "flowers", "hearts", "waves", "raindrops", "sun", "embers", "cobweb", "confetti", "flourish", "constellation", "bloom"];
+  // Quiet cards: "just beautiful", for the feeling or for the words.
+  const QUIET = {
+    emotional: {palettes: ["parchment", "rose", "dusk"], types: ["storybook", "classic"]},
+    prose: {palettes: ["parchment", "inkblue", "dusk"], types: ["classic", "storybook"]},
+  };
+  const QUIET_LAYOUTS = ["centered", "scatter"];
+  const FEELINGS = ["love", "sorrow", "joy", "fear"];
+  // Words a note uses about the passage rather than for a mood.
+  const PRAISE = new Set(("beautiful beautifully beauty gorgeous lovely stunning exquisite sublime perfect perfection magnificent breathtaking " +
+    "divine wow woah whoa amazing incredible brilliant wonderful favourite favorite gem masterpiece yes omg").split(" "));
+  const PROSE = new Set(("prose line sentence writing wording phrasing phrase word wordplay imagery description metaphor simile poetic lyrical " +
+    "craft style rhythm cadence writer chapter passage paragraph").split(" "));
+  const FEEL = new Set(("chills goosebumps tears teary cry cried crying sob sobbing weep weeping heart heartbreaking heartbroken ache aching " +
+    "hurts hurt oof moving moved touching emotional feel feels felt gutted devastating devastated wrecked").split(" "));
+  const FEEL_EMOJI = /[\u2764\u2665\u{1F494}\u{1F62D}\u{1F979}\u{1F972}\u{1F622}\u{1F97A}\u{1FAF6}]/u;
+  const LOVE_THIS = /\b(?:love|loved|loving|adore|adored)\s+(?:this|it|that|these|how|the)\b/gi;
+  const QUOTED = /(^|[\s(\[\u2014\u2013-])[\u201c"\u2018'\u00ab]([A-Za-z\u00c0-\u024f][A-Za-z\u00c0-\u024f'\u2019]{0,39})[\u201d"\u2019'\u00bb](?=$|[\s.,;:!?)\]\u2014\u2013-])/g;
 
   /* ---------- small helpers ---------- */
   function hash(text) {
@@ -94,10 +116,11 @@
     "some something still such than that their them themselves then there these they thing things this those though through together " +
     "too toward towards under until upon very wasn't were what whatever when where whether which while whom whose will with within without " +
     "would your yours yourself").split(" "));
+  const bare = w => w.replace(/'s$/, "").replace(/'/g, "");
   function words(text) {
-    return (String(text || "").toLowerCase().replace(/\u00ad/g, "").replace(/[’‘]/g, "'").match(/[a-zß-ɏ]+(?:'[a-z]+)?/g) || [])
-      .map(w => w.replace(/'s$/, "").replace(/'/g, ""));
+    return (String(text || "").toLowerCase().replace(/\u00ad/g, "").replace(/[’‘]/g, "'").match(/[a-zß-ɏ]+(?:'[a-z]+)?/g) || []).map(bare);
   }
+  const inSet = (w, set) => forms(w).some(f => set.has(f));
   // Base forms to try: "spiders" spider, "trembling" tremble, "darker" dark.
   function forms(w) {
     const out = [w], add = x => { if (x.length >= 3 && !out.includes(x)) out.push(x); };
@@ -117,8 +140,9 @@
    * the dictionary's base form of a word counts 1, a listed word in its
    * meanings counts ½; "!" leans to Joy, "?" to Wonder, "…" to Blue and
    * Wonder. `define` is the offline dictionary (BookshelfNative.define,
-   * parsed), or nothing. At most 6 words are looked up, the longest first. */
-  function score(text, define) {
+   * parsed), or nothing. At most 6 words are looked up, the longest first
+   * (`opts.limit`, and `opts.budget`, shared with the note). */
+  function score(text, define, opts = {}) {
     const scores = Object.fromEntries(MOOD_ORDER.map(m => [m, 0])), why = Object.fromEntries(MOOD_ORDER.map(m => [m, []]));
     const seen = new Map(), unknown = [];
     const credit = (mood, amount, word) => { scores[mood] += amount; if (!why[mood].includes(word)) why[mood].push(word); };
@@ -128,7 +152,10 @@
       else if (w.length >= 5 && !STOP.has(w) && !unknown.includes(w)) unknown.push(w);
     }
     if (typeof define === "function") {
-      for (const w of unknown.sort((a, b) => b.length - a.length).slice(0, 6)) {
+      const budget = opts.budget || {left: 6}, limit = Math.max(0, Math.min(opts.limit ?? 6, budget.left));
+      const asked = unknown.sort((a, b) => b.length - a.length).slice(0, limit);
+      budget.left -= asked.length;
+      for (const w of asked) {
         let found = null; try { found = define(w); } catch (_) { found = null; }
         if (!found || !Array.isArray(found.entries)) continue;
         const groups = [found, ...(Array.isArray(found.forms) ? found.forms : [])];
@@ -140,40 +167,119 @@
         for (const mood of meant) credit(mood, 0.5, w);
       }
     }
-    const count = re => (String(text || "").match(re) || []).length;
-    scores.joy += Math.min(1.5, count(/!/g) * 0.5);
-    scores.wonder += Math.min(1.5, count(/\?/g) * 0.75);
-    const trailing = count(/…|\.\.\./g);
-    scores.sorrow += Math.min(0.5, trailing * 0.25); scores.wonder += Math.min(0.5, trailing * 0.25);
+    if (opts.punctuation !== false) {
+      const count = re => (String(text || "").match(re) || []).length;
+      scores.joy += Math.min(1.5, count(/!/g) * 0.5);
+      scores.wonder += Math.min(1.5, count(/\?/g) * 0.75);
+      const trailing = count(/…|\.\.\./g);
+      scores.sorrow += Math.min(0.5, trailing * 0.25); scores.wonder += Math.min(0.5, trailing * 0.25);
+    }
     let best = "classic";
     for (const m of PRIORITY) if (scores[m] > scores[best] || (scores[m] === scores[best] && best === "classic")) best = m;
     if (scores[best] < 1 || !why[best].length) best = "classic";   // punctuation alone doesn't set the mood
-    return {mood: best, scores, why: why[best].slice(0, 3)};
+    return {mood: best, scores, why: why[best].slice(0, 3), whys: why};
   }
-  /* The brief for a passage. `shuffle` 0 is the rules' own choice; each
-   * higher number is another design for the same passage, the same every
-   * time, and never the same design twice in a row. */
+  /* The reader's note: what it says about the passage. Words of praise
+   * ("beautiful", "love this"), of feeling ("chills", "cried", 😭) and about
+   * the writing ("the prose", "this line", "the author") are signals of their
+   * own; the rest is scored for moods, without punctuation, with up to 3
+   * dictionary lookups. A word the note quotes is the passage's, not the
+   * note's: it may become the accent. */
+  function readNote(note, define, budget) {
+    const text = tidy(note);
+    const quoted = [], said = {praise: false, feel: FEEL_EMOJI.test(text), prose: false};
+    let body = text.replace(QUOTED, (all, lead, word) => { quoted.push(bare(word.toLowerCase().replace(/[’‘]/g, "'"))); return lead + " "; });
+    body = body.replace(LOVE_THIS, () => { said.praise = true; return " "; });
+    const kept = [];
+    for (const w of words(body)) {
+      if (inSet(w, PROSE) || moodOf(w) === "classic") said.prose = true;   // "the book", "the author": about the writing
+      else if (inSet(w, FEEL)) said.feel = true;
+      else if (inSet(w, PRAISE)) said.praise = true;
+      else kept.push(w);
+    }
+    const s = kept.length ? score(kept.join(" "), define, {budget, limit: 3, punctuation: false})
+      : {scores: Object.fromEntries(MOOD_ORDER.map(m => [m, 0])), whys: Object.fromEntries(MOOD_ORDER.map(m => [m, []]))};
+    return {...said, quoted, scores: s.scores, whys: s.whys, empty: !text};
+  }
+  /* What the card is about: a scene (one mood) or a quiet card. The note
+   * comes first: if it names a mood, the card follows it (with two, the
+   * passage helps choose; the note's words count double). If it talks about the writing, the card is quiet, for the
+   * words. Otherwise the passage needs two words of one mood for a scene;
+   * one stray word ("glow") isn't enough, and the card is quiet: for the
+   * feeling if the note shows one or the passage leans to love, sorrow, joy
+   * or fear, else for the words. */
+  function reading(passage, note, define) {
+    const budget = {left: 6};
+    const n = readNote(note, define, budget), p = score(passage, define, {budget});
+    const total = Object.fromEntries(MOOD_ORDER.map(m => [m, p.scores[m] + 2 * n.scores[m]]));
+    const whys = Object.fromEntries(MOOD_ORDER.map(m => [m, [...new Set([...n.whys[m], ...p.whys[m]])]]));
+    const lean = FEELINGS.filter(m => p.whys[m].length).sort((a, b) => p.scores[b] - p.scores[a] || PRIORITY.indexOf(a) - PRIORITY.indexOf(b))[0] || null;
+    const flavour = n.prose ? "prose" : n.feel || lean ? "emotional" : "prose";
+    const base = {p, n, total, whys, lean, flavour, quoted: n.quoted};
+    let noteMood = null;
+    for (const m of PRIORITY) if (m !== "classic" && n.whys[m].length && n.scores[m] >= 0.5 && (!noteMood || n.scores[m] > n.scores[noteMood])) noteMood = m;
+    if (noteMood) {
+      let best = noteMood;
+      for (const m of PRIORITY) if (m !== "classic" && n.whys[m].length && n.scores[m] >= 0.5 && total[m] > total[best]) best = m;
+      return {...base, scene: best, why: whys[best].slice(0, 3)};
+    }
+    if (n.prose) return {...base, quiet: "prose"};
+    if (p.scores[p.mood] >= 2 && p.why.length) return {...base, scene: p.mood, why: p.why};
+    return {...base, quiet: flavour};
+  }
+  /* The one word in the accent colour: a word the note quotes from the
+   * passage; else, in a passage of up to 40 words, the one passage word that
+   * carries the card's mood (none if two or more do). A quiet card for the
+   * words takes only a quoted word. */
+  function keyWord(passage, r, mood, quiet) {
+    const pw = words(passage);
+    for (const q of r.quoted) if (pw.includes(q)) return q;
+    if (pw.length > 40 || !mood || quiet === "prose") return null;
+    const carriers = [...new Set(pw.filter(w => moodOf(w) === mood))];
+    return carriers.length === 1 && carriers[0].length <= 40 ? carriers[0] : null;
+  }
+  /* The brief for a passage and the reader's note (`opts.note`). `shuffle`
+   * 0 is the rules' own choice; each higher number is another design for the
+   * same passage and note, the same every time, and never the same design
+   * twice in a row. */
   function brief(text, opts = {}) {
-    const passage = tidy(text), s = score(passage, opts.define), k = Math.max(0, Math.floor(opts.shuffle || 0));
-    const mood = MOODS[s.mood];
+    const passage = tidy(text), r = reading(passage, opts.note || "", opts.define), k = Math.max(0, Math.floor(opts.shuffle || 0));
     // A long passage has no room for ornaments scattered round it.
-    const fit = layout => (passage.length > 320 && layout === "scatter" ? "framed" : layout);
-    const first = {v: 1, mood: s.mood, palette: mood.palettes[0], ornament: mood.ornaments[0],
-      layout: fit(mood.layouts[0]), type: mood.types[0], seed: hash(passage), why: s.why};
+    const fit = (layout, quiet) => (passage.length > 320 && layout === "scatter" ? (quiet ? "centered" : "framed") : layout);
+    const seed = hash(passage);
+    const first = r.quiet ? quietCard(passage, r, r.quiet, 0, 0, QUIET_LAYOUTS[0], seed, fit)
+      : sceneCard(passage, r, r.scene, MOODS[r.scene].palettes[0], MOODS[r.scene].ornaments[0], fit(MOODS[r.scene].layouts[0]), MOODS[r.scene].types[0], seed, r.why);
     if (!k) return first;
     let previous = first;
-    for (let i = 1; i <= k; i++) previous = another(passage, s, previous, i, fit);
+    for (let i = 1; i <= k; i++) previous = another(passage, r, previous, i, fit);
     return previous;
   }
-  function another(passage, s, previous, i, fit) {
+  function sceneCard(passage, r, mood, palette, ornament, layout, type, seed, why) {
+    const accent = keyWord(passage, r, mood, null);
+    return {v: 1, mood, palette, ornament, layout, type, seed, why, ...(accent ? {accent} : {})};
+  }
+  function quietCard(passage, r, quiet, palette, type, layout, seed, fit) {
+    const q = QUIET[quiet], mood = r.lean || "classic", accent = keyWord(passage, r, r.lean, quiet);
+    const palettes = quiet === "emotional" && (r.lean === "love" || r.lean === "joy") ? ["rose", "parchment", "dusk"] : q.palettes;
+    return {v: 1, mood, palette: typeof palette === "number" ? palettes[palette] : palette, ornament: "bloom", layout: fit(layout, true),
+      type: typeof type === "number" ? q.types[type] : type, seed, why: [], quiet, ...(accent ? {accent} : {})};
+  }
+  function another(passage, r, previous, i, fit) {
     const rnd = random(hash(passage) ^ Math.imul(i, 0x9e3779b9));
-    const ranked = MOOD_ORDER.filter(m => s.scores[m] >= 1 && m !== s.mood);
+    const own = r.scene || null;
+    const ranked = MOOD_ORDER.filter(m => m !== own && r.total[m] >= 1 && r.whys[m].length);
     for (let tries = 0; tries < 12; tries++) {
-      const r = rnd();
-      const moodName = r < 0.55 ? s.mood : ranked.length && r < 0.85 ? pick(ranked, rnd) : pick(MOOD_ORDER, rnd);
-      const mood = MOODS[moodName];
-      const next = {v: 1, mood: moodName, palette: pick(mood.palettes, rnd), ornament: pick(mood.ornaments, rnd),
-        layout: fit(pick(LAYOUTS, rnd)), type: pick(mood.types, rnd), seed: Math.floor(rnd() * 4294967296), why: moodName === s.mood ? s.why : []};
+      const x = rnd();
+      let next;
+      if (own ? x >= 0.55 && x < 0.65 : x < 0.35) {
+        const q = QUIET[r.flavour];
+        next = quietCard(passage, r, r.flavour, pick(q.palettes, rnd), pick(q.types, rnd), pick(QUIET_LAYOUTS, rnd), Math.floor(rnd() * 4294967296), fit);
+      } else {
+        const moodName = own && x < 0.55 ? own : ranked.length && x < (own ? 0.9 : 0.8) ? pick(ranked, rnd) : pick(MOOD_ORDER, rnd);
+        const mood = MOODS[moodName];
+        next = sceneCard(passage, r, moodName, pick(mood.palettes, rnd), pick(mood.ornaments, rnd), fit(pick(LAYOUTS, rnd)), pick(mood.types, rnd),
+          Math.floor(rnd() * 4294967296), moodName === own ? r.why : []);
+      }
       const changed = ["palette", "ornament", "layout"].filter(f => next[f] !== previous[f]).length;
       if (changed >= 2 || (changed === 1 && tries > 8)) return next;
     }
@@ -184,12 +290,15 @@
     return !!b && typeof b === "object" && !Array.isArray(b) && b.v === 1 && Object.hasOwn(MOODS, b.mood) &&
       Object.hasOwn(PALETTES, b.palette) && ORNAMENT_NAMES.includes(b.ornament) && LAYOUTS.includes(b.layout) && Object.hasOwn(TYPES, b.type) &&
       Number.isSafeInteger(b.seed) && b.seed >= 0 && b.seed < 4294967296 &&
-      (b.why === undefined || (Array.isArray(b.why) && b.why.length <= 5 && b.why.every(w => typeof w === "string" && w.length <= 40)));
+      (b.why === undefined || (Array.isArray(b.why) && b.why.length <= 5 && b.why.every(w => typeof w === "string" && w.length <= 40))) &&
+      (b.quiet === undefined || Object.hasOwn(QUIET, b.quiet)) && (b.accent === undefined || (typeof b.accent === "string" && /^[a-zß-ɏ]{1,40}$/.test(b.accent)));
   }
-  // What the editor says under the card: "From “moon”, “stars” · Night".
+  // What the editor says under the card: "From “moon”, “stars” · Night",
+  // "Just beautiful · the feeling".
   function label(b, shuffled) {
-    const name = MOODS[b.mood]?.name || "";
+    const name = b.quiet ? "Just beautiful" : MOODS[b.mood]?.name || "";
     if (shuffled) return `Shuffled · ${name}`;
+    if (b.quiet) return `Just beautiful · ${b.quiet === "prose" ? "the words" : "the feeling"}`;
     return b.why?.length ? `From ${b.why.map(w => `“${w}”`).join(", ")} · ${name}` : name;
   }
   // The picture's description on X (at most 1000 characters): the passage.
@@ -439,6 +548,7 @@
     confetti: {pieces: [piece(confettiBit, 6, 0.03, 0.06), piece(dot, 3, 0.012, 0.022)]},
     flourish: {formal: true, pieces: [piece(sparkle, 1, 0.02, 0.03)], band: "flourish"},
     constellation: {stars: true, pieces: [piece(dot, 2, 0.006, 0.01)]},
+    bloom: {bloom: true, pieces: []},
   };
 
   /* ---------- drawing ---------- */
@@ -583,6 +693,48 @@
     }
     return drawn;
   }
+  const tint = (hex, a) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(",")},${a})`;
+  // A soft wash that fades to nothing at its edge.
+  function wash(ctx, c, colour, alpha) {
+    const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.r);
+    g.addColorStop(0, tint(colour, alpha)); g.addColorStop(0.55, tint(colour, alpha * 0.75)); g.addColorStop(1, tint(colour, 0));
+    ctx.save(); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+  /* The quiet card's ornament: two colours bleeding into each other in one
+   * corner, a smaller wash in the opposite one, a few drops; each made
+   * smaller until it clears the words. */
+  function blooms(ctx, W, H, keep, P, rnd) {
+    const m = Math.min(W, H), low = rnd() < 0.7, spots = low ? [[1, 1], [0, 0]] : [[0, 1], [1, 0]];
+    let n = 0;
+    spots.forEach(([fx, fy], i) => {
+      const cx = fx ? W - m * 0.04 : m * 0.04, cy = fy ? H - m * 0.04 : m * 0.04, sx = fx ? -1 : 1, sy = fy ? -1 : 1;
+      for (let R = m * (i ? 0.24 : 0.42); R >= m * 0.1; R *= 0.88) {
+        const parts = [{x: cx, y: cy, r: R}, {x: cx + sx * R * 0.6, y: cy + sy * R * 0.3, r: R * 0.62}, {x: cx + sx * R * 0.2, y: cy + sy * R * 0.62, r: R * 0.5}];
+        if (parts.some(c => overlaps(c, keep))) continue;
+        parts.forEach((c, k) => wash(ctx, c, k === 1 ? P.accent2 : P.accent, (i ? 0.2 : 0.3) * (k ? 0.85 : 1)));
+        for (let d = 0; d < 9; d++) {
+          const a = rnd() * Math.PI * 2, dist = R * (0.95 + rnd() * 0.45), s = {x: cx + Math.cos(a) * dist, y: cy + Math.sin(a) * dist, r: m * (0.003 + rnd() * rnd() * 0.012)};
+          if (s.x < s.r || s.y < s.r || s.x > W - s.r || s.y > H - s.r || overlaps({...s, r: s.r + 3}, keep)) continue;
+          ctx.save(); ctx.globalAlpha = 0.35 + rnd() * 0.35; ctx.fillStyle = rnd() < 0.5 ? P.accent : P.accent2; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        }
+        n++; break;
+      }
+    });
+    return n;
+  }
+  // The accent word's colour: the palette's accent, darkened toward the ink
+  // until it reads as well as the words round it (4.5 : 1 on both backgrounds).
+  function luminance(hex) {
+    const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const mixHex = (a, b, t) => "#" + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
+  function accentInk(P) {
+    let c = P.accent;
+    for (let t = 0.05; t < 1 && Math.min(contrast(c, P.bg), contrast(c, P.bg2)) < 4.5; t += 0.05) c = mixHex(P.accent, P.ink, t);
+    return c;
+  }
   function background(ctx, W, H, P, rnd) {
     const g = ctx.createLinearGradient(0, 0, W, H);
     g.addColorStop(0, P.bg); g.addColorStop(1, P.bg2);
@@ -608,8 +760,9 @@
     const keep = [{x: geo.block.x - pad, y: geo.block.y - pad, w: geo.block.w + 2 * pad, h: geo.block.h + 2 * pad}];
     let ornaments = 0;
     if (opts.ornaments !== false) ornaments = decorate(ctx, W, H, b, P, orn, keep, rnd, m);
-    if (opts.words !== false) lettering(ctx, W, b, P, type, geo);
-    return {...geo, ornaments, brief: b, keep};
+    let accented = 0;
+    if (opts.words !== false) accented = lettering(ctx, W, b, P, type, geo);
+    return {...geo, ornaments, accented, brief: b, keep};
   }
   function decorate(ctx, W, H, b, P, orn, keep, rnd, m) {
     let ornaments = 0;
@@ -618,7 +771,7 @@
       ctx.save(); ctx.strokeStyle = P.accent; ctx.lineWidth = 3; ctx.strokeRect(i1, i1, W - 2 * i1, H - 2 * i1);
       ctx.globalAlpha = 0.6; ctx.lineWidth = 1.2; ctx.strokeRect(i2, i2, W - 2 * i2, H - 2 * i2); ctx.restore();
     }
-    if (b.layout === "band") {
+    if (b.layout === "band" && !orn.bloom) {
       const bh = H * 0.13;
       for (const [yc, flip] of [[H * 0.085, false], [H - H * 0.085, true]]) {
         if (orn.band === "vine") vine(ctx, W, yc, bh, P, rnd, flip);
@@ -636,7 +789,9 @@
         ornaments++;
       }
     }
-    if (orn.webs) {
+    if (orn.bloom) {
+      ornaments += blooms(ctx, W, H, keep, P, rnd);
+    } else if (orn.webs) {
       // Webs in the top corners (and one below, scattered), each made
       // smaller until it clears the words; then a spider on its thread.
       const corners = [[0, 0, 1, 1], [W, 0, -1, 1], ...(b.layout === "scatter" ? [[0, H, 1, -1]] : [])];
@@ -670,7 +825,22 @@
     }
     ctx.save(); ctx.fillStyle = P.ink; ctx.textBaseline = "top"; ctx.textAlign = "left"; ctx.font = font(type.text, geo.size);
     if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
-    for (const l of geo.lines) ctx.fillText(l.text, l.x, l.y + (geo.lineHeight - geo.size) / 2);
+    // The accent word, wherever it falls, in the accent colour.
+    const key = b.accent, colour = key ? accentInk(P) : null;
+    let accented = 0;
+    for (const l of geo.lines) {
+      const y = l.y + (geo.lineHeight - geo.size) / 2;
+      if (!key) { ctx.fillText(l.text, l.x, y); continue; }
+      let x = l.x, last = 0;
+      for (const m of l.text.matchAll(/[A-Za-z\u00c0-\u024f]+(?:['\u2019][A-Za-z]+)?/g)) {
+        if (bare(m[0].toLowerCase().replace(/\u2019/g, "'")) !== key) continue;
+        const before = l.text.slice(last, m.index);
+        ctx.fillStyle = P.ink; ctx.fillText(before, x, y); x += ctx.measureText(before).width;
+        ctx.fillStyle = colour; ctx.fillText(m[0], x, y); x += ctx.measureText(m[0]).width;
+        last = m.index + m[0].length; accented++;
+      }
+      ctx.fillStyle = P.ink; ctx.fillText(l.text.slice(last), x, y);
+    }
     ctx.restore();
     const c = geo.caption;
     ctx.save(); ctx.strokeStyle = P.accent; ctx.lineWidth = 2.5; ctx.lineCap = "round";
@@ -678,9 +848,10 @@
     ctx.beginPath(); ctx.moveTo(ruleX, ruleY); ctx.lineTo(ruleX + ruleW, ruleY); ctx.stroke(); ctx.restore();
     ctx.save(); ctx.fillStyle = P.muted; ctx.textBaseline = "top"; ctx.textAlign = "left"; setCaption(ctx, type, c.size);
     ctx.fillText(c.text, c.x, c.y); ctx.restore();
+    return accented;
   }
 
-  return {brief, score, valid, label, alt, ready, layout, draw, tidy, forms,
+  return {brief, score, valid, label, alt, ready, layout, draw, tidy, forms, accentInk: name => accentInk(PALETTES[name]), palette: name => ({...PALETTES[name]}), QUIET: Object.keys(QUIET),
     PALETTES: Object.keys(PALETTES), ORNAMENTS: ORNAMENT_NAMES.slice(), LAYOUTS: LAYOUTS.slice(), TYPES: Object.keys(TYPES), MOODS: MOOD_ORDER.slice(),
     moodName: m => MOODS[m]?.name || ""};
 });
