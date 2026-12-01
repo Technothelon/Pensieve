@@ -4560,7 +4560,10 @@ function loadBookColours() {
   })();
   return bookColoursLoading;
 }
-const noteCardBrief = (note, shuffle = 0) => QuoteCard.brief(editingNote.text, {define: noteDefine, note, shuffle, book: !!bookColours});
+// The moods of the book's other cards, in book order: a passage too quiet to
+// choose a mood takes the one that leads them.
+const bookCardMoods = () => highlights.filter(h => h.id !== editingNote?.id && h.x?.card?.read && !h.x.card.read.weak).map(h => h.x.card.read.mood);
+const noteCardBrief = (note, shuffle = 0) => QuoteCard.brief(editingNote.text, {define: noteDefine, note, shuffle, book: !!bookColours, earlier: bookCardMoods()});
 const sameCard = (a, b) => { const key = c => JSON.stringify(Object.keys(c || {}).sort().map(k => [k, c[k]])); return key(a) === key(b); };
 function renderNoteCard() {
   if (noteXPanel.hidden || !editingNote || typeof QuoteCard === "undefined") return;

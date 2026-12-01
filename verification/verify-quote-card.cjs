@@ -13,6 +13,10 @@
 // 1 Dec, redesign step 1: words first. A painted card places its words, then
 // paints what is left: beside them (panel), across the top (band), or behind
 // them on a pale veil (veil); the 360-character ornament fallback is gone.
+// 1 Dec, redesign step 2: the reading. The design's 65 moods and 108 tropes
+// are data; the reader scores a passage family first, then its mood, tropes,
+// setting and time. Today's scenes still draw it, chosen from the mood. Only
+// a praise-only note gets a quiet card; a passage with no mood is painted.
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -30,112 +34,172 @@ function check(condition, label, evidence) {
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/* ---------- the rules brain ---------- */
+/* ---------- the reading: moods and tropes (redesign step 2, 1 Dec) ---------- */
 const TEXTS = {
   spiders: 'By the glow of Harry’s wand, they followed the steady trickle of spiders moving along the path.',
   night: 'The moon hung low over the castle, and the stars came out one by one.',
-  sea: 'The sea was a great grey shining thing, rolling in under the rain.',
+  sea: 'The sea rolled in, wave after wave, against the shore where the little boat lay.',
   joy: 'They laughed and laughed until they cried with delight!',
   plain: 'It was a bright cold day in April, and the clocks were striking thirteen.',
   shout: 'What? No! Never!',
-  wonder: 'Why does it matter? Perhaps it never did…',
+  reaper: 'The dread monster rises in the belly of me. Laughter spews from between my teeth. I would die for the truth that all men are created equal. ' +
+    'But in the kingdom of death, amidst ramparts of bodies and wind all of screams, there is a king, and his name is not Lune. It is Reaper.',
 };
-const moods = Object.fromEntries(Object.entries(TEXTS).map(([k, t]) => [k, Q.score(t)]));
+const R = (t, opts) => Q.reading(t, opts);
 const briefs = Object.fromEntries(Object.entries(TEXTS).map(([k, t]) => [k, Q.brief(t)]));
-check(moods.spiders.mood === 'fear' && same(moods.spiders.why, ['spiders']), 'a listed word sets the mood, in any form: "spiders" is Dread', moods.spiders);
-check(moods.night.mood === 'night' && same(moods.night.why, ['moon', 'stars']) && moods.sea.mood === 'sea' && moods.joy.mood === 'joy',
-  'moon and stars make Night, sea and rain Sea, laughing and delight Joy', [moods.night, moods.sea.mood, moods.joy.mood]);
-check(Q.score('By the glow of the wand they found the spider').mood === 'fear',
-  'a tie goes to the stronger feeling (Dread over Magic over Warm)', Q.score('By the glow of the wand they found the spider'));
-check(moods.plain.mood === 'classic' && same(moods.plain.why, []) && moods.shout.mood === 'classic',
-  'with no listed word the card is Classic; punctuation alone doesn\'t set a mood', [moods.plain, moods.shout]);
-check(moods.wonder.mood === 'wonder' && Q.score('Laugh, laugh! Laugh!').scores.joy === 3, 'punctuation adds to a mood ("?" to Wonder, "!" to Joy); a word counts twice at most', [moods.wonder, Q.score('Laugh, laugh! Laugh!').scores.joy]);
-check(Q.tidy('the spi\u00adders  moved\n\nalong') === 'the spiders moved\nalong' && same(Q.score('Spi\u00adders!').why, ['spiders']),
-  'a soft hyphen from the book is dropped, not made a space (spi-ders is "spiders")', [Q.tidy('the spi\u00adders  moved\n\nalong'), Q.score('Spi\u00adders!')]);
-check(same(Q.forms('spiders').slice(0, 2), ['spiders', 'spider']) && Q.forms('trembling').includes('tremble') && Q.forms('darker').includes('dark') && Q.forms('running').includes('run'),
-  'base forms are tried: spiders spider, trembling tremble, darker dark, running run', [Q.forms('spiders'), Q.forms('trembling'), Q.forms('running')]);
-// The offline dictionary: a word's base form, else its meanings.
+// The lists, as the design has them.
+const moodIds = Q.FAMILIES.flatMap(f => f.moods), tropeIds = Q.TROPE_GROUPS.flatMap(g => g.tropes);
+const allLists = [...moodIds.map(Q.mood), ...tropeIds.map(Q.trope)];
+check(Q.FAMILIES.length === 8 && moodIds.length === 65 && Q.TROPE_GROUPS.length === 12 && tropeIds.length === 108 &&
+  tropeIds.filter(id => Q.trope(id).place).length === 61 && new Set([...moodIds, ...tropeIds]).size === 173 &&
+  allLists.every(x => x.words.length >= 10 && new Set(x.words).size === x.words.length) &&
+  same(Q.mood('awe').words.slice(0, 10), ['vast', 'immense', 'endless', 'towering', 'majestic', 'glory', 'heavens', 'infinite', 'behold', 'horizon']) &&
+  same(Q.trope('death').words, ['death', 'die', 'dead', 'reaper', 'corpse', 'skull', 'mortal', 'scythe', 'perish', 'slain']) &&
+  Q.mood('dread').words.includes('creepy') && Q.mood('devotion').words.includes('love'),
+  'all 65 moods (8 families) and 108 tropes (12 groups, 61 places) are there, each with the design\'s ten words first; today\'s words the ten lack follow ("creepy", "love")',
+  {families: Q.FAMILIES.length, moods: moodIds.length, groups: Q.TROPE_GROUPS.length, tropes: tropeIds.length});
+check(moodIds.every(id => Q.MOODS.includes(Q.mood(id).look) && Q.mood(id).look !== 'classic' && Q.TIMES.includes(Q.mood(id).time)) &&
+  tropeIds.every(id => ['', 'sea', 'forest', 'night', 'magic'].includes(Q.trope(id).lean)),
+  'every mood has its own time of day and one of today\'s painted looks to draw it; a trope\'s place may lean to sea, forest, night or magic', null);
+// The design's worked example.
+const reaper = R(TEXTS.reaper), reaperBrief = briefs.reaper;
+const passage = TEXTS.spiders;
+check(TEXTS.reaper.length === 276 && reaper.mood === 'defiance' && reaper.second === 'dread' && same(reaper.tropes, ['throne', 'death']) && reaper.setting === 'throne' &&
+  reaper.time === 'dusk' && same(reaper.why, ['rises', 'die for', 'truth']) && reaper.scores.mood.defiance === 3 && reaper.scores.mood.dread === 2 &&
+  reaper.scores.mood.hope + reaper.scores.mood.defiance + reaper.scores.mood.ambition === 5 && reaper.scores.trope.war === 1 && reaper.scores.trope.monster === 1,
+  'the Reaper passage reads as the design worked it out: Strength and fire leads (5), Defiance (3) with a Dread tint (67%), Throne and crown and Death; War and Monster miss with 1',
+  {mood: reaper.mood, second: reaper.second, tropes: reaper.tropes, setting: reaper.setting, time: reaper.time, why: reaper.why, scores: reaper.scores});
+check(reaperBrief.mood === 'fear' && reaperBrief.ornament === 'scene-dread' && reaperBrief.layout === 'painted' && reaperBrief.type === 'slab' && same(reaperBrief.read, {mood: 'defiance', second: 'dread', tropes: ['throne', 'death'], setting: 'throne', time: 'dusk'}),
+  'until pictures are built from parts it is painted with today\'s storm, in Slab, and the brief keeps the whole reading', reaperBrief);
+// Words and phrases.
+const dieFor = R('I would die for her.');
+check(dieFor.scores.mood.defiance === 1 && dieFor.scores.trope.sacrifice === 1 && dieFor.scores.trope.death === undefined &&
+  R('Of course, the dinner.').scores.trope.dinner === 1 && R('Of course.').scores.mood.wry === 1 && R('Of course.').scores.trope.dinner === undefined &&
+  R('All topsy-turvy.').scores.mood.bewilderment === 1 && R('All topsy-turvy.').scores.mood.whimsy === 1,
+  'a phrase counts once, for every list it is on ("die for": Defiance and Sacrifice), and its words don\'t count again ("die" isn\'t Death, "course" isn\'t a dinner)',
+  {dieFor: dieFor.scores, ofCourse: R('Of course.').scores});
+const common = R('He would never forget, she will still wait, and nothing more.'), everyday = R('Her face at the long table; the rest of them stood away.');
+check(Object.keys(common.scores.mood).length === 0 && Object.keys(everyday.scores.mood).length === 0 && Object.keys(everyday.scores.trope).length === 0 &&
+  R('I will never forgive him.').scores.mood.bitterness === 1 && R('At last, years later.').scores.trope['second-chance'] === 1 && R('At last.').scores.mood.relief === 1,
+  'very common words (never, will, still) and everyday ones (face, long, table, rest) count only inside a phrase ("never forgive", "years later", "at last")', {common: common.scores, everyday: everyday.scores});
+check(R('The spiders!').whys.mood.dread[0] === 'spiders' && R('He died.').scores.trope.death === 1 && R('He was dying.').scores.trope.death === 1 &&
+  R('The wolves.').scores.trope['wild-animals'] === 1 && R('Autumn leaves.').scores.mood.heartbreak === undefined && R('Laughter.').scores.mood.joy === 1 &&
+  R('Scream, scream, scream, scream.').scores.mood.dread === 2,
+  'base forms are found (spiders, died, dying, wolves, laughter); "leaves" are leaves, not leaving; a word counts twice at most', null);
+check(Q.tidy('the spi­ders  moved\n\nalong') === 'the spiders moved\nalong' && same(R('Spi­ders!').whys.mood.dread, ['spiders']) &&
+  same(Q.forms('spiders').slice(0, 2), ['spiders', 'spider']) && Q.forms('trembling').includes('tremble') && Q.forms('running').includes('run'),
+  'a soft hyphen from the book is dropped, not made a space (spi-ders is "spiders"); base forms are tried in order', [Q.tidy('the spi­ders  moved\n\nalong'), Q.forms('spiders')]);
+// The mood: the family first, then its strongest mood with 2 points.
+const families = R('Fear and terror and horror, yet brave and bold, they would fight to be free.');
+check(families.mood === 'defiance' && families.second === 'dread' && families.scores.mood.dread === 3 && families.scores.mood.courage === 2,
+  'the family with the most points wins, even over a stronger single mood elsewhere (Strength 5 beats Dread\'s 3); a tie inside it goes to the design\'s order', families);
+check(R('A ghost.').weak && R('A ghost.').mood === 'serenity' && R(TEXTS.shout).weak && R('Why? Why does it matter?').mood === 'curiosity' &&
+  R('They laughed and smiled!').mood === 'joy' && R('Rage and fury!').scores.mood.rage === 2.5 && R('Rage and fury!').scores.mood.joy === undefined,
+  'a mood needs 2 points: one word isn\'t enough, nor punctuation alone; "?" leans to Curiosity, "!" to Joy, or to Rage when Rage leads', [R('A ghost.').mood, R(TEXTS.shout).mood, R('Rage and fury!').scores]);
+check(R(TEXTS.plain, {earlier: ['grief', 'joy', 'grief']}).mood === 'grief' && R(TEXTS.plain, {earlier: ['joy', 'grief']}).mood === 'joy' &&
+  R(TEXTS.plain, {earlier: ['nonsense', 42]}).mood === 'serenity' && R(TEXTS.plain, {earlier: ['grief']}).weak && R(TEXTS.reaper, {earlier: ['joy']}).mood === 'defiance',
+  'with no mood at 2 points the card takes the mood that leads the book\'s other cards (the first on a tie), else Serenity; a clear mood is never overruled', null);
+// Tropes, the setting and the time.
+check(same(R(TEXTS.night).tropes, ['night-sky']) && R(TEXTS.night).setting === 'night-sky' && R('Death came for the dead.').setting === 'hills' &&
+  R('Into the forest they went.').setting === 'forest' && R('Down by the river.').setting === 'river' && R('Nothing at all.').setting === 'hills' &&
+  R('The king and queen, at war: the army, the siege, the battle.').setting === 'war' && same(R('The king and queen, at war: the army, the siege, the battle.').tropes, ['war', 'throne']),
+  'up to two tropes with 2 points each, the strongest first; a place trope sets the setting, else a theme trope\'s own, else place words, else open hills (Death has no place of its own)', null);
+check(R(TEXTS.night).time === 'night' && R('At dawn, a ghost and a scream.').time === 'dawn' && R('A ghost and a scream.').time === 'dusk' &&
+  R('He wondered at the mystery.').time === 'dawn' && R('At noon, at midnight, at midnight.').time === 'night',
+  'night, moon, dawn, dusk or noon words set the time (the most frequent); without them the mood\'s own time (Dread dusk, Curiosity dawn)', null);
+// Looks: today's scenes draw the new moods.
+const look = (t, opts) => R(t, opts).look;
+check(look(TEXTS.reaper) === 'fear' && look('She cried with grief and sorrow.') === 'sorrow' && look('Pride and honour, the noble.') === 'fire' &&
+  look(TEXTS.sea) === 'sea' && look('The garden, its flowers and roses.') === 'forest' && look(TEXTS.night) === 'night' && look('The wizard raised his wand: magic.') === 'magic' &&
+  look('Pride and honour, the noble, under the moon.') === 'night' && look('A ghost gave a scream at midnight, terror at midnight.') === 'fear',
+  'each mood is drawn by one of today\'s scenes; a calm one gives way to a sea or forest setting, a trope\'s magic or the night, a strong feeling keeps its own', null);
+// The offline dictionary.
 const looked = [];
 const dictionary = {
-  dreamt: {word: 'dreamt', entries: [{w: 'dreamt', p: 'verb', s: ['simple past and past participle of dream']}], forms: [{word: 'dream', entries: [{w: 'dream', p: 'verb', s: ['To see imaginary events in one\'s mind while sleeping.']}]}]},
+  beheld: {word: 'beheld', entries: [{w: 'beheld', p: 'verb', s: ['simple past and past participle of behold']}], forms: [{word: 'behold', entries: [{w: 'behold', p: 'verb', s: ['To see.']}]}]},
   luminous: {word: 'luminous', entries: [{w: 'luminous', p: 'adj', s: ['Emitting light; shining, like the moon at night.']}]},
 };
 const define = w => { looked.push(w); if (w === 'exploding') throw Error('broken'); return dictionary[w] || null; };
-const viaBase = Q.score('She dreamt of it', define), viaMeaning = Q.score('A luminous thing', define);
-check(viaBase.mood === 'night' && same(viaBase.why, ['dreamt']) && viaBase.scores.night === 1,
-  'the dictionary\'s base form of an unlisted word counts as that word ("dreamt" is "dream")', viaBase);
-check(viaMeaning.mood === 'classic' && viaMeaning.scores.night === 0.5 && Q.score('A luminous, luminous moon', define).mood === 'night',
-  'a listed word in an unlisted word\'s meanings counts half, so meanings alone don\'t set the mood', viaMeaning.scores);
+const viaBase = R('She beheld it', {define}), viaMeaning = R('A luminous thing', {define});
+check(viaBase.scores.mood.awe === 1 && same(viaBase.whys.mood.awe, ['beheld']) && viaMeaning.scores.trope['night-sky'] === 0.5 && Object.keys(viaMeaning.scores.mood).length === 0,
+  'a word no list knows is looked up: its dictionary base form counts as that word ("beheld" is "behold"), else each list its meanings are on gets half', [viaBase.scores, viaMeaning.scores]);
 looked.length = 0;
-const many = Q.score('Extraordinary unbelievable magnificent exploding preposterous incomprehensible tremendously astonishing spider', define);
-check(looked.length === 6 && looked[0] === 'incomprehensible' && !looked.includes('spider') && many.mood === 'fear',
-  'at most 6 words are looked up, longest first; listed words and failed lookups are skipped', {looked, mood: many.mood});
-check(Q.score('She dreamt of it').mood === 'classic' && Q.score('She dreamt of spiders').mood === 'fear', 'without the dictionary (the browser, or a test build) the rules still work', Q.score('She dreamt of it'));
+R('Extraordinary unbelievable magnificent exploding preposterous incomprehensible tremendously astonishing spider', {define});
+check(looked.length === 6 && looked[0] === 'incomprehensible' && !looked.includes('spider'),
+  'at most 6 words are looked up, longest first; listed words and failed lookups are skipped', looked);
+const asked = {note: [], passage: []}, counting = w => { (/^note/.test(w) ? asked.note : asked.passage).push(w); return null; };
+Q.brief('passageaaaa passagebbbb passagecccc passagedddd passageeeee passagefffff', {note: 'noteaaaa notebbbb notecccc notedddd noteeeee', define: counting});
+check(asked.note.length === 3 && asked.passage.length === 3, 'the note is looked up first, 3 words at most; the passage gets the rest of the 6', asked);
+check(!R('She beheld it').scores.mood.awe && R('A ghost and a scream').mood === 'dread', 'without the dictionary (the browser, or a test build) the rules still work', null);
 
 /* ---------- the brief ---------- */
 const all = Object.values(briefs);
-check(all.every(Q.valid) && same(Object.keys(briefs.night), ['v', 'mood', 'palette', 'ornament', 'layout', 'type', 'seed', 'why']) &&
-  same(Object.keys(Q.brief('Follow the spiders.')), ['v', 'mood', 'palette', 'ornament', 'layout', 'type', 'seed', 'why', 'quiet', 'accent']),
-  'every brief has the fixed format: v, mood, palette, ornament, layout, type, seed and why, then quiet and accent when it has them', [briefs.night, Q.brief('Follow the spiders.')]);
-check(same(Q.brief('The moon hung low'), Q.brief('The moon  hung\nlow'.replace('\n', ' '))) && same(Q.brief('A passage'), Q.brief('A passage')),
+const spidersNote = Q.brief('Follow the spiders.', {note: 'creepy'});
+check(all.every(Q.valid) && same(Object.keys(briefs.reaper), ['v', 'mood', 'palette', 'ornament', 'layout', 'type', 'seed', 'why', 'read']) &&
+  same(Object.keys(spidersNote), ['v', 'mood', 'palette', 'ornament', 'layout', 'type', 'seed', 'why', 'read', 'accent']) &&
+  same(Object.keys(Q.brief(TEXTS.plain, {note: 'beautiful'})), ['v', 'mood', 'palette', 'ornament', 'layout', 'type', 'seed', 'why', 'read', 'quiet']),
+  'every brief has the fixed format: v, mood, palette, ornament, layout, type, seed, why and the reading, then quiet and accent when it has them', [briefs.reaper, spidersNote]);
+check(same(Q.brief('The moon hung low'), Q.brief('The moon  hung\nlow'.replace('\n', ' '))) && same(Q.brief(TEXTS.reaper), Q.brief(TEXTS.reaper)),
   'the same passage always gets the same card', null);
-const passage = 'By the glow of Harry’s wand, they followed the steady trickle of spiders moving along the path.';
-const shuffles = Array.from({length: 25}, (_, k) => Q.brief(passage, {shuffle: k}));
-const changes = shuffles.slice(1).map((b, i) => ['palette', 'ornament', 'layout'].filter(f => b[f] !== shuffles[i][f]).length);
-check(shuffles.every(Q.valid) && changes.every(n => n >= 1) && changes.filter(n => n >= 2).length >= 20,
-  'Shuffle gives a new design each time, changing at least one of palette, ornament and layout (nearly always two)', changes);
-check(new Set(shuffles.map(b => b.mood)).size >= 3 && shuffles.filter(b => ['fear', 'magic', 'fire'].includes(b.mood)).length >= 15 &&
-  same(Q.brief(passage, {shuffle: 7}), shuffles[7]),
-  'Shuffle mostly keeps to the passage\'s own moods (here Dread, Magic, Warm), with an occasional surprise, and is the same every time', shuffles.map(b => b.mood));
-const longText = 'The hall was full of candles and portraits and whispering students. '.repeat(8);
-check(Array.from({length: 30}, (_, k) => Q.brief(longText, {shuffle: k})).every(b => b.layout !== 'scatter'),
-  'a long passage never gets ornaments scattered round it', null);
 const nb = briefs.night;
-const bad = [{...nb, v: 2}, {...nb, palette: 'neon'}, {...nb, seed: -1}, {...nb, seed: 1.5},
-  {...nb, why: ['x'.repeat(41)]}, {...nb, why: 'moon'}, {...nb, quiet: 'loud'}, {...nb, accent: 'Moon'}, {...nb, accent: 'two words'}, {...nb, accent: 'x'.repeat(41)}, null, [], 'night'];
-check(bad.every(b => !Q.valid(b)) && Q.valid({...nb, why: undefined}) && Q.valid({...nb, quiet: 'prose', accent: 'moon'}) && Q.valid({...nb, palette: 'book'}),
-  'a brief from elsewhere (later, an LLM) is checked: an unknown name, version, seed, why, quiet kind or accent word is refused', bad.map(Q.valid));
-check(Q.label(nb) === 'From “moon”, “stars” · Night' && Q.label(briefs.plain) === 'Just beautiful · the words' && Q.label(Q.brief('Follow the spiders.')) === 'Just beautiful · the feeling' &&
-  Q.label(nb, true) === 'Shuffled · Night' && Q.label(briefs.plain, true) === 'Shuffled · Just beautiful',
-  'the editor says why: From “moon”, “stars” · Night; Just beautiful · the words (or the feeling); Shuffled · …', [Q.label(nb), Q.label(briefs.plain), Q.label(nb, true)]);
+const goodRead = nb.read;
+const badReads = [{...goodRead, mood: 'night'}, {...goodRead, second: goodRead.mood}, {...goodRead, tropes: ['war', 'war']}, {...goodRead, tropes: ['war', 'death', 'duel']},
+  {...goodRead, tropes: ['dragons']}, {...goodRead, setting: 'moon'}, {...goodRead, time: 'teatime'}, {...goodRead, weak: false}, [], 'serenity'];
+const bad = [{...nb, v: 2}, {...nb, palette: 'neon'}, {...nb, seed: -1}, {...nb, seed: 1.5}, {...nb, why: ['x'.repeat(41)]}, {...nb, why: 'moon'}, {...nb, quiet: 'loud'},
+  {...nb, accent: 'Moon'}, {...nb, accent: 'two words'}, {...nb, accent: 'x'.repeat(41)}, ...badReads.map(read => ({...nb, read})), null, [], 'night'];
+const oldBrief = {v: 1, mood: 'night', palette: 'dusk', ornament: 'scene-night', layout: 'painted', type: 'storybook', seed: 7, why: ['moon', 'stars']};
+check(bad.every(b => !Q.valid(b)) && Q.valid({...nb, why: undefined}) && Q.valid({...nb, quiet: 'prose', accent: 'moon'}) && Q.valid({...nb, palette: 'book'}) &&
+  Q.valid(oldBrief) && Q.valid({...reaperBrief, read: {...reaperBrief.read, setting: 'river', tropes: []}}),
+  'a brief from elsewhere is checked, its reading too (known mood and tropes, two at most, a setting, a time); a card saved before the reading existed is still valid', bad.map(Q.valid));
+check(Q.label(reaperBrief) === 'Defiance · from “rises”, “die for”, “truth”' && Q.label(nb) === 'Serenity' && Q.label(Q.brief(TEXTS.plain, {note: 'beautiful'})) === 'Just beautiful · the words' &&
+  Q.label(Q.brief(TEXTS.plain, {note: 'this made me cry 😭'})) === 'Just beautiful · the feeling' && Q.label(reaperBrief, true) === 'Shuffled · Defiance' &&
+  Q.label(Q.brief(TEXTS.plain, {note: 'beautiful'}), true) === 'Shuffled · Just beautiful' && Q.label(oldBrief) === 'Night · from “moon”, “stars”',
+  'the editor says why, the mood first: Defiance · from “rises”, …; Serenity; Just beautiful · the words (or the feeling); Shuffled · …', [Q.label(reaperBrief), Q.label(nb), Q.label(oldBrief)]);
+const shuffles = Array.from({length: 25}, (_, k) => Q.brief(TEXTS.reaper, {shuffle: k}));
+const changes = shuffles.slice(1).map((b, i) => ['palette', 'ornament', 'layout'].filter(f => b[f] !== shuffles[i][f]).length);
+check(shuffles.every(Q.valid) && changes.every(n => n >= 1) && changes.filter(n => n >= 2).length >= 20 && same(Q.brief(TEXTS.reaper, {shuffle: 7}), shuffles[7]),
+  'Shuffle gives a new design each time, changing at least one of palette, ornament and layout (nearly always two), the same every time', changes);
+const shuffledMoods = shuffles.slice(1).map(b => b.read.mood);
+check(shuffledMoods.filter(m => m === 'defiance').length >= 8 && shuffledMoods.some(m => ['dread', 'hope', 'ambition'].includes(m)) &&
+  shuffles.slice(1).every(b => !b.quiet && b.read.tropes.join() === 'throne,death' && (b.read.mood === 'defiance' ? b.read.second === 'dread' && same(b.why, reaperBrief.why) : !b.read.second && same(b.why, []))),
+  'Shuffle mostly keeps the passage\'s own mood, sometimes another its words point to (Dread, Hope, Ambition), now and then any; the tropes stay', shuffledMoods);
+const longText = 'The hall was full of candles and portraits and whispering students. '.repeat(8);
+check(Array.from({length: 30}, (_, k) => Q.brief(longText, {shuffle: k})).every(b => b.layout !== 'scatter'), 'a long passage never gets ornaments scattered round it', null);
 
 /* ---------- the reader's note, quiet cards and the key word ---------- */
 const B = (t, note, more = {}) => Q.brief(t, {note, ...more});
 const garden = 'The garden was green and full of flowers and old oak trees.';
 const creepy = B(garden, 'so creepy, a nightmare'), creepy1 = B(garden, 'creepy');
-check(creepy.mood === 'fear' && !creepy.quiet && same(creepy.why, ['creepy', 'nightmare']) && creepy1.mood === 'fear' && Q.brief(garden).mood === 'forest',
-  'the note counts: a mood it names decides the card, however green the passage ("creepy" makes a garden Dread)', [creepy, creepy1.mood]);
-const spell = 'The wand flicked and the spell took hold.';
-check(B(spell, 'eerie and magical').mood === 'magic' && B(TEXTS.night, 'eerie and magical').mood === 'fear',
-  'with two moods in the note, the passage helps choose (its words count once, the note\'s twice)', [B(spell, 'eerie and magical'), B(TEXTS.night, 'eerie and magical').mood]);
-check(nb.mood === 'night' && !nb.quiet && B(TEXTS.night, 'beautiful').mood === 'night' && !B(TEXTS.night, 'beautiful').quiet && !B(TEXTS.night, '').quiet,
-  'a passage with two words of one mood gets its scene, with an empty note or one that only praises it', [nb, B(TEXTS.night, 'beautiful')]);
-const glow = Q.brief('By the glow of the lamp they read on.'), spiders = Q.brief('Follow the spiders.');
-check(glow.quiet === 'prose' && spiders.quiet === 'emotional' && briefs.spiders.quiet === 'emotional' && Q.score('By the glow of the lamp they read on.').mood === 'fire',
-  'one stray word isn\'t enough for a scene ("glow" alone): the card is quiet, for the feeling if the passage leans to love, sorrow, joy or fear', [glow, spiders, briefs.spiders]);
-check(['the prose!', 'this line', 'the author nailed it', 'what a sentence'].every(n => B(TEXTS.night, n).quiet === 'prose'),
-  'a note about the writing ("the prose", "this line", "the author") makes a quiet card for the words, even on a scene passage', ['the prose!', 'this line'].map(n => B(TEXTS.night, n)));
-const april = 'It was a bright cold day in April.';
-const cried = B(april, 'this made me cry 😭'), sob = B(april, '😭'), love = B(april, 'I love this'), plain = B(april, 'beautiful');
-check(cried.quiet === 'emotional' && cried.mood === 'classic' && sob.quiet === 'emotional' && love.quiet === 'prose' && love.mood === 'classic' && plain.quiet === 'prose',
-  'feelings in the note ("cry", 😭) make it quiet for the feeling, not Blue; "I love this" and "beautiful" are praise, not Love', [cried, sob, love, plain]);
+check(creepy.read.mood === 'dread' && creepy.mood === 'fear' && !creepy.quiet && same(creepy.why, ['creepy', 'nightmare']) && creepy1.read.mood === 'dread' && Q.brief(garden).mood === 'forest',
+  'the note\'s words count double: one mood word in it is enough ("creepy" makes a garden Dread)', [creepy, creepy1.read]);
+check(B(TEXTS.night, 'beautiful').quiet === 'prose' && B(TEXTS.reaper, 'beautiful').quiet === 'emotional' && B(TEXTS.reaper, 'this made me cry 😭').quiet === 'emotional' && B(TEXTS.night, 'the prose!').quiet === 'prose' &&
+  ['this line', 'the author nailed it', 'what a sentence', 'I love this'].every(n => B(TEXTS.night, n).quiet === 'prose') && !B(TEXTS.reaper, 'beautiful and creepy').quiet &&
+  !B(TEXTS.night, 'Oh no, Dobby.').quiet && !Q.brief(TEXTS.plain).quiet && !briefs.spiders.quiet,
+  'only a note that just praises the passage ("beautiful", "cry 😭", "the prose", "I love this") gets a quiet card, on any passage; a weak passage is painted, not quiet', null);
+const cried = B(TEXTS.plain, 'this made me cry 😭'), dreadCry = B('A ghost and a scream.', 'chills');
+check(cried.quiet === 'emotional' && cried.mood === 'classic' && dreadCry.quiet === 'emotional' && dreadCry.mood === 'fear' && cried.ornament === 'bloom' && dreadCry.layout !== 'painted',
+  'a quiet card is for the feeling when the note shows one or the passage leans to love, sorrow, joy or fear (its colours lean that way), and is never painted', [cried, dreadCry]);
 const thirteen = B(TEXTS.plain, 'that word “thirteen”'), straight = B(TEXTS.plain, "it's 'thirteen' for me"), missing = B(TEXTS.plain, 'the word “fourteen”');
 check(thirteen.accent === 'thirteen' && straight.accent === 'thirteen' && missing.accent === undefined && thirteen.quiet === 'prose',
   'a word the note quotes from the passage becomes the accent (curly or straight quotes); a quoted word not in the passage doesn\'t', [thirteen, straight, missing]);
 const longSpider = 'Follow the spiders. ' + 'They walked on and on through the long grass under the trees for a while. '.repeat(3);
-check(spiders.accent === 'spiders' && nb.accent === undefined && Q.brief(longSpider, {note: 'creepy'}).accent === undefined && glow.accent === undefined &&
-  Q.brief('Laugh, laugh! Laugh!').accent === 'laugh' && B(garden, 'creepy').accent === undefined,
-  'otherwise the key word is the one passage word carrying the mood, in up to 40 words: none when two do, in a long passage, on a card for the words, or when the passage has none',
-  [spiders.accent, nb.accent, Q.brief('Laugh, laugh! Laugh!').accent]);
-looked.length = 0;
-const asked = {note: [], passage: []}, counting = w => { (/^note/.test(w) ? asked.note : asked.passage).push(w); return null; };
-Q.brief('passageaaaa passagebbbb passagecccc passagedddd passageeeee passagefffff', {note: 'noteaaaa notebbbb notecccc notedddd noteeeee', define: counting});
-check(asked.note.length === 3 && asked.passage.length === 3,
-  'the note is looked up first, 3 words at most; the passage gets the rest of the 6', asked);
+check(spidersNote.accent === 'spiders' && nb.accent === undefined && Q.brief(longSpider, {note: 'creepy'}).accent === undefined && reaperBrief.accent === undefined &&
+  Q.brief('Laugh, laugh! Laugh!').accent === 'laugh' && creepy1.accent === undefined,
+  'otherwise the key word is the one passage word carrying the mood, in up to 40 words: none when two do, in a long passage, or when the passage has none', [spidersNote.accent, reaperBrief.accent]);
 const quietShuffles = Array.from({length: 25}, (_, k) => B(TEXTS.plain, 'that word “thirteen”', {shuffle: k}));
-check(quietShuffles.every(Q.valid) && quietShuffles.some(b => !b.quiet) && quietShuffles.some((b, k) => k && b.quiet) && quietShuffles.every(b => b.accent === 'thirteen') &&
-  same(B(TEXTS.plain, 'that word “thirteen”', {shuffle: 5}), quietShuffles[5]),
-  'Shuffle from a quiet card offers scenes and other quiet cards, keeps a quoted accent, and is the same every time', quietShuffles.map(b => `${b.quiet || b.mood}:${b.accent || ''}`));
+check(quietShuffles.every(Q.valid) && quietShuffles.slice(1).every(b => !b.quiet && b.accent === 'thirteen') && same(B(TEXTS.plain, 'that word “thirteen”', {shuffle: 5}), quietShuffles[5]),
+  'Shuffle from a quiet card offers painted and ornament cards, never another quiet one, keeps a quoted accent, and is the same every time', quietShuffles.map(b => `${b.quiet || b.mood}:${b.accent || ''}`));
+// Every long paragraph of the test book.
+const bookDir = path.join(root, 'HP-Library/books/harry-potter-and-the-sorcerer-s-stone/OPS');
+const paragraphs = fs.readdirSync(bookDir).filter(f => /content\d+\.xhtml$/.test(f)).flatMap(f => [...fs.readFileSync(path.join(bookDir, f), 'utf8').matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)]
+  .map(m => m[1].replace(/<[^>]+>/g, '').replace(/&#x([0-9a-f]+);/gi, (a, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim())
+  .filter(t => t.length >= 120));
+const t0 = Date.now(), bookBriefs = paragraphs.map(t => Q.brief(t, {book: true})), bookMs = (Date.now() - t0) / paragraphs.length;
+const found = bookBriefs.filter(b => !b.read.weak).length;
+check(paragraphs.length > 1000 && bookBriefs.every(b => Q.valid(b) && b.layout === 'painted') && found >= paragraphs.length * 0.1 && new Set(bookBriefs.map(b => b.read.mood)).size >= 25 &&
+  new Set(bookBriefs.map(b => b.mood)).size >= 9 && bookMs < 5,
+  `every long paragraph of the test book gets a valid painted card; ${found} of ${paragraphs.length} find a mood of their own, the rest take the fallback (${bookMs.toFixed(2)} ms a passage)`,
+  {paragraphs: paragraphs.length, found, moods: new Set(bookBriefs.map(b => b.read.mood)).size, looks: [...new Set(bookBriefs.map(b => b.mood))], ms: bookMs});
 const contrast = (a, b) => { const l = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }; const x = l(a), y = l(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 const accents = Q.PALETTES.map(n => { const P = Q.palette(n), c = Q.accentInk(n); return {n, c, bg: contrast(c, P.bg), bg2: contrast(c, P.bg2), ink: contrast(c, P.ink)}; });
 check(accents.every(a => a.bg >= 4.5 && a.bg2 >= 4.5 && a.ink >= 1.4),
@@ -164,8 +228,10 @@ check(Object.entries(scenes).every(([m, b]) => b.mood === m && b.layout === 'pai
   Object.values(SCENE_PAPER).every(n => lum(Q.palette(n).bg) > 0.6) && Q.brief(TEXTS.night, {book: true}).palette === 'book' &&
   same(Q.SCENES.slice().sort(), Object.values(SCENE_OF).sort()),
   'every mood but Classic is painted first: layout "painted" with its own scene, on a light paper of its own (or the book\'s colours)', Object.fromEntries(Object.entries(scenes).map(([m, b]) => [m, `${b.ornament}/${b.palette}`])));
-check(Q.brief(TEXTS.plain).mood === 'classic' && Q.brief(TEXTS.plain).layout !== 'painted' && Array.from({length: 40}, (_, k) => Q.brief(TEXTS.plain, {shuffle: k})).filter(b => b.mood === 'classic').every(b => b.layout !== 'painted'),
-  'Classic keeps its ornaments: it is never painted', Q.brief(TEXTS.plain));
+const classic = B(TEXTS.plain, 'beautiful');
+check(classic.mood === 'classic' && classic.layout !== 'painted' && Q.brief(TEXTS.plain).layout === 'painted' && moodIds.every(id => Q.mood(id).look !== 'classic') &&
+  Array.from({length: 40}, (_, k) => B(TEXTS.plain, 'beautiful', {shuffle: k})).filter(b => b.mood === 'classic').every(b => b.layout !== 'painted'),
+  'Classic keeps its ornaments: only a quiet card has it, and it is never painted; a passage with no mood of its own is painted now', classic);
 // Words-first layout (redesign step 1, 1 Dec): no length limit on a painting any more.
 const longNight = 'The moon hung low over the castle, and the stars came out one by one above the dark lake. '.repeat(5);
 const longShuffles = Array.from({length: 30}, (_, k) => Q.brief(longNight, {shuffle: k}));
@@ -276,7 +342,8 @@ const server = http.createServer((req, res) => {
     check(clear.length === 0, 'no ornament, frame, web, thread or bloom is drawn on or close round the words (168 cards: every ornament, layout and length)', clear.slice(0, 8));
     const shapes = await page.evaluate(() => {
       const go = (text, title = 'Harry Potter and the Chamber of Secrets', chapter = 15) => {
-        const c = document.createElement('canvas'), g = QuoteCard.draw(c, QuoteCard.brief(text), {text, title, chapter});
+        // A quiet card: the words have the whole card (painted cards are checked below).
+        const c = document.createElement('canvas'), g = QuoteCard.draw(c, QuoteCard.brief(text, {note: 'beautiful'}), {text, title, chapter});
         return {shape: g.shape, w: c.width, h: c.height, size: g.size, truncated: g.truncated, lines: g.lines.map(l => l.text), caption: g.caption.text};
       };
       return {short: go('Follow the spiders.'), medium: go('The hall was full of candles and portraits and whispering students. '.repeat(3)),
@@ -289,7 +356,7 @@ const server = http.createServer((req, res) => {
     check(shapes.medium.shape !== 'wide' || shapes.medium.size < 80, 'a longer passage gets smaller type or a squarer card', shapes.medium);
     check(shapes.long.shape === 'tall' && shapes.long.truncated && shapes.long.size === 30 && shapes.long.lines.at(-1).endsWith('…'),
       'a passage too long for any card goes on the tall card, cut short with “…”', {...shapes.long, lines: shapes.long.lines.length});
-    check(/CHAPTER 15$/.test(shapes.short.caption) && /… · CHAPTER 23$|… · Chapter 23$/.test(shapes.title.caption) &&
+    check(/chapter 15$/i.test(shapes.short.caption) && /… · chapter 23$/i.test(shapes.title.caption) &&
       /^short title$/i.test(shapes.noChapter.caption) && same(shapes.paragraphs.lines, ['First paragraph.', 'Second paragraph.']),
       'the caption is the title and chapter (a long title cut short, the chapter kept; no chapter, title only); paragraphs keep their own lines',
       [shapes.short.caption, shapes.title.caption, shapes.noChapter.caption, shapes.paragraphs.lines]);
@@ -341,7 +408,7 @@ const server = http.createServer((req, res) => {
       const b = {...QuoteCard.brief(text), palette: 'book'};
       const paint = (brief, more = {}, opts = {}) => { const c = document.createElement('canvas'), g = QuoteCard.draw(c, brief, {...card, ...more}, opts); return {c, g, url: c.toDataURL()}; };
       const withBook = paint(b, {colours}), without = paint(b), own = paint({...b, palette: 'midnight'});   // Night's own first palette
-      const quiet = {...QuoteCard.brief('It was a bright cold day in April.'), palette: 'book'}, quietOwn = paint({...quiet, palette: 'parchment'}), quietWithout = paint(quiet);
+      const quiet = {...QuoteCard.brief('It was a bright cold day in April.', {note: 'beautiful'}), palette: 'book'}, quietOwn = paint({...quiet, palette: 'parchment'}), quietWithout = paint(quiet);
       const px = (c, x, y) => [...c.getContext('2d').getImageData(x, y, 1, 1).data].slice(0, 3);
       // The swirl: the card with and without it differ only inside its square, where it is in the caption's colour.
       const noMark = paint(b, {colours}, {mark: false}), m = withBook.g.mark, mu = [1, 3, 5].map(i => parseInt(colours.muted.slice(i, i + 2), 16));

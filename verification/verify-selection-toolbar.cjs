@@ -538,7 +538,7 @@ async function trackWheelFrames(page) {
       card=await cardState();
       const firstCard=card;
       await page.fill('#note-text','So creepy. A nightmare.');await page.waitForTimeout(600);card=await cardState();
-      check(card.brief?.mood==='fear'&&!card.brief.quiet&&card.why.startsWith('From \u201ccreepy\u201d')&&JSON.stringify(card.brief)===JSON.stringify(card.rules)&&card.sig!==firstCard.sig,
+      check(card.brief?.mood==='fear'&&!card.brief.quiet&&card.why.startsWith('Dread \u00b7 from \u201ccreepy\u201d')&&JSON.stringify(card.brief)===JSON.stringify(card.rules)&&card.sig!==firstCard.sig,
         `${prefix}: the card follows the note as it's typed ("creepy" makes it Dread)`,{brief:card.brief,why:card.why});
       await page.fill('#note-text','Oh no, Dobby.');await page.waitForTimeout(600);card=await cardState();
       check(JSON.stringify(card.brief)===JSON.stringify(firstCard.brief)&&card.sig===firstCard.sig&&card.why===firstCard.why,

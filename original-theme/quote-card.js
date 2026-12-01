@@ -3,15 +3,19 @@
  * Pensieve's own designs: a palette, an ornament, a layout and a type.
  * Which ones is a "brief", a small object with a fixed format:
  *   {v: 1, mood, palette, ornament, layout, type, seed, why: [words],
+ *    read?: {mood, second?, tropes: [ids], setting, time, weak?},
  *    quiet?: "emotional" | "prose", accent?: word}
- * The brief comes from rules: the passage's words and punctuation, the
- * reader's note (its words count double), the passage's length and the
- * offline dictionary (a word's base form and its meanings). A passage needs
- * two words of one mood for a scene of its own; otherwise, or when the note
- * only praises the passage ("beautiful", "chills", "the prose"), the card is
- * a quiet one, where the words carry it. `accent` is the one word drawn in
- * the accent colour: a word the note quotes from the passage, else the one
- * passage word that carries the mood. In the reader every card of a book
+ * The brief comes from a reading of the passage and the reader's note (its
+ * words count double): one of 65 moods and up to two of 108 tropes, scored
+ * from their words and phrases, with the offline dictionary for words no
+ * list knows (a word's base form and its meanings), and the time of day
+ * (`read`). A mood needs 2 points; with less, the card takes the mood that
+ * leads the book's other cards, or Serenity. Until pictures are built from
+ * parts, each mood is drawn by one of today's looks (the brief's `mood`).
+ * A note that only praises the passage ("beautiful", "chills", "the prose")
+ * gets a quiet card, where the words carry it. `accent` is the one word
+ * drawn in the accent colour: a word the note quotes from the passage, else
+ * the one passage word that carries the mood. In the reader every card of a book
  * has the book's own colours (`palette: "book"`): paper, ink and paints
  * taken from its cover (coverColours), or, for a book without one, from the
  * typeset cover Home draws for its title (typesetColours). Shuffle never
@@ -57,49 +61,263 @@
   const FONTS = [["QC PT Serif", "PT_Serif-Italic.ttf", {style: "italic"}], ["QC PT Serif", "PT_Serif-Regular.ttf", {}],
     ["QC Domine", "Domine-Regular.ttf", {}], ["QC Arbutus", "ArbutusSlab-Regular.ttf", {}], ["QC Lato", "Lato-Bold.ttf", {weight: "700"}]];
   const LAYOUTS = ["centered", "framed", "scatter", "band"];
-  // Each mood: its palettes, ornaments, layouts and type, best first, and
-  // the words that call for it (base forms; "spiders" finds "spider").
-  // A mood with a `scene` is painted first (layout "painted"), on a light
-  // paper of its own when the book's colours aren't there.
+  // The looks: today's designs, one for each value of the brief's `mood`, with
+  // their palettes, ornaments, layouts and type, best first. A look with a
+  // `scene` is painted first (layout "painted"), on a light paper of its own
+  // when the book's colours aren't there. Which look a card gets comes from
+  // the passage's mood (see "the reading" below).
   const MOODS = {
-    classic: {name: "Classic", palettes: ["parchment", "dusk"], ornaments: ["flourish", "constellation"], layouts: ["framed", "centered"], types: ["classic", "storybook"],
-      words: "book read reader word page story letter write wrote written ink library tale pen quill paper poem poetry verse scroll author"},
+    classic: {name: "Classic", palettes: ["parchment", "dusk"], ornaments: ["flourish", "constellation"], layouts: ["framed", "centered"], types: ["classic", "storybook"]},
     night: {name: "Night", palettes: ["midnight", "amethyst"], ornaments: ["moon", "sparkles", "constellation"], layouts: ["scatter", "centered"], types: ["storybook", "classic"],
-      scene: {ornament: "scene-night", palettes: ["dusk", "inkblue"]},
-      words: "night moon star dark darkness sky dream sleep asleep owl midnight shadow evening dusk twilight lantern nocturnal moonlight starlight bedtime"},
+      scene: {ornament: "scene-night", palettes: ["dusk", "inkblue"]}},
     forest: {name: "Green", palettes: ["fern", "parchment"], ornaments: ["leaves", "flowers"], layouts: ["band", "framed"], types: ["storybook", "slab"],
-      scene: {ornament: "scene-forest", palettes: ["fern", "parchment"]},
-      words: "tree leaf forest wood woods garden flower grass spring moss root branch bloom petal meadow earth green oak willow vine fern blossom bud orchard hedge seed"},
+      scene: {ornament: "scene-forest", palettes: ["fern", "parchment"]}},
     sea: {name: "Sea", palettes: ["tide", "dusk"], ornaments: ["waves", "raindrops"], layouts: ["band", "centered"], types: ["classic", "storybook"],
-      scene: {ornament: "scene-sea", palettes: ["tide", "dusk"]},
-      words: "sea water rain river wave ocean lake storm shore tide sail ship boat island swim salt drown flood stream current harbour harbor beach pool"},
+      scene: {ornament: "scene-sea", palettes: ["tide", "dusk"]}},
     fire: {name: "Warm", palettes: ["ember", "sunny"], ornaments: ["sun", "embers"], layouts: ["scatter", "framed"], types: ["slab", "storybook"],
-      scene: {ornament: "scene-warm", palettes: ["ember", "sunny"]},
-      words: "fire flame burn sun sunlight heat candle gold golden warm blaze ember smoke spark torch glow hearth summer hot"},
+      scene: {ornament: "scene-warm", palettes: ["ember", "sunny"]}},
     love: {name: "Love", palettes: ["rose", "parchment"], ornaments: ["hearts", "flowers"], layouts: ["scatter", "framed"], types: ["storybook", "classic"],
-      scene: {ornament: "scene-love", palettes: ["rose", "parchment"]},
-      words: "love heart kiss dear darling beloved tender sweet sweetheart embrace adore romance romantic marry wedding lover desire passion fond hug soul"},
+      scene: {ornament: "scene-love", palettes: ["rose", "parchment"]}},
     magic: {name: "Magic", palettes: ["amethyst", "midnight"], ornaments: ["sparkles", "constellation", "moon"], layouts: ["scatter", "centered"], types: ["storybook", "slab"],
-      scene: {ornament: "scene-magic", palettes: ["inkblue", "dusk"]},
-      words: "magic magical spell wand wizard witch potion charm enchant enchanted fairy curse cauldron sorcerer broomstick dragon unicorn wizardry witchcraft hex prophecy whimsical"},
+      scene: {ornament: "scene-magic", palettes: ["inkblue", "dusk"]}},
     fear: {name: "Dread", palettes: ["ash", "midnight"], ornaments: ["cobweb", "raindrops"], layouts: ["framed", "band"], types: ["slab", "classic"],
-      scene: {ornament: "scene-dread", palettes: ["dusk", "parchment"]},
-      words: "fear afraid scream blood dead death die spider terror horror creep creepy monster shiver tremble dread ghost grave kill murder poison panic nightmare scared terrified petrified horrible evil arachnid fang scary spooky eerie haunting haunted sinister ominous chilling terrifying frightening"},
+      scene: {ornament: "scene-dread", palettes: ["dusk", "parchment"]}},
     joy: {name: "Joy", palettes: ["sunny", "rose"], ornaments: ["confetti", "sparkles", "flowers"], layouts: ["scatter", "centered"], types: ["slab", "storybook"],
-      scene: {ornament: "scene-joy", palettes: ["sunny", "rose"]},
-      words: "laugh laughter smile joy happy delight giggle grin fun glad cheer hooray merry celebrate party dance sing play wonderful brilliant joke funny hilarious lol haha lmao"},
+      scene: {ornament: "scene-joy", palettes: ["sunny", "rose"]}},
     sorrow: {name: "Blue", palettes: ["dusk", "tide"], ornaments: ["raindrops", "leaves"], layouts: ["centered", "band"], types: ["classic", "storybook"],
-      scene: {ornament: "scene-rain", palettes: ["dusk", "tide"]},
-      words: "sad sadness grief cry tear sorrow lonely alone lost miss mourn weep sob broken ache regret goodbye farewell funeral empty gone tragic melancholy bittersweet"},
+      scene: {ornament: "scene-rain", palettes: ["dusk", "tide"]}},
     wonder: {name: "Wonder", palettes: ["inkblue", "parchment"], ornaments: ["constellation", "flourish", "sparkles"], layouts: ["centered", "framed"], types: ["classic", "storybook"],
-      scene: {ornament: "scene-wonder", palettes: ["inkblue", "parchment"]},
-      words: "think thought wonder why perhaps mind idea question truth mystery secret curious strange imagine puzzle riddle clue know understand meaning believe suppose maybe mysterious"},
+      scene: {ornament: "scene-wonder", palettes: ["inkblue", "parchment"]}},
   };
   const MOOD_ORDER = Object.keys(MOODS);
-  // A tie goes to the stronger feeling: "glow… wand… spiders" reads as Dread.
-  const PRIORITY = ["fear", "magic", "love", "sorrow", "joy", "night", "sea", "forest", "fire", "wonder", "classic"];
-  const LEXICON = new Map();
-  for (const mood of MOOD_ORDER) for (const w of MOODS[mood].words.split(" ")) if (!LEXICON.has(w)) LEXICON.set(w, mood);
+  /* The reading's lists, from the design "Quote cards: moods, tropes and
+   * styles" (1 Dec 2026): 65 moods in eight families (how the passage feels;
+   * later they set the sky, light and colour) and 108 tropes in twelve
+   * groups (what is happening or where; later they set the place and the
+   * details). A mood's row: id, name, its own time of day, the look that
+   * draws it until the pictures are built from parts, and its words. A
+   * trope's row: id, name, place or theme, the look its place leans to (sea,
+   * forest, night, magic or none), and its words. Words are base forms; one
+   * with a space or hyphen is a phrase. The design's ten words come first;
+   * after them come words today's lists knew that none of the ten covered
+   * ("creepy", "love", "funny"). */
+  const FAMILIES = [
+    {id: "wonder", name: "Wonder and thought", moods: [
+      ["awe", "Awe", "day", "wonder", "vast, immense, endless, towering, majestic, glory, heavens, infinite, behold, horizon"],
+      ["curiosity", "Curiosity", "dawn", "wonder", "wonder, why, perhaps, secret, mystery, riddle, clue, question, strange, imagine, curious, mysterious, puzzle"],
+      ["reverence", "Reverence", "dawn", "wonder", "holy, sacred, pray, worship, grace, blessed, hymn, divine, kneel, altar"],
+      ["contemplation", "Contemplation", "golden", "wonder", "ponder, consider, reflect, meaning, mind, thought, exist, self, notion, perhaps"],
+      ["enchantment", "Enchantment", "dusk", "magic", "enchanted, glimmer, shimmer, sparkle, glow, spellbound, dazzle, fairy, glitter, wonderland"],
+      ["bewilderment", "Bewilderment", "day", "wonder", "confused, baffled, dizzy, maze, spin, unreal, blur, puzzled, muddle, topsy-turvy"],
+      ["discovery", "Discovery", "dawn", "wonder", "discover, explore, reveal, uncover, unknown, uncharted, chart, unearth, glimpse, eureka"],
+    ]},
+    {id: "joy", name: "Joy and play", moods: [
+      ["joy", "Joy", "day", "joy", "laugh, joy, happy, delight, smile, dance, sing, cheer, celebrate, grin, fun, glad, hooray, merry, funny, hilarious, lol, haha, lmao"],
+      ["whimsy", "Whimsy", "day", "joy", "silly, odd, peculiar, giggle, nonsense, mischief, tickle, absurd, quirky, topsy-turvy, whimsical"],
+      ["euphoria", "Euphoria", "day", "joy", "ecstatic, elated, thrill, soar, fly, rush, alive, giddy, exhilarate, wild"],
+      ["contentment", "Contentment", "dusk", "fire", "content, cosy, snug, comfort, enough, tea, hearth, warm, blanket, home"],
+      ["mischief", "Mischief", "golden", "joy", "trick, prank, sneak, wink, scheme, cheeky, rascal, tease, plot, naughty"],
+      ["gratitude", "Gratitude", "dawn", "fire", "thank, grateful, gift, kind, kindness, generous, mercy, fortune, blessing, owe"],
+      ["relief", "Relief", "day", "joy", "relief, safe, finally, breathe, exhale, rescue, saved, at last, phew, unharmed"],
+      ["wry", "Wry humour", "day", "joy", "ironic, naturally, typical, sarcastic, deadpan, wry, of course, joke, quip, droll"],
+    ]},
+    {id: "love", name: "Love and longing", moods: [
+      ["tenderness", "Tenderness", "dawn", "love", "gentle, soft, tender, hold, hand, embrace, dear, care, sweet, cradle, heart, hug, fond"],
+      ["desire", "Desire", "dusk", "love", "want, desire, hunger, passion, touch, lips, crave, fever, skin, kiss"],
+      ["longing", "Longing", "dusk", "wonder", "yearn, long, miss, wish, far, distant, someday, away, return, homesick"],
+      ["nostalgia", "Nostalgia", "golden", "fire", "remember, memory, childhood, once, used to, old, faded, photograph, years ago, summer"],
+      ["infatuation", "Infatuation", "dawn", "love", "blush, flutter, crush, gaze, glance, butterflies, shy, swoon, smitten, giddy, romance, romantic"],
+      ["devotion", "Devotion", "night", "love", "devoted, faithful, forever, unwavering, loyal, cherish, adore, steadfast, constancy, till death, love, beloved, darling, sweetheart"],
+      ["flirtation", "Flirtation", "golden", "love", "flirt, banter, wink, coy, tease, charm, grin, smirk, dare, dimple"],
+      ["heartbreak", "Heartbreak", "night", "sorrow", "heartbreak, shatter, leave, goodbye, betray, jilt, abandon, broken, cold, unloved"],
+      ["jealousy", "Jealousy", "dusk", "love", "jealous, envy, covet, rival, resent, possessive, spite, begrudge, green-eyed, green"],
+      ["belonging", "Belonging", "dusk", "fire", "belong, together, kin, welcome, ours, family, tribe, embrace, home, accepted"],
+    ]},
+    {id: "sorrow", name: "Sorrow", moods: [
+      ["grief", "Grief", "day", "sorrow", "grief, mourn, weep, tear, loss, gone, bury, sob, widow, farewell, cry, sorrow, tragic"],
+      ["despair", "Despair", "day", "fear", "hopeless, despair, ruin, nothing, empty, void, abyss, futile, damned, end"],
+      ["melancholy", "Melancholy", "golden", "sorrow", "sad, wistful, fade, autumn, sigh, grey, bittersweet, ache, dusk, rain, sadness, melancholy"],
+      ["loneliness", "Loneliness", "dusk", "sorrow", "alone, lonely, solitary, nobody, isolated, apart, stranger, lone, empty, silence"],
+      ["regret", "Regret", "dusk", "sorrow", "regret, if only, should have, mistake, sorry, undo, too late, remorse, blame, forgive"],
+      ["guilt", "Guilt and shame", "golden", "sorrow", "guilt, shame, ashamed, sin, fault, confess, stain, unworthy, disgrace, hide"],
+      ["weariness", "Weariness", "day", "sorrow", "tired, weary, dull, bored, routine, exhausted, drag, tedium, monotony, numb"],
+      ["bittersweet", "Bittersweet", "dusk", "sorrow", "bittersweet, fleeting, poignant, wistful, sweet, farewell, ending, cherish, smile, tear"],
+      ["anguish", "Anguish", "dusk", "fear", "anguish, agony, torment, wail, howl, writhe, pain, suffer, unbearable, scream"],
+      ["bitterness", "Bitterness", "day", "sorrow", "bitter, resent, grudge, sour, spite, sneer, scorn, never forgive, cold, contempt"],
+    ]},
+    {id: "fear", name: "Fear", moods: [
+      ["dread", "Dread", "dusk", "fear", "dread, fear, afraid, terror, horror, tremble, shiver, nightmare, scream, ghost, scared, terrified, petrified, scary, spooky, eerie, creepy, creep, chilling, terrifying, frightening, frighten, horrible, spider, arachnid, haunting"],
+      ["menace", "Menace", "night", "fear", "evil, threat, cruel, sinister, lurk, hunt, prey, fang, claw, stalk"],
+      ["suspense", "Suspense", "dusk", "fear", "wait, still, silence, breath, listen, footstep, creak, sudden, hush, almost"],
+      ["revulsion", "Revulsion", "day", "fear", "rot, stench, flesh, maggot, vomit, decay, slime, gore, putrid, bile"],
+      ["paranoia", "Paranoia", "night", "fear", "watch, follow, suspect, spy, whisper, conspiracy, eyes, they know, trust, listen"],
+      ["panic", "Panic", "night", "fear", "panic, gasp, scramble, trapped, hurry, faster, pound, frantic, flee, adrenaline"],
+      ["uncanny", "The uncanny", "day", "fear", "uncanny, wrong, doll, mirror, double, mannequin, familiar, empty, smile, almost"],
+      ["foreboding", "Foreboding", "dusk", "fear", "omen, warning, ill, storm coming, thunder, soon, uneasy, forewarn, portent, sense, ominous"],
+      ["claustrophobia", "Claustrophobia", "night", "fear", "trapped, narrow, tight, buried, airless, crushing, tunnel, cramped, walls, suffocate"],
+    ]},
+    {id: "strength", name: "Strength and fire", moods: [
+      ["hope", "Hope", "dawn", "fire", "hope, dawn, morning, rise, new, begin, spring, faith, promise, someday"],
+      ["resolve", "Resolve", "dawn", "wonder", "must, will, swear, vow, duty, stand, endure, steady, oath, face"],
+      ["defiance", "Defiance", "dusk", "fear", "never, refuse, defy, rise, fight, kneel, chain, free, truth, die for"],
+      ["rage", "Rage", "dusk", "fear", "rage, fury, wrath, anger, hate, roar, blood, smash, curse, seethe"],
+      ["triumph", "Triumph", "day", "fire", "victory, win, triumph, glory, conquer, hail, prevail, banner, cheer, crown"],
+      ["courage", "Courage", "day", "wonder", "brave, courage, bold, fearless, charge, valiant, daring, step, forward, nerve"],
+      ["pride", "Pride", "day", "fire", "proud, pride, honour, worthy, glory, noble, heritage, stand tall, dignity, ancestor"],
+      ["ambition", "Ambition", "dawn", "fire", "ambition, rise, climb, power, seize, aspire, conquer, empire, ruthless, throne"],
+      ["endurance", "Endurance", "day", "sorrow", "endure, survive, march, bleed, hold, keep going, mud, carry, trudge, persevere"],
+      ["freedom", "Freedom", "day", "wonder", "free, freedom, unchained, unbound, wild, escape, horizon, fly, liberty, emancipate"],
+    ]},
+    {id: "calm", name: "Calm and drift", moods: [
+      ["serenity", "Serenity", "dawn", "wonder", "calm, peace, still, quiet, rest, breeze, ease, tranquil, settle, sleep, asleep"],
+      ["solitude", "Solitude", "dawn", "wonder", "solitude, alone, quiet, retreat, secluded, cabin, walk, still, hermit, peace"],
+      ["dreaminess", "Dreaminess", "dusk", "night", "dream, drift, float, haze, doze, soft, cloud, wander, reverie, daydream"],
+      ["anticipation", "Anticipation", "dawn", "wonder", "soon, tomorrow, eager, expect, await, ready, any moment, count, edge, almost"],
+      ["wanderlust", "Wanderlust", "golden", "wonder", "travel, wander, journey, roam, map, abroad, horizon, road, voyage, far"],
+      ["innocence", "Innocence", "dawn", "joy", "child, innocent, naive, play, toy, pure, lullaby, lamb, giggle, wide-eyed"],
+    ]},
+    {id: "cold", name: "Cold and hard", moods: [
+      ["cynicism", "Cynicism", "night", "night", "liar, money, cheap, rotten, pretend, deal, game, sucker, whatever, racket"],
+      ["cruelty", "Cruelty", "day", "fear", "cruel, mock, torment, beg, whip, sneer, relish, savage, merciless, sadist"],
+      ["decadence", "Decadence", "night", "night", "champagne, silk, velvet, jewel, excess, glitter, feast, wine, lavish, indulge"],
+      ["desolation", "Desolation", "day", "fear", "waste, ash, barren, dust, bone, bleak, wasteland, silence, nothing, grey"],
+      ["alienation", "Alienation", "night", "night", "outsider, stranger, hollow, numb, faceless, glass, crowd, apart, machine, detached"],
+    ]},
+  ];
+  const TROPE_GROUPS = [
+    {id: "epic", name: "Epic fantasy and myth", tropes: [
+      ["throne", "Throne and crown", "place", "", "king, queen, throne, crown, reign, kingdom, empire, emperor, royal, tyrant"],
+      ["court", "The court", "place", "", "court, ball, gown, lady, lord, palace, gossip, intrigue, salon, curtsy"],
+      ["quest", "Quest", "place", "", "quest, journey, road, map, path, seek, travel, adventure, pass, wander"],
+      ["dragon", "Dragon", "place", "", "dragon, wyrm, scale, hoard, wing, flame, lair, beast, smoke, gold"],
+      ["ruins", "Ruins", "place", "", "ruin, fallen, ancient, crumble, temple, forgotten, dust, column, empire, relic"],
+      ["fair-folk", "The fair folk", "place", "forest", "fae, elf, faerie, glamour, bargain, iron, changeling, revel, hollow, enchant"],
+      ["gods", "Gods and temples", "place", "", "god, goddess, temple, offering, immortal, olympus, shrine, priest, oracle, divine"],
+      ["underworld", "The underworld", "place", "", "underworld, hades, shade, styx, ferryman, descend, hell, below, souls, river"],
+      ["magic", "Magic", "theme", "magic", "magic, spell, wand, wizard, witch, potion, enchant, charm, curse, rune, magical, sorcerer, sorcery, wizardry, witchcraft, broomstick"],
+      ["prophecy", "Prophecy", "theme", "night", "prophecy, foretell, fate, destiny, chosen, omen, oracle, seer, vision, star"],
+      ["dark-lord", "Dark lord", "theme", "", "tyrant, overlord, dominion, shadow, servant, minion, darkness, tower, master, obey"],
+      ["curse", "Curse", "theme", "", "curse, hex, doom, spindle, thorn, bewitch, spell, bound, break, sleep"],
+    ]},
+    {id: "war", name: "War, history and power", tropes: [
+      ["war", "War and siege", "place", "", "war, battle, siege, army, soldier, rampart, wall, spear, legion, march"],
+      ["rebellion", "Rebellion", "place", "", "rebel, revolution, uprising, overthrow, resist, mob, barricade, riot, liberty, cause"],
+      ["trenches", "The trenches", "place", "", "trench, shell, rifle, wire, gas, front, bayonet, sergeant, mud, artillery"],
+      ["plague", "Plague", "place", "", "plague, fever, quarantine, pox, pestilence, sickness, cough, cure, cart, contagion"],
+      ["pirates", "Pirates", "place", "sea", "pirate, captain, plunder, cutlass, galleon, mutiny, rum, buccaneer, parrot, booty"],
+      ["empire", "Empire and conquest", "theme", "", "empire, conquer, colony, legion, tribute, province, conquest, emperor, invade, standard"],
+      ["duel", "Duel", "theme", "", "duel, sword, blade, challenge, steel, parry, opponent, pistol, second, honour"],
+      ["sacrifice", "Sacrifice", "theme", "", "sacrifice, die for, price, offer, save, instead, altar, give, last, blood"],
+      ["spies", "Spies", "theme", "", "spy, agent, cipher, code, defect, handler, dossier, embassy, safehouse, double agent"],
+    ]},
+    {id: "romance", name: "Romance", tropes: [
+      ["wedding", "Wedding", "place", "", "wedding, bride, groom, vow, ring, altar, veil, aisle, toast, bouquet, marry"],
+      ["summer-romance", "Summer romance", "place", "sea", "summer, beach, holiday, sand, swim, island, sunburn, boardwalk, waves, kiss"],
+      ["forbidden", "Forbidden love", "theme", "night", "forbidden, secret, lover, betrothed, star-crossed, elope, balcony, must not, heir, rival"],
+      ["enemies", "Enemies to lovers", "theme", "", "enemy, rival, insufferable, despise, argue, glare, loathe, infuriating, spar, truce"],
+      ["second-chance", "Second chance", "theme", "", "reunite, years later, old flame, return, never stopped, second chance, missed, rekindle, ex, reunion"],
+      ["unrequited", "Unrequited love", "theme", "night", "unrequited, afar, pine, never know, hopeless, silent, unseen, watch, secret, ache"],
+      ["courtship", "Courtship", "theme", "", "suitor, call, propose, bonnet, carriage, dance, chaperone, letter, ball, court"],
+    ]},
+    {id: "mystery", name: "Mystery and crime", tropes: [
+      ["city", "City streets", "place", "night", "city, street, alley, lamp, rain, taxi, neon, crowd, rooftop, bridge"],
+      ["escape", "Escape", "place", "night", "escape, run, flee, chase, hide, cell, prison, bar, break, free"],
+      ["detective", "Detective", "place", "", "detective, inspector, clue, case, deduce, evidence, witness, interrogate, sleuth, magnifying"],
+      ["courtroom", "Courtroom", "place", "", "trial, judge, jury, verdict, testify, guilty, innocent, defence, sentence, prosecutor"],
+      ["small-town", "Small-town secrets", "place", "", "town, neighbour, gossip, porch, sheriff, diner, church, rumour, whisper, secret"],
+      ["murder", "Murder", "theme", "", "murder, killer, victim, weapon, alibi, suspect, motive, poison, stab, strangle, kill"],
+      ["heist", "Heist", "theme", "night", "heist, vault, safe, crew, steal, diamond, alarm, getaway, loot, rob"],
+      ["missing", "Missing person", "theme", "forest", "missing, vanish, disappear, search, last seen, ransom, taken, abduct, poster, lost"],
+    ]},
+    {id: "horror", name: "Horror and gothic", tropes: [
+      ["haunted", "Haunted house", "place", "", "haunted, ghost, attic, corridor, portrait, whisper, manor, cellar, creak, candle"],
+      ["graveyard", "Graveyard", "place", "", "grave, tomb, cemetery, churchyard, headstone, crypt, coffin, epitaph, yew, buried"],
+      ["asylum", "Asylum", "place", "", "asylum, ward, patient, straitjacket, sanatorium, orderly, padded, corridor, restraint, doctor"],
+      ["folk-horror", "Folk horror", "place", "", "harvest, wicker, maypole, pagan, ritual, field, mask, village, effigy, solstice"],
+      ["monster", "Monster", "theme", "forest", "monster, beast, creature, fang, claw, lurk, howl, wolf, troll, devour"],
+      ["vampire", "Vampire", "theme", "night", "vampire, undead, bite, coffin, garlic, crypt, bat, nosferatu, stake, immortal"],
+      ["werewolf", "Werewolf", "theme", "forest", "werewolf, wolf, howl, fur, transform, silver, full moon, beast, pack, change"],
+      ["possession", "Possession", "theme", "", "demon, possess, exorcism, devil, ritual, pentagram, priest, hell, voice, levitate"],
+      ["cult", "Cult", "theme", "", "cult, chant, robe, follower, ritual, worship, initiate, prophet, circle, offering"],
+      ["cosmic", "Cosmic horror", "theme", "", "eldritch, abyss, ancient, madness, tentacle, beyond, unspeakable, void, cyclopean, stars"],
+    ]},
+    {id: "scifi", name: "Science fiction", tropes: [
+      ["space", "Space voyage", "place", "", "spaceship, starship, orbit, planet, hull, warp, airlock, crew, galaxy, launch"],
+      ["alien", "Alien world", "place", "", "alien, planet, moons, colony, terraform, crater, xeno, atmosphere, creature, biome"],
+      ["dystopia", "Dystopia", "place", "", "regime, surveillance, citizen, curfew, ration, ministry, propaganda, district, state, control"],
+      ["after-end", "After the end", "place", "", "wasteland, fallout, survivor, bunker, scavenge, infected, horde, apocalypse, collapse, ruin"],
+      ["cyberpunk", "Cyberpunk city", "place", "", "neon, hacker, chrome, implant, megacity, corporation, augment, net, data, synth"],
+      ["robots", "Robots and AI", "theme", "", "robot, android, machine, program, artificial, circuit, synthetic, algorithm, code, metal"],
+      ["time-travel", "Time travel", "theme", "", "past, future, paradox, century, timeline, time machine, era, anachronism, chrono, epoch"],
+      ["first-contact", "First contact", "theme", "", "contact, signal, message, arrival, visitor, transmission, mothership, landing, beacon, language"],
+    ]},
+    {id: "adventure", name: "Adventure and travel", tropes: [
+      ["storm-sea", "Storm at sea", "place", "sea", "storm, ship, sail, gale, wreck, mast, sailor, tempest, deck, wave"],
+      ["exile", "Exile", "place", "", "exile, banish, outcast, wander, stranger, foreign, desert, far, alone, cast"],
+      ["castaway", "Castaway", "place", "sea", "castaway, stranded, raft, wreck, island, shore, palm, signal, coconut, marooned"],
+      ["climb", "Mountain climb", "place", "", "summit, climb, peak, rope, cliff, ascent, altitude, crevasse, ridge, avalanche"],
+      ["desert", "Desert crossing", "place", "", "desert, dune, sand, camel, oasis, caravan, mirage, parched, scorch, nomad"],
+      ["jungle", "Jungle", "place", "forest", "jungle, vine, canopy, machete, swamp, humid, parrot, temple, rainforest, mosquito"],
+      ["road-trip", "Road trip", "place", "", "highway, car, motel, drive, mile, gas, radio, diner, truck, freeway"],
+      ["train", "Train journey", "place", "", "train, station, carriage, rail, platform, compartment, ticket, steam, locomotive, conductor"],
+      ["treasure", "Treasure hunt", "theme", "", "treasure, chest, gold, dig, buried, map, cave, clue, doubloon, x marks"],
+      ["hunt", "The hunt", "theme", "forest", "hunt, track, prey, bow, arrow, stag, trail, hound, quarry, trap"],
+    ]},
+    {id: "fairy", name: "Fairy tale and folklore", tropes: [
+      ["woods", "Into the woods", "place", "forest", "woods, path, cottage, grandmother, basket, breadcrumb, wolf, lost, woodcutter, hood"],
+      ["witch", "Witch's cottage", "place", "forest", "witch, cauldron, gingerbread, broom, herb, crone, hag, brew, familiar, cat"],
+      ["animals", "Talking animals", "place", "forest", "rabbit, fox, toad, mole, badger, burrow, riverbank, hedgehog, squirrel, mouse"],
+      ["ball", "Midnight ball", "theme", "night", "midnight, slipper, pumpkin, godmother, gown, ball, stroke, transform, stepmother, carriage"],
+      ["wish", "Wish and bargain", "theme", "night", "wish, bargain, price, genie, lamp, deal, wishes, grant, crossroads, devil"],
+      ["sea-folk", "Sea folk", "theme", "sea", "mermaid, siren, selkie, tail, pearl, deep, sing, lure, coral, drown"],
+    ]},
+    {id: "home", name: "Home, family and growing up", tropes: [
+      ["school", "School", "place", "", "school, class, lesson, teacher, pupil, dormitory, exam, homework, term, headmaster"],
+      ["road-home", "The road home", "place", "", "home, return, homecoming, hearth, welcome, threshold, village, gate, door, kin"],
+      ["family-home", "Family home", "place", "", "mother, father, kitchen, house, dinner, sister, brother, grandmother, parent, table"],
+      ["summer-change", "Summer of change", "place", "", "summer, lake, bike, camp, friends, last summer, dock, firefly, swim, treehouse"],
+      ["found-family", "Found family", "theme", "", "together, friend, family, brother, sister, belong, crew, fellowship, ours, kin"],
+      ["orphan", "Orphan", "theme", "", "orphan, orphanage, adopt, foster, workhouse, parents, cupboard, aunt, uncle, guardian"],
+      ["rivalry", "Rivalry and sport", "theme", "", "rival, compete, match, team, race, game, score, champion, coach, win"],
+      ["growing-old", "Growing old", "theme", "", "old, age, wrinkle, grandchild, years, frail, retire, cane, memory, elderly"],
+      ["new-life", "New life", "theme", "", "baby, birth, born, newborn, cradle, pregnant, midwife, tiny, crib, infant"],
+    ]},
+    {id: "everyday", name: "Everyday and literary", tropes: [
+      ["books", "Books and letters", "place", "", "book, page, letter, ink, library, write, read, story, quill, scroll, tale, pen, paper, author, reader, verse, poetry"],
+      ["cafe", "Café", "place", "", "café, coffee, cup, waiter, espresso, croissant, terrace, table, latte, bistro"],
+      ["office", "Office and work", "place", "", "office, desk, boss, meeting, deadline, job, cubicle, email, shift, colleague"],
+      ["hospital", "Hospital", "place", "", "hospital, doctor, nurse, ward, diagnosis, bed, surgery, pill, monitor, patient"],
+      ["faith", "Faith and doubt", "place", "", "faith, church, doubt, sin, soul, heaven, confess, pray, chapel, sermon"],
+      ["new-country", "New country", "theme", "", "immigrant, border, passport, visa, accent, arrive, homeland, refugee, harbour, suitcase"],
+      ["hardship", "Hardship", "theme", "", "poor, hungry, rent, coin, debt, rags, factory, bread, starve, wage"],
+      ["wealth", "Wealth and class", "theme", "", "rich, fortune, estate, servant, inheritance, society, heir, butler, mansion, class"],
+      ["art", "Art and music", "theme", "", "paint, canvas, music, song, piano, violin, stage, poem, sculpt, melody"],
+      ["mind", "The mind", "theme", "", "mad, madness, insane, voices, mirror, fracture, delusion, therapist, breakdown, sanity"],
+    ]},
+    {id: "nature", name: "Nature and seasons", tropes: [
+      ["winter", "Endless winter", "place", "", "winter, snow, ice, frost, cold, freeze, blizzard, frozen, sleet, thaw"],
+      ["spring", "Spring", "place", "forest", "spring, blossom, thaw, bud, lamb, green, bloom, april, shoot, nest"],
+      ["summer-heat", "Summer heat", "place", "", "heat, sweltering, harvest, cicada, haze, dust, wheat, drought, scorching, noon, hot, sun, sunlight"],
+      ["autumn", "Autumn", "place", "forest", "autumn, fallen leaves, apple, amber, harvest, bonfire, october, conker, maple, harvest moon"],
+      ["flood", "Flood", "place", "sea", "flood, deluge, levee, overflow, swollen, torrent, drown, submerge, inundate, water"],
+      ["wildfire", "Wildfire", "place", "", "wildfire, blaze, smoke, ash, ember, inferno, scorch, char, burn, firefighter, fire"],
+      ["garden", "Garden", "place", "forest", "garden, rose, bench, hedge, gardener, soil, path, greenhouse, trellis, bloom, flower, petal"],
+      ["shore", "Calm shore", "place", "sea", "shore, tide, beach, shell, gull, lighthouse, pebble, surf, dune, bay, boat"],
+      ["wild-animals", "Wild animals", "theme", "forest", "wolf, fox, horse, deer, bear, owl, eagle, hare, stag, hawk"],
+      ["night-sky", "Night sky", "theme", "night", "star, constellation, comet, galaxy, meteor, milky, telescope, sky, planet, moon, night, moonlight, starlight"],
+    ]},
+    {id: "rites", name: "Rites and universal themes", tropes: [
+      ["festival", "Festival", "place", "night", "festival, feast, fair, lantern, music, carnival, market, firework, parade, garland"],
+      ["funeral", "Funeral", "place", "", "funeral, mourner, burial, pyre, veil, wake, procession, bell, lily, coffin"],
+      ["dinner", "Dinner party", "place", "", "dinner, guest, host, toast, wine, course, candle, seat, napkin, banquet"],
+      ["tea-party", "Tea party", "place", "", "tea, cake, teapot, saucer, hat, guest, scone, cup, biscuit, party"],
+      ["death", "Death", "theme", "", "death, die, dead, reaper, corpse, skull, mortal, scythe, perish, slain"],
+      ["betrayal", "Betrayal", "theme", "", "betray, traitor, lie, deceive, trust, false, knife, turn, sell, oath"],
+      ["revenge", "Revenge", "theme", "", "revenge, vengeance, avenge, debt, repay, hunt, settle, owe, blood, grudge"],
+      ["dawn-after", "Dawn after the dark", "theme", "", "dawn, sunrise, at last, over, survive, morning, light, end, breathe, clear"],
+      ["chaos", "Chaos and farce", "theme", "", "chaos, mix-up, disaster, oops, ridiculous, mess, blunder, pandemonium, mayhem, slapstick"],
+    ]},
+  ];
   const ORNAMENT_NAMES = ["sparkles", "moon", "leaves", "flowers", "hearts", "waves", "raindrops", "sun", "embers", "cobweb", "confetti", "flourish", "constellation", "bloom"];
   // The painted scenes, each only with the "painted" layout (and it only with them).
   const SCENE_NAMES = MOOD_ORDER.filter(m => MOODS[m].scene).map(m => MOODS[m].scene.ornament);
@@ -146,13 +364,30 @@
     "some something still such than that their them themselves then there these they thing things this those though through together " +
     "too toward towards under until upon very wasn't were what whatever when where whether which while whom whose will with within without " +
     "would your yours yourself").split(" "));
+  // List words far more often meant in their everyday sense ("long tables",
+  // "her face", "the rest of them"): like the very common words above, they
+  // count only inside a phrase ("at last", "years later"). Each comes up 1.5
+  // times or more in 10,000 words of the test book, mostly not in its
+  // list's sense.
+  const EVERYDAY = new Set(("want face door hand turn give stand last long walk away call old watch second hold table end front course follow " +
+    "enough new almost wait past thought voice bed gone years pass glass step light break run clear forward drive leave taken expect carry seat " +
+    "safe match deep far lie touch change game arrive field age wrong soon instead edge ready rest kind sense care mind begin morning").split(" "));
   const bare = w => w.replace(/'s$/, "").replace(/'/g, "");
   function words(text) {
-    return (String(text || "").toLowerCase().replace(/\u00ad/g, "").replace(/[’‘]/g, "'").match(/[a-zß-ɏ]+(?:'[a-z]+)?/g) || []).map(bare);
+    return (String(text || "").toLowerCase().replace(/­/g, "").replace(/[’‘]/g, "'").match(/[a-zß-ɏ]+(?:'[a-z]+)?/g) || []).map(bare);
   }
   const inSet = (w, set) => forms(w).some(f => set.has(f));
+  // Forms the rules below can't find: "dying" die, "fought" fight, "wolves"
+  // wolf. "leaves" is the trees' (autumn), not leaving (heartbreak).
+  const IRREGULAR = {dying: "die", lying: "lie", tying: "tie", laughter: "laugh", wrote: "write", written: "write", flew: "fly", fought: "fight",
+    swore: "swear", sworn: "swear", bled: "bleed", wept: "weep", fled: "flee", knelt: "kneel", sang: "sing", sung: "sing", stole: "steal",
+    stolen: "steal", hid: "hide", hidden: "hide", began: "begin", begun: "begin", drove: "drive", driven: "drive", won: "win", gave: "give",
+    given: "give", broke: "break", sought: "seek", held: "hold", stood: "stand", spun: "spin", dug: "dig", froze: "freeze", dreamt: "dream",
+    burnt: "burn", bitten: "bite", risen: "rise", forgave: "forgive", forgiven: "forgive", wolves: "wolf", knives: "knife", elves: "elf",
+    mice: "mouse", children: "child", leaves: "leaf"};
   // Base forms to try: "spiders" spider, "trembling" tremble, "darker" dark.
   function forms(w) {
+    if (Object.hasOwn(IRREGULAR, w)) return [w, IRREGULAR[w]];
     const out = [w], add = x => { if (x.length >= 3 && !out.includes(x)) out.push(x); };
     const undouble = x => { if (/([b-df-hj-np-tv-z])\1$/.test(x)) add(x.slice(0, -1)); };
     if (/ies$|ied$/.test(w)) add(w.slice(0, -3) + "y");
@@ -165,97 +400,201 @@
     if (/er$/.test(w)) { add(w.slice(0, -2)); undouble(w.slice(0, -2)); }
     return out;
   }
-  const moodOf = w => { for (const f of forms(w)) if (LEXICON.has(f)) return LEXICON.get(f); return null; };
-  /* Scores each mood for a passage: a listed word counts 1 (twice at most),
-   * the dictionary's base form of a word counts 1, a listed word in its
-   * meanings counts ½; "!" leans to Joy, "?" to Wonder, "…" to Blue and
-   * Wonder. `define` is the offline dictionary (BookshelfNative.define,
-   * parsed), or nothing. At most 6 words are looked up, the longest first
-   * (`opts.limit`, and `opts.budget`, shared with the note). */
-  function score(text, define, opts = {}) {
-    const scores = Object.fromEntries(MOOD_ORDER.map(m => [m, 0])), why = Object.fromEntries(MOOD_ORDER.map(m => [m, []]));
-    const seen = new Map(), unknown = [];
-    const credit = (mood, amount, word) => { scores[mood] += amount; if (!why[mood].includes(word)) why[mood].push(word); };
-    for (const w of words(text)) {
-      const mood = moodOf(w);
-      if (mood) { const n = (seen.get(w) || 0) + 1; seen.set(w, n); if (n <= 2) credit(mood, 1, w); }
-      else if (w.length >= 5 && !STOP.has(w) && !unknown.includes(w)) unknown.push(w);
+  // Words a note uses about the writing: "the book", "the author".
+  const WRITING = new Set("book read reader word page story letter write wrote written ink library tale pen quill paper poem poetry verse scroll author".split(" "));
+
+  /* ---------- the reading: one mood, up to two tropes ---------- */
+  const PASSAGE_MOODS = {}, TROPES = {};
+  for (const f of FAMILIES) for (const [id, name, time, look, list] of f.moods)
+    PASSAGE_MOODS[id] = {id, name, family: f.id, time, look, words: list.split(", "), trope: false};
+  for (const g of TROPE_GROUPS) for (const [id, name, kind, lean, list] of g.tropes)
+    TROPES[id] = {id, name, group: g.id, place: kind === "place", lean, words: list.split(", "), trope: true};
+  const MOOD_IDS = Object.keys(PASSAGE_MOODS), TROPE_IDS = Object.keys(TROPES);
+  const FAMILY_MOODS = Object.fromEntries(FAMILIES.map(f => [f.id, f.moods.map(m => m[0])]));
+  // A tie between families goes to the stronger feeling.
+  const FAMILY_ORDER = ["fear", "strength", "love", "sorrow", "cold", "joy", "wonder", "calm"];
+  const TIMES = ["dawn", "day", "golden", "dusk", "night"];
+  // Words that set the time of day; without them the mood's own time is used.
+  const TIME_WORDS = new Map();
+  for (const [time, list] of [["night", "night midnight nightfall moon moonlight moonlit star starlight starlit"], ["dawn", "dawn sunrise daybreak morning"],
+    ["dusk", "dusk twilight sunset evening"], ["day", "noon midday"]]) for (const w of list.split(" ")) TIME_WORDS.set(w, time);
+  // Plain places, for a passage no place trope sets; else open hills.
+  const PLACE_WORDS = new Map();
+  for (const [place, list] of [["forest", "forest woods wood woodland tree oak pine willow fern moss grove"], ["sea", "sea ocean lake"],
+    ["river", "river stream brook"], ["mountain", "mountain peak"]]) for (const w of list.split(" ")) PLACE_WORDS.set(w, place);
+  const PLACES = ["forest", "sea", "river", "mountain", "hills"];
+  const PLACE_LEAN = {forest: "forest", sea: "sea", river: "sea"};
+  // Death has no place of its own: "death on the ramparts" takes War's.
+  const NO_SETTING = new Set(["death"]);
+  // Every word and phrase, with the lists it is on. A very common word
+  // (never, will) or an everyday one (long, face) counts only inside a
+  // phrase ("never forgive").
+  const WORD_LISTS = new Map(), PHRASES = new Map();
+  for (const list of [...Object.values(PASSAGE_MOODS), ...Object.values(TROPES)]) for (const entry of list.words) {
+    const parts = entry.split(/[\s-]+/);
+    if (parts.length > 1) {
+      const text = parts.join(" ");
+      if (!PHRASES.has(parts[0])) PHRASES.set(parts[0], []);
+      const at = PHRASES.get(parts[0]);
+      let p = at.find(x => x.text === text);
+      if (!p) { p = {text, words: parts, lists: []}; at.push(p); at.sort((a, b) => b.words.length - a.words.length); }
+      if (!p.lists.includes(list)) p.lists.push(list);
+    } else if (!STOP.has(entry) && !EVERYDAY.has(entry)) {
+      if (!WORD_LISTS.has(entry)) WORD_LISTS.set(entry, []);
+      if (!WORD_LISTS.get(entry).includes(list)) WORD_LISTS.get(entry).push(list);
     }
-    if (typeof define === "function") {
-      const budget = opts.budget || {left: 6}, limit = Math.max(0, Math.min(opts.limit ?? 6, budget.left));
-      const asked = unknown.sort((a, b) => b.length - a.length).slice(0, limit);
-      budget.left -= asked.length;
-      for (const w of asked) {
-        let found = null; try { found = define(w); } catch (_) { found = null; }
-        if (!found || !Array.isArray(found.entries)) continue;
-        const groups = [found, ...(Array.isArray(found.forms) ? found.forms : [])];
-        const base = groups.slice(1).map(g => moodOf(String(g.entries?.[0]?.w || g.word || "").toLowerCase())).find(Boolean);
-        if (base) { credit(base, 1, w); continue; }
-        const meant = new Set();
-        for (const g of groups) for (const e of (g.entries || []).slice(0, 2)) for (const s of (e.s || []).slice(0, 2))
-          for (const m of words(s)) { const mood = moodOf(m); if (mood) meant.add(mood); }
-        for (const mood of meant) credit(mood, 0.5, w);
-      }
+  }
+  // The lists a word is on, through its first listed form: "spiders" spider.
+  /* The lists a word is on: as written and as its first base form, both
+   * ("stars" is on Cosmic, "star" on Night sky). `form` is the one it is
+   * counted under, so "star" and "stars" share their two counts. */
+  function listsOf(w) {
+    const found = forms(w).filter(f => WORD_LISTS.has(f));
+    if (!found.length) return null;
+    const take = found[0] === w ? found.slice(0, 2) : found.slice(0, 1);
+    return {form: take[take.length - 1], lists: [...new Set(take.flatMap(f => WORD_LISTS.get(f)))]};
+  }
+  const counts = () => ({mood: {}, trope: {}, why: {mood: {}, trope: {}}, time: [], place: []});
+  function credit(c, list, amount, word) {
+    const k = list.trope ? "trope" : "mood";
+    c[k][list.id] = (c[k][list.id] || 0) + amount;
+    const why = c.why[k][list.id] || (c.why[k][list.id] = []);
+    if (!why.includes(word)) why.push(word);
+  }
+  const pointsIn = c => [...Object.values(c.mood), ...Object.values(c.trope)].reduce((s, v) => s + v, 0);
+  /* Counts a text's words against every list, `weight` points a hit (the
+   * note's words count double). A phrase ("die for") counts once, and its
+   * words don't count again on their own; a word or phrase counts twice at
+   * most. Notes the time-of-day and place words too. Returns the words no
+   * list knows, for the dictionary. */
+  function tally(text, weight, c) {
+    const ws = words(text), seen = new Map(), unknown = [];
+    const follows = (i, x) => ws[i] !== undefined && forms(ws[i]).includes(x);
+    for (let i = 0; i < ws.length; i++) {
+      const w = ws[i];
+      const phrase = forms(w).flatMap(f => PHRASES.get(f) || []).find(p => p.words.slice(1).every((x, j) => follows(i + 1 + j, x)));
+      const found = phrase ? null : listsOf(w);
+      const key = phrase ? phrase.text : found?.form;
+      if (key) {
+        const n = (seen.get(key) || 0) + 1; seen.set(key, n);
+        if (n <= 2) for (const list of (phrase || found).lists) credit(c, list, weight, phrase ? phrase.text : w);
+        if (phrase) i += phrase.words.length - 1;
+      } else if (w.length >= 5 && !STOP.has(w) && !inSet(w, EVERYDAY) && !unknown.includes(w)) unknown.push(w);
     }
-    if (opts.punctuation !== false) {
-      const count = re => (String(text || "").match(re) || []).length;
-      scores.joy += Math.min(1.5, count(/!/g) * 0.5);
-      scores.wonder += Math.min(1.5, count(/\?/g) * 0.75);
-      const trailing = count(/…|\.\.\./g);
-      scores.sorrow += Math.min(0.5, trailing * 0.25); scores.wonder += Math.min(0.5, trailing * 0.25);
+    for (const w of ws) {
+      const t = forms(w).find(f => TIME_WORDS.has(f)), p = forms(w).find(f => PLACE_WORDS.has(f));
+      for (let k = 0; k < weight; k++) { if (t) c.time.push(TIME_WORDS.get(t)); if (p) c.place.push(PLACE_WORDS.get(p)); }
     }
-    let best = "classic";
-    for (const m of PRIORITY) if (scores[m] > scores[best] || (scores[m] === scores[best] && best === "classic")) best = m;
-    if (scores[best] < 1 || !why[best].length) best = "classic";   // punctuation alone doesn't set the mood
-    return {mood: best, scores, why: why[best].slice(0, 3), whys: why};
+    return unknown;
+  }
+  /* The offline dictionary (BookshelfNative.define, parsed) for words no
+   * list knows, the longest first, `limit` at most and from a `budget`
+   * shared by the note and the passage: the word's base form counts as that
+   * word; else each list one of its meanings is on gets half. */
+  function lookUp(c, unknown, define, budget, limit, weight) {
+    if (typeof define !== "function") return;
+    const asked = unknown.slice().sort((a, b) => b.length - a.length).slice(0, Math.max(0, Math.min(limit, budget.left)));
+    budget.left -= asked.length;
+    for (const w of asked) {
+      let found = null; try { found = define(w); } catch (_) { found = null; }
+      if (!found || !Array.isArray(found.entries)) continue;
+      const groups = [found, ...(Array.isArray(found.forms) ? found.forms : [])];
+      const base = groups.slice(1).map(g => listsOf(String(g.entries?.[0]?.w || g.word || "").toLowerCase())).find(Boolean);
+      if (base) { for (const list of base.lists) credit(c, list, weight, w); continue; }
+      const meant = new Set();
+      for (const g of groups) for (const e of (g.entries || []).slice(0, 2)) for (const s of (e.s || []).slice(0, 2))
+        for (const m of words(s)) listsOf(m)?.lists.forEach(list => meant.add(list));
+      for (const list of meant) credit(c, list, weight / 2, w);
+    }
+  }
+  // The most frequent of a list, the first on a tie.
+  function mostOf(list) {
+    let best = null, most = 0;
+    for (const x of list) { const k = list.filter(y => y === x).length; if (k > most) { best = x; most = k; } }
+    return best;
   }
   /* The reader's note: what it says about the passage. Words of praise
    * ("beautiful", "love this"), of feeling ("chills", "cried", 😭) and about
    * the writing ("the prose", "this line", "the author") are signals of their
-   * own; the rest is scored for moods, without punctuation, with up to 3
-   * dictionary lookups. A word the note quotes is the passage's, not the
-   * note's: it may become the accent. */
-  function readNote(note, define, budget) {
+   * own; the rest is counted (double) into `c`, with up to 3 dictionary
+   * lookups. A word the note quotes is the passage's, not the note's: it
+   * may become the accent. */
+  function readNote(note, define, budget, c) {
     const text = tidy(note);
     const quoted = [], said = {praise: false, feel: FEEL_EMOJI.test(text), prose: false};
     let body = text.replace(QUOTED, (all, lead, word) => { quoted.push(bare(word.toLowerCase().replace(/[’‘]/g, "'"))); return lead + " "; });
     body = body.replace(LOVE_THIS, () => { said.praise = true; return " "; });
     const kept = [];
     for (const w of words(body)) {
-      if (inSet(w, PROSE) || moodOf(w) === "classic") said.prose = true;   // "the book", "the author": about the writing
+      if (inSet(w, PROSE) || inSet(w, WRITING)) said.prose = true;
       else if (inSet(w, FEEL)) said.feel = true;
       else if (inSet(w, PRAISE)) said.praise = true;
       else kept.push(w);
     }
-    const s = kept.length ? score(kept.join(" "), define, {budget, limit: 3, punctuation: false})
-      : {scores: Object.fromEntries(MOOD_ORDER.map(m => [m, 0])), whys: Object.fromEntries(MOOD_ORDER.map(m => [m, []]))};
-    return {...said, quoted, scores: s.scores, whys: s.whys, empty: !text};
+    const before = pointsIn(c);
+    if (kept.length) lookUp(c, tally(kept.join(" "), 2, c), define, budget, 3, 2);
+    return {...said, quoted, empty: !text, counted: pointsIn(c) > before};
   }
-  /* What the card is about: a scene (one mood) or a quiet card. The note
-   * comes first: if it names a mood, the card follows it (with two, the
-   * passage helps choose; the note's words count double). If it talks about the writing, the card is quiet, for the
-   * words. Otherwise the passage needs two words of one mood for a scene;
-   * one stray word ("glow") isn't enough, and the card is quiet: for the
-   * feeling if the note shows one or the passage leans to love, sorrow, joy
-   * or fear, else for the words. */
-  function reading(passage, note, define) {
-    const budget = {left: 6};
-    const n = readNote(note, define, budget), p = score(passage, define, {budget});
-    const total = Object.fromEntries(MOOD_ORDER.map(m => [m, p.scores[m] + 2 * n.scores[m]]));
-    const whys = Object.fromEntries(MOOD_ORDER.map(m => [m, [...new Set([...n.whys[m], ...p.whys[m]])]]));
-    const lean = FEELINGS.filter(m => p.whys[m].length).sort((a, b) => p.scores[b] - p.scores[a] || PRIORITY.indexOf(a) - PRIORITY.indexOf(b))[0] || null;
-    const flavour = n.prose ? "prose" : n.feel || lean ? "emotional" : "prose";
-    const base = {p, n, total, whys, lean, flavour, quoted: n.quoted};
-    let noteMood = null;
-    for (const m of PRIORITY) if (m !== "classic" && n.whys[m].length && n.scores[m] >= 0.5 && (!noteMood || n.scores[m] > n.scores[noteMood])) noteMood = m;
-    if (noteMood) {
-      let best = noteMood;
-      for (const m of PRIORITY) if (m !== "classic" && n.whys[m].length && n.scores[m] >= 0.5 && total[m] > total[best]) best = m;
-      return {...base, scene: best, why: whys[best].slice(0, 3)};
+  // The mood that leads a book's other cards (`earlier`: their moods, in
+  // book order): the most frequent, the first on a tie.
+  function bookMood(earlier) {
+    return mostOf(Array.isArray(earlier) ? earlier.filter(m => typeof m === "string" && Object.hasOwn(PASSAGE_MOODS, m)) : []);
+  }
+  // The look that draws a reading until pictures are built from parts: the
+  // mood's own, except that a calm or thoughtful one (Wonder's path, Warm's
+  // sun) gives way to a sea or forest setting, a trope's magic, or the night.
+  const GIVES_WAY = new Set(["wonder", "fire"]);
+  function lookOf(read) {
+    const own = PASSAGE_MOODS[read.mood].look;
+    if (!GIVES_WAY.has(own)) return own;
+    const lean = [read.setting, ...read.tropes].map(s => TROPES[s]?.lean || PLACE_LEAN[s] || "").find(Boolean);
+    return lean || (read.time === "night" ? "night" : own);
+  }
+  /* What the card is about. The note's words count double. The mood family
+   * with the most points wins, then its strongest mood if that has 2 points
+   * (else the next family's); another mood with 60% of its points tints the
+   * sky (`second`). Up to two tropes with 2 points each; the strongest place
+   * trope sets the setting, else a theme trope's, else place words, else
+   * open hills. Time words set the time, else the mood's own. "?" leans to
+   * Curiosity, "!" to Joy, or to Rage when Rage already leads. With no mood
+   * at 2 points the card takes the mood that leads the book's other cards,
+   * or Serenity (`weak`). A note that only praises the passage makes a quiet
+   * card: for the words, or for the feeling if the note shows one or the
+   * passage leans to love, sorrow, joy or fear. */
+  function readPassage(passage, note, define, earlier) {
+    const budget = {left: 6}, c = counts();
+    const n = readNote(note, define, budget, c);
+    lookUp(c, tally(passage, 1, c), define, budget, 6, 1);
+    const pts = id => c.mood[id] || 0, said = id => (c.why.mood[id] || []).length;
+    const order = (a, b) => pts(b) - pts(a) || said(b) - said(a) || MOOD_IDS.indexOf(a) - MOOD_IDS.indexOf(b);
+    const count = re => (passage.match(re) || []).length;
+    const bang = Math.min(1.5, count(/!/g) * 0.5), asks = Math.min(1.5, count(/\?/g) * 0.75);
+    if (bang) { const lead = MOOD_IDS.filter(said).sort(order)[0] === "rage" ? "rage" : "joy"; c.mood[lead] = pts(lead) + bang; }
+    if (asks) c.mood.curiosity = pts("curiosity") + asks;
+    let mood = null;
+    const families = FAMILY_ORDER.map(f => [f, FAMILY_MOODS[f].reduce((s, id) => s + pts(id), 0)]).sort((a, b) => b[1] - a[1]);
+    for (const [f, total] of families) {
+      const top = total ? FAMILY_MOODS[f].filter(said).sort(order)[0] : null;
+      if (top && pts(top) >= 2) { mood = top; break; }
     }
-    if (n.prose) return {...base, quiet: "prose"};
-    if (p.scores[p.mood] >= 2 && p.why.length) return {...base, scene: p.mood, why: p.why};
-    return {...base, quiet: flavour};
+    const weak = !mood;
+    if (weak) mood = bookMood(earlier) || "serenity";
+    const second = weak ? null : MOOD_IDS.filter(id => id !== mood && said(id) && pts(id) >= 0.6 * pts(mood)).sort(order)[0] || null;
+    const tp = id => c.trope[id] || 0, tsaid = id => (c.why.trope[id] || []).length;
+    const tropes = TROPE_IDS.filter(id => tp(id) >= 2 && tsaid(id))
+      .sort((a, b) => tp(b) - tp(a) || tsaid(b) - tsaid(a) || TROPES[b].place - TROPES[a].place || TROPE_IDS.indexOf(a) - TROPE_IDS.indexOf(b)).slice(0, 2);
+    const setting = tropes.find(id => TROPES[id].place) || tropes.find(id => !NO_SETTING.has(id)) || mostOf(c.place) || "hills";
+    const timeWord = mostOf(c.time);
+    const read = {mood, ...(second ? {second} : {}), tropes, setting, time: timeWord || PASSAGE_MOODS[mood].time, ...(weak ? {weak: true} : {})};
+    const look = lookOf(read), lean = !weak && FEELINGS.includes(look) ? look : null;
+    const praiseOnly = !n.empty && !n.counted && (n.praise || n.feel || n.prose);
+    return {read, look, lean, why: weak ? [] : (c.why.mood[mood] || []).slice(0, 3), timeWord, quoted: n.quoted,
+      quiet: praiseOnly ? (n.prose ? "prose" : n.feel || lean ? "emotional" : "prose") : null,
+      ranked: MOOD_IDS.filter(id => said(id) && pts(id) >= 1).sort(order), scores: {mood: c.mood, trope: c.trope}, whys: c.why};
+  }
+  // The reading for another mood of the same passage (for Shuffle).
+  function readFor(r, mood) {
+    return mood === r.read.mood ? r.read : {mood, tropes: r.read.tropes, setting: r.read.setting, time: r.timeWord || PASSAGE_MOODS[mood].time};
   }
   /* The one word in the accent colour: a word the note quotes from the
    * passage; else, in a passage of up to 40 words, the one passage word that
@@ -265,60 +604,64 @@
     const pw = words(passage);
     for (const q of r.quoted) if (pw.includes(q)) return q;
     if (pw.length > 40 || !mood || quiet === "prose") return null;
-    const carriers = [...new Set(pw.filter(w => moodOf(w) === mood))];
+    const carriers = [...new Set(pw.filter(w => listsOf(w)?.lists.includes(PASSAGE_MOODS[mood])))];
     return carriers.length === 1 && carriers[0].length <= 40 ? carriers[0] : null;
   }
   /* The brief for a passage and the reader's note (`opts.note`). `shuffle`
    * 0 is the rules' own choice; each higher number is another design for the
    * same passage and note, the same every time, and never the same design
-   * twice in a row. With `opts.book` every card has the book's colours. */
+   * twice in a row. With `opts.book` every card has the book's colours;
+   * `opts.earlier` is the moods of the book's other cards. */
   function brief(text, opts = {}) {
-    const passage = tidy(text), r = {...reading(passage, opts.note || "", opts.define), book: !!opts.book}, k = Math.max(0, Math.floor(opts.shuffle || 0));
+    const passage = tidy(text), r = {...readPassage(passage, opts.note || "", opts.define, opts.earlier), book: !!opts.book};
+    const k = Math.max(0, Math.floor(opts.shuffle || 0));
     // A long passage has no room for ornaments scattered round it.
     const fit = (layout, quiet) => (passage.length > 320 && layout === "scatter" ? (quiet ? "centered" : "framed") : layout);
-    const seed = hash(passage), mood = MOODS[r.scene];
-    const first = r.quiet ? quietCard(passage, r, r.quiet, 0, 0, QUIET_LAYOUTS[0], seed, fit)
-      : mood.scene ? sceneCard(passage, r, r.scene, mood.scene.palettes[0], mood.scene.ornament, PAINTED, mood.types[0], seed, r.why)
-      : sceneCard(passage, r, r.scene, mood.palettes[0], mood.ornaments[0], fit(mood.layouts[0]), mood.types[0], seed, r.why);
+    const seed = hash(passage), look = MOODS[r.look];
+    const first = r.quiet ? quietCard(passage, r, seed, fit)
+      : look.scene ? sceneCard(passage, r, r.read, r.look, look.scene.palettes[0], look.scene.ornament, PAINTED, look.types[0], seed, r.why)
+      : sceneCard(passage, r, r.read, r.look, look.palettes[0], look.ornaments[0], fit(look.layouts[0]), look.types[0], seed, r.why);
     if (!k) return first;
     let previous = first;
     for (let i = 1; i <= k; i++) previous = another(passage, r, previous, i, fit);
     return previous;
   }
-  function sceneCard(passage, r, mood, palette, ornament, layout, type, seed, why) {
-    const accent = keyWord(passage, r, mood, null);
-    return {v: 1, mood, palette: r.book ? "book" : palette, ornament, layout, type, seed, why, ...(accent ? {accent} : {})};
+  function sceneCard(passage, r, read, look, palette, ornament, layout, type, seed, why) {
+    const accent = keyWord(passage, r, read.weak ? null : read.mood, null);
+    return {v: 1, mood: look, palette: r.book ? "book" : palette, ornament, layout, type, seed, why, read, ...(accent ? {accent} : {})};
   }
-  function quietCard(passage, r, quiet, palette, type, layout, seed, fit) {
-    const q = QUIET[quiet], mood = r.lean || "classic", accent = keyWord(passage, r, r.lean, quiet);
-    const palettes = quiet === "emotional" && (r.lean === "love" || r.lean === "joy") ? ["rose", "parchment", "dusk"] : q.palettes;
-    return {v: 1, mood, palette: r.book ? "book" : typeof palette === "number" ? palettes[palette] : palette, ornament: "bloom", layout: fit(layout, true),
-      type: typeof type === "number" ? q.types[type] : type, seed, why: [], quiet, ...(accent ? {accent} : {})};
+  function quietCard(passage, r, seed, fit) {
+    const q = QUIET[r.quiet], accent = keyWord(passage, r, r.lean ? r.read.mood : null, r.quiet);
+    const palettes = r.quiet === "emotional" && (r.lean === "love" || r.lean === "joy") ? ["rose", "parchment", "dusk"] : q.palettes;
+    return {v: 1, mood: r.lean || "classic", palette: r.book ? "book" : palettes[0], ornament: "bloom", layout: fit(QUIET_LAYOUTS[0], true),
+      type: q.types[0], seed, why: [], read: r.read, quiet: r.quiet, ...(accent ? {accent} : {})};
   }
+  // Shuffle: mostly the passage's own mood in another design, else another
+  // mood its words point to, now and then any mood. Never a quiet card.
   function another(passage, r, previous, i, fit) {
     const rnd = random(hash(passage) ^ Math.imul(i, 0x9e3779b9));
-    const own = r.scene || null;
-    const ranked = MOOD_ORDER.filter(m => m !== own && r.total[m] >= 1 && r.whys[m].length);
+    const own = r.read.mood, ranked = r.ranked.filter(m => m !== own);
     for (let tries = 0; tries < 12; tries++) {
       const x = rnd();
-      let next;
-      if (own ? x >= 0.55 && x < 0.65 : x < 0.35) {
-        const q = QUIET[r.flavour];
-        next = quietCard(passage, r, r.flavour, pick(q.palettes, rnd), pick(q.types, rnd), pick(QUIET_LAYOUTS, rnd), Math.floor(rnd() * 4294967296), fit);
-      } else {
-        const moodName = own && x < 0.55 ? own : ranked.length && x < (own ? 0.9 : 0.8) ? pick(ranked, rnd) : pick(MOOD_ORDER, rnd);
-        const mood = MOODS[moodName], why = moodName === own ? r.why : [];
-        // A mood with a scene is painted about half the time.
-        if (mood.scene && rnd() < 0.5)
-          next = sceneCard(passage, r, moodName, pick(mood.scene.palettes, rnd), mood.scene.ornament, PAINTED, pick(mood.types, rnd), Math.floor(rnd() * 4294967296), why);
-        else next = sceneCard(passage, r, moodName, pick(mood.palettes, rnd), pick(mood.ornaments, rnd), fit(pick(LAYOUTS, rnd)), pick(mood.types, rnd),
+      const mood = x < 0.55 ? own : ranked.length && x < 0.9 ? pick(ranked, rnd) : pick(MOOD_IDS, rnd);
+      const read = readFor(r, mood), lookName = lookOf(read), look = MOODS[lookName], why = mood === own ? r.why : [];
+      // A look with a scene is painted about half the time.
+      const next = look.scene && rnd() < 0.5
+        ? sceneCard(passage, r, read, lookName, pick(look.scene.palettes, rnd), look.scene.ornament, PAINTED, pick(look.types, rnd), Math.floor(rnd() * 4294967296), why)
+        : sceneCard(passage, r, read, lookName, pick(look.palettes, rnd), pick(look.ornaments, rnd), fit(pick(LAYOUTS, rnd)), pick(look.types, rnd),
           Math.floor(rnd() * 4294967296), why);
-      }
       // The book's colours stay; then the type is the third thing that can change.
       const changed = (r.book ? ["ornament", "layout", "type"] : ["palette", "ornament", "layout"]).filter(f => next[f] !== previous[f]).length;
       if (changed >= 2 || (changed === 1 && tries > 8)) return next;
     }
     return {...previous, seed: (previous.seed + 1) >>> 0};
+  }
+  // The reading in a brief: known mood and tropes, a setting and a time.
+  function validRead(x) {
+    return !!x && typeof x === "object" && !Array.isArray(x) && Object.hasOwn(PASSAGE_MOODS, x.mood) &&
+      (x.second === undefined || (Object.hasOwn(PASSAGE_MOODS, x.second) && x.second !== x.mood)) &&
+      Array.isArray(x.tropes) && x.tropes.length <= 2 && x.tropes.every(t => typeof t === "string" && Object.hasOwn(TROPES, t)) && new Set(x.tropes).size === x.tropes.length &&
+      (Object.hasOwn(TROPES, x.setting) || PLACES.includes(x.setting)) && TIMES.includes(x.time) && (x.weak === undefined || x.weak === true);
   }
   // A brief of the fixed format, from the rules or (later) an LLM.
   function valid(b) {
@@ -327,15 +670,17 @@
       ((ORNAMENT_NAMES.includes(b.ornament) && LAYOUTS.includes(b.layout)) || (SCENE_NAMES.includes(b.ornament) && b.layout === PAINTED)) &&
       Number.isSafeInteger(b.seed) && b.seed >= 0 && b.seed < 4294967296 &&
       (b.why === undefined || (Array.isArray(b.why) && b.why.length <= 5 && b.why.every(w => typeof w === "string" && w.length <= 40))) &&
+      (b.read === undefined || validRead(b.read)) &&
       (b.quiet === undefined || Object.hasOwn(QUIET, b.quiet)) && (b.accent === undefined || (typeof b.accent === "string" && /^[a-zß-ɏ]{1,40}$/.test(b.accent)));
   }
-  // What the editor says under the card: "From “moon”, “stars” · Night",
-  // "Just beautiful · the feeling".
+  // What the editor says under the card, the mood first so a narrow screen
+  // keeps it: "Defiance · from “rise”, “truth”, “die for”",
+  // "Just beautiful · the feeling", "Shuffled · Night".
   function label(b, shuffled) {
-    const name = b.quiet ? "Just beautiful" : MOODS[b.mood]?.name || "";
+    const name = b.quiet ? "Just beautiful" : PASSAGE_MOODS[b.read?.mood]?.name || MOODS[b.mood]?.name || "";
     if (shuffled) return `Shuffled · ${name}`;
     if (b.quiet) return `Just beautiful · ${b.quiet === "prose" ? "the words" : "the feeling"}`;
-    return b.why?.length ? `From ${b.why.map(w => `“${w}”`).join(", ")} · ${name}` : name;
+    return b.why?.length ? `${name} · from ${b.why.map(w => `“${w}”`).join(", ")}` : name;
   }
   // The picture's description on X (at most 1000 characters): the passage.
   function alt(text) {
@@ -1698,9 +2043,20 @@
     return accented;
   }
 
-  return {brief, score, valid, label, alt, ready, layout, draw, tidy, forms, coverColours, typesetColours, typesetTone, validColours,
+  // The reading alone, for checking and (later) the Advanced pickers.
+  function reading(text, opts = {}) {
+    const r = readPassage(tidy(text), opts.note || "", opts.define, opts.earlier);
+    return {...r.read, why: r.why, look: r.look, quiet: r.quiet, scores: r.scores, whys: r.whys};
+  }
+  const listCopy = x => (x ? {...x, words: x.words.slice()} : null);
+
+  return {brief, reading, valid, label, alt, ready, layout, draw, tidy, forms, coverColours, typesetColours, typesetTone, validColours,
     accentInk: p => accentInk(typeof p === "string" ? PALETTES[p] : p), palette: name => ({...PALETTES[name]}), QUIET: Object.keys(QUIET),
     PALETTES: Object.keys(PALETTES), ORNAMENTS: ORNAMENT_NAMES.slice(), LAYOUTS: LAYOUTS.slice(), TYPES: Object.keys(TYPES), MOODS: MOOD_ORDER.slice(),
-    SCENES: SCENE_NAMES.slice(), PAINTED, PAINTINGS: PAINTINGS.slice(),
+    SCENES: SCENE_NAMES.slice(), PAINTED, PAINTINGS: PAINTINGS.slice(), TIMES: TIMES.slice(), PLACES: PLACES.slice(),
+    FAMILIES: FAMILIES.map(f => ({id: f.id, name: f.name, moods: f.moods.map(m => m[0])})),
+    TROPE_GROUPS: TROPE_GROUPS.map(g => ({id: g.id, name: g.name, tropes: g.tropes.map(t => t[0])})),
+    mood: id => listCopy(Object.hasOwn(PASSAGE_MOODS, id) ? PASSAGE_MOODS[id] : null),
+    trope: id => listCopy(Object.hasOwn(TROPES, id) ? TROPES[id] : null),
     moodName: m => MOODS[m]?.name || ""};
 });
