@@ -17,6 +17,8 @@
 // are data; the reader scores a passage family first, then its mood, tropes,
 // setting and time. Today's scenes still draw it, chosen from the mood. Only
 // a praise-only note gets a quiet card; a passage with no mood is painted.
+// 1 Dec, after step 2: the lists grown with general words (1,700+ for the
+// moods, 2,300+ for the tropes), and a contraction is its first word.
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -54,10 +56,18 @@ check(Q.FAMILIES.length === 8 && moodIds.length === 65 && Q.TROPE_GROUPS.length 
   tropeIds.filter(id => Q.trope(id).place).length === 61 && new Set([...moodIds, ...tropeIds]).size === 173 &&
   allLists.every(x => x.words.length >= 10 && new Set(x.words).size === x.words.length) &&
   same(Q.mood('awe').words.slice(0, 10), ['vast', 'immense', 'endless', 'towering', 'majestic', 'glory', 'heavens', 'infinite', 'behold', 'horizon']) &&
-  same(Q.trope('death').words, ['death', 'die', 'dead', 'reaper', 'corpse', 'skull', 'mortal', 'scythe', 'perish', 'slain']) &&
+  same(Q.trope('death').words.slice(0, 10), ['death', 'die', 'dead', 'reaper', 'corpse', 'skull', 'mortal', 'scythe', 'perish', 'slain']) &&
   Q.mood('dread').words.includes('creepy') && Q.mood('devotion').words.includes('love'),
   'all 65 moods (8 families) and 108 tropes (12 groups, 61 places) are there, each with the design\'s ten words first; today\'s words the ten lack follow ("creepy", "love")',
   {families: Q.FAMILIES.length, moods: moodIds.length, groups: Q.TROPE_GROUPS.length, tropes: tropeIds.length});
+// The lists grown with general words (1 Dec, after step 2): every list well past its ten.
+const listSizes = {moods: moodIds.map(id => Q.mood(id).words.length), tropes: tropeIds.map(id => Q.trope(id).words.length)};
+check(Math.min(...listSizes.moods) >= 18 && Math.min(...listSizes.tropes) >= 15 && listSizes.moods.reduce((a, b) => a + b) > 1700 &&
+  listSizes.tropes.reduce((a, b) => a + b) > 2300 && R('He was furious and angry.').mood === 'rage' && R('She was nervous, so worried.').mood === 'foreboding' &&
+  R('A cozy armchair by the fire.').mood === 'contentment' && R('They cheered and clapped.').mood === 'joy' && same(R('Your heart\u2019s desire.').whys.trope.wish, ['heart desire']) &&
+  R('I can\u2019t wait, I can\u2019t wait!').mood === 'anticipation',
+  'the lists are grown with everyday feeling and scene words: every mood has 18 or more, every trope 15 or more ("furious", "nervous", "cozy", "cheered"; phrases with apostrophes too)',
+  {moods: [Math.min(...listSizes.moods), listSizes.moods.reduce((a, b) => a + b)], tropes: [Math.min(...listSizes.tropes), listSizes.tropes.reduce((a, b) => a + b)]});
 check(moodIds.every(id => Q.MOODS.includes(Q.mood(id).look) && Q.mood(id).look !== 'classic' && Q.TIMES.includes(Q.mood(id).time)) &&
   tropeIds.every(id => ['', 'sea', 'forest', 'night', 'magic'].includes(Q.trope(id).lean)),
   'every mood has its own time of day and one of today\'s painted looks to draw it; a trope\'s place may lean to sea, forest, night or magic', null);
@@ -86,6 +96,11 @@ check(R('The spiders!').whys.mood.dread[0] === 'spiders' && R('He died.').scores
   R('The wolves.').scores.trope['wild-animals'] === 1 && R('Autumn leaves.').scores.mood.heartbreak === undefined && R('Laughter.').scores.mood.joy === 1 &&
   R('Scream, scream, scream, scream.').scores.mood.dread === 2,
   'base forms are found (spiders, died, dying, wolves, laughter); "leaves" are leaves, not leaving; a word counts twice at most', null);
+check(Object.keys(R('He\u2019ll go, she\u2019ll see, I\u2019ll come, we\u2019d stay.').scores.trope).length === 0 && Object.keys(R('I\u2019ll come.').scores.mood).length === 0 &&
+  R('Harry\u2019s owl.').scores.trope['wild-animals'] === 1 && R('They\u2019re terrified, aren\u2019t they?').whys.mood.dread[0] === 'terrified' &&
+  Q.forms('angrily').includes('angry') && Q.forms('terribly').includes('terrible') && Q.forms('happiest').includes('happy') && Q.forms('happier').includes('happy'),
+  'a contraction is its first word: "he\u2019ll" isn\u2019t "hell", "she\u2019ll" isn\u2019t "shell", "I\u2019ll" isn\u2019t "ill", "we\u2019d" isn\u2019t "wed"; "angrily" is "angry", "terribly" "terrible"',
+  [R('He\u2019ll go, she\u2019ll see, I\u2019ll come, we\u2019d stay.').scores, Q.forms('angrily')]);
 check(Q.tidy('the spi­ders  moved\n\nalong') === 'the spiders moved\nalong' && same(R('Spi­ders!').whys.mood.dread, ['spiders']) &&
   same(Q.forms('spiders').slice(0, 2), ['spiders', 'spider']) && Q.forms('trembling').includes('tremble') && Q.forms('running').includes('run'),
   'a soft hyphen from the book is dropped, not made a space (spi-ders is "spiders"); base forms are tried in order', [Q.tidy('the spi­ders  moved\n\nalong'), Q.forms('spiders')]);
@@ -124,7 +139,7 @@ const viaBase = R('She beheld it', {define}), viaMeaning = R('A luminous thing',
 check(viaBase.scores.mood.awe === 1 && same(viaBase.whys.mood.awe, ['beheld']) && viaMeaning.scores.trope['night-sky'] === 0.5 && Object.keys(viaMeaning.scores.mood).length === 0,
   'a word no list knows is looked up: its dictionary base form counts as that word ("beheld" is "behold"), else each list its meanings are on gets half', [viaBase.scores, viaMeaning.scores]);
 looked.length = 0;
-R('Extraordinary unbelievable magnificent exploding preposterous incomprehensible tremendously astonishing spider', {define});
+R('Extraordinary unbelievable perpendicular exploding preposterous incomprehensible indefatigable circumference spider', {define});
 check(looked.length === 6 && looked[0] === 'incomprehensible' && !looked.includes('spider'),
   'at most 6 words are looked up, longest first; listed words and failed lookups are skipped', looked);
 const asked = {note: [], passage: []}, counting = w => { (/^note/.test(w) ? asked.note : asked.passage).push(w); return null; };
@@ -195,11 +210,11 @@ const paragraphs = fs.readdirSync(bookDir).filter(f => /content\d+\.xhtml$/.test
   .map(m => m[1].replace(/<[^>]+>/g, '').replace(/&#x([0-9a-f]+);/gi, (a, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim())
   .filter(t => t.length >= 120));
 const t0 = Date.now(), bookBriefs = paragraphs.map(t => Q.brief(t, {book: true})), bookMs = (Date.now() - t0) / paragraphs.length;
-const found = bookBriefs.filter(b => !b.read.weak).length;
-check(paragraphs.length > 1000 && bookBriefs.every(b => Q.valid(b) && b.layout === 'painted') && found >= paragraphs.length * 0.1 && new Set(bookBriefs.map(b => b.read.mood)).size >= 25 &&
+const found = bookBriefs.filter(b => !b.read.weak).length, bare = bookBriefs.filter(b => b.read.weak && !b.read.tropes.length && b.read.setting === 'hills' && b.read.time === 'dawn').length;
+check(paragraphs.length > 1000 && bookBriefs.every(b => Q.valid(b) && b.layout === 'painted') && found >= paragraphs.length * 0.17 && bare <= paragraphs.length * 0.5 && new Set(bookBriefs.map(b => b.read.mood)).size >= 25 &&
   new Set(bookBriefs.map(b => b.mood)).size >= 9 && bookMs < 5,
-  `every long paragraph of the test book gets a valid painted card; ${found} of ${paragraphs.length} find a mood of their own, the rest take the fallback (${bookMs.toFixed(2)} ms a passage)`,
-  {paragraphs: paragraphs.length, found, moods: new Set(bookBriefs.map(b => b.read.mood)).size, looks: [...new Set(bookBriefs.map(b => b.mood))], ms: bookMs});
+  `every long paragraph of the test book gets a valid painted card; ${found} of ${paragraphs.length} find a mood of their own, the rest take the fallback; ${bare} have no mood, trope, place or time at all (${bookMs.toFixed(2)} ms a passage)`,
+  {paragraphs: paragraphs.length, found, bare, moods: new Set(bookBriefs.map(b => b.read.mood)).size, looks: [...new Set(bookBriefs.map(b => b.mood))], ms: bookMs});
 const contrast = (a, b) => { const l = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }; const x = l(a), y = l(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 const accents = Q.PALETTES.map(n => { const P = Q.palette(n), c = Q.accentInk(n); return {n, c, bg: contrast(c, P.bg), bg2: contrast(c, P.bg2), ink: contrast(c, P.ink)}; });
 check(accents.every(a => a.bg >= 4.5 && a.bg2 >= 4.5 && a.ink >= 1.4),
