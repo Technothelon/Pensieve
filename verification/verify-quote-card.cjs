@@ -10,6 +10,9 @@
 // 30 Nov, step b: in the reader every card has its book's colours, from the
 // cover (or Home's typeset cover for its title), and the caption ends with
 // Pensieve's swirl.
+// 1 Dec, redesign step 1: words first. A painted card places its words, then
+// paints what is left: beside them (panel), across the top (band), or behind
+// them on a pale veil (veil); the 360-character ornament fallback is gone.
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -163,10 +166,12 @@ check(Object.entries(scenes).every(([m, b]) => b.mood === m && b.layout === 'pai
   'every mood but Classic is painted first: layout "painted" with its own scene, on a light paper of its own (or the book\'s colours)', Object.fromEntries(Object.entries(scenes).map(([m, b]) => [m, `${b.ornament}/${b.palette}`])));
 check(Q.brief(TEXTS.plain).mood === 'classic' && Q.brief(TEXTS.plain).layout !== 'painted' && Array.from({length: 40}, (_, k) => Q.brief(TEXTS.plain, {shuffle: k})).filter(b => b.mood === 'classic').every(b => b.layout !== 'painted'),
   'Classic keeps its ornaments: it is never painted', Q.brief(TEXTS.plain));
+// Words-first layout (redesign step 1, 1 Dec): no length limit on a painting any more.
 const longNight = 'The moon hung low over the castle, and the stars came out one by one above the dark lake. '.repeat(5);
-check(longNight.length > Q.PAINT_MAX && Q.brief(longNight).mood === 'night' && Q.brief(longNight).layout !== 'painted' && Q.brief(longNight).ornament === 'moon' &&
-  Array.from({length: 30}, (_, k) => Q.brief(longNight, {shuffle: k})).every(b => b.layout !== 'painted'),
-  'a passage longer than 360 characters keeps the ornament card: the words need the whole card', {length: longNight.length, first: Q.brief(longNight)});
+const longShuffles = Array.from({length: 30}, (_, k) => Q.brief(longNight, {shuffle: k}));
+check(longNight.length > 360 && Q.brief(longNight).mood === 'night' && Q.brief(longNight).layout === 'painted' && Q.brief(longNight).ornament === 'scene-night' &&
+  longShuffles.filter(b => b.layout === 'painted').length >= 6 && longShuffles.some(b => b.layout !== 'painted') && Q.PAINT_MAX === undefined && same(Q.PAINTINGS, ['panel', 'band', 'veil']),
+  'a passage longer than 360 characters is painted too (the old ornament fallback is gone), and Shuffle still reaches both kinds of card', {length: longNight.length, first: Q.brief(longNight), painted: longShuffles.filter(b => b.layout === 'painted').length});
 const nightShuffles = Array.from({length: 40}, (_, k) => Q.brief(TEXTS.night, {shuffle: k, book: true}));
 const paintedShuffles = nightShuffles.filter(b => b.layout === 'painted');
 check(paintedShuffles.length >= 8 && nightShuffles.filter(b => b.layout !== 'painted').length >= 8 && nightShuffles.some(b => b.mood === 'night' && b.layout !== 'painted') &&
@@ -358,59 +363,98 @@ const server = http.createServer((req, res) => {
     check(drawn.mark.marked && !drawn.mark.unmarked && drawn.mark.outside === 0 && drawn.mark.inside > 150 && drawn.mark.tinted > 60 &&
       drawn.mark.size === Math.round(drawn.mark.caption.size * 1.8) && drawn.mark.size >= 32 && drawn.mark.x > drawn.mark.caption.x + drawn.mark.caption.w,
       'Pensieve\'s swirl follows the caption, small, in the caption\'s colour, and nothing else on the card moves for it', drawn.mark);
-    // Painted scenes (steps c and d): every scene at every length, so every shape of card.
+    // Painted scenes (steps c and d), words first (redesign step 1, 1 Dec): every scene at every
+    // length, so every shape of card and every way of sharing it: the painting beside the words
+    // (panel), across the top (band) or behind them on a veil (veil).
     const moodOf = Object.fromEntries(Object.entries(SCENE_OF).map(([m, s]) => [s, m]));
     const painted = await page.evaluate(([colours, moodOf]) => {
       const sentence = 'The moon hung low over the castle and the stars came out above the dark lake, ';
       const texts = [sentence.slice(0, 60).trim() + '.', (sentence + sentence).slice(0, 190).trim() + '.', (sentence.repeat(4)).slice(0, 280).trim() + '.', (sentence.repeat(5)).slice(0, 355).trim() + '.',
-        Array(12).fill('The stars came out.').join('\n')];   // twelve short paragraphs: the tall card
+        Array(12).fill('The stars came out.').join('\n'),   // twelve short paragraphs
+        (sentence.repeat(7)).slice(0, 520).trim() + '.', (sentence.repeat(12)).slice(0, 900).trim() + '.'];
       const meets = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-      const cards = [], shapes = new Set(), times = [];
+      const lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+      const lumOf = (r, g, b) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      const hexLum = h => lumOf(...[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+      const cards = [], shapes = new Set(), kinds = new Set(), times = [];
       for (const scene of QuoteCard.SCENES) for (const text of texts) {
         const b = {v: 1, mood: moodOf[scene], palette: 'book', ornament: scene, layout: 'painted', type: 'storybook', seed: text.length * 7 + scene.length}, card = {text, title: 'Harry Potter and the Sorcerer’s Stone', chapter: 9, colours};
         const a = document.createElement('canvas'), z = document.createElement('canvas'), full = document.createElement('canvas');
         const t0 = performance.now(), g = QuoteCard.draw(full, b, card); full.getContext('2d').getImageData(0, 0, 1, 1); times.push(Math.round(performance.now() - t0));
-        QuoteCard.draw(a, b, card, {words: false}); QuoteCard.draw(z, b, card, {words: false, ornaments: false});
-        shapes.add(g.shape);
-        const P = g.panel, R = {x: P.x0 - 30, y: P.y0 - 30, w: P.w + 60, h: P.h + 60}, k = g.keep[0];
-        const da = a.getContext('2d').getImageData(0, 0, g.width, g.height).data, dz = z.getContext('2d').getImageData(0, 0, g.width, g.height).data;
-        let inKeep = 0, outside = 0, inPanel = 0, panelPx = 0; const sum = [0, 0, 0];
+        const ga = QuoteCard.draw(a, b, card, {words: false}); QuoteCard.draw(z, b, card, {words: false, ornaments: false});
+        // The same card without its veil: the painting as it is under the words.
+        const nv = document.createElement('canvas'); QuoteCard.draw(nv, b, card, {words: false, veil: false});
+        shapes.add(g.shape); kinds.add(g.paint);
+        const P = g.panel, R = {x: P.x0 - 30, y: P.y0 - 30, w: P.w + 60, h: P.h + 60}, k = g.keep[0], V = ga.veil;
+        const da = a.getContext('2d').getImageData(0, 0, g.width, g.height).data, dz = z.getContext('2d').getImageData(0, 0, g.width, g.height).data, dn = nv.getContext('2d').getImageData(0, 0, g.width, g.height).data;
+        let inKeep = 0, outside = 0, inPanel = 0, panelPx = 0, keepPx = 0, keepD = 0, keepBare = 0; const sum = [0, 0, 0], keepLum = [];
         for (let y = 0; y < g.height; y++) for (let x = 0; x < g.width; x++) {
           const i = (y * g.width + x) * 4, d = Math.abs(da[i] - dz[i]) + Math.abs(da[i + 1] - dz[i + 1]) + Math.abs(da[i + 2] - dz[i + 2]);
+          const dv = Math.abs(dn[i] - dz[i]) + Math.abs(dn[i + 1] - dz[i + 1]) + Math.abs(dn[i + 2] - dz[i + 2]);
           const inR = x >= R.x && x < R.x + R.w && y >= R.y && y < R.y + R.h, inP = x >= P.x0 && x < P.x1 && y >= P.y0 && y < P.y1;
-          if (inP) panelPx++;
-          if (d > 6 && x >= k.x && x < k.x + k.w && y >= k.y && y < k.y + k.h) inKeep++;
+          const inK = x >= k.x && x < k.x + k.w && y >= k.y && y < k.y + k.h;
+          if (inK) { keepPx++; keepD += d; keepBare += dv; if ((x + y) % 3 === 0) keepLum.push(lumOf(da[i], da[i + 1], da[i + 2])); }
+          if (d > 6 && inK) inKeep++;
           if (d > 6 && !inR) outside++;
-          if (inP && d > 24) { inPanel++; sum[0] += da[i]; sum[1] += da[i + 1]; sum[2] += da[i + 2]; }
+          // How much of its area the painting covers, and in what colours: the painting itself, without a veil.
+          if (inP) { panelPx++; if (dv > 24) { inPanel++; sum[0] += dn[i]; sum[1] += dn[i + 1]; sum[2] += dn[i + 2]; } }
         }
+        // Over a veil: the darkest of the paper behind the words still gives the ink 4.5 : 1, and the painting shows there at a fraction of its strength.
+        keepLum.sort((p, q) => p - q);
+        const dark = keepLum[Math.floor(keepLum.length * 0.05)] ?? 1, ink = hexLum(g.colours.ink), contrast = (Math.max(dark, ink) + 0.05) / (Math.min(dark, ink) + 0.05);
         const words = g.lines.every(l => l.x >= g.box.x - 0.5 && l.x + l.w <= g.box.x + g.box.w + 0.5) && g.text.y >= g.box.y - 0.5 &&
-          g.caption.y + g.caption.size * 1.3 <= g.box.y + g.box.h + 0.5 && g.marked && g.mark.x >= g.caption.x + g.caption.w && g.lines.map(l => l.text).join(' ') === text.replace(/\n/g, ' ');
-        cards.push({scene, len: text.length, shape: g.shape, size: g.size, painted: g.painted && g.textured && g.ornaments === 1, words, clear: !meets(R, k) && inKeep === 0, outside,
+          g.caption.y + g.caption.size * 1.3 <= g.box.y + g.box.h + 0.5 && g.marked && g.mark.x >= g.caption.x + g.caption.w && g.lines.map(l => l.text).join(' ') === text.replace(/\n/g, ' ') && !g.truncated;
+        const where = g.paint === 'panel' ? g.shape === 'wide' && P.x0 >= g.box.x + g.box.w && g.size >= 44
+          : g.paint === 'band' ? P.y1 < g.box.y && P.x0 < g.box.x && P.x1 > g.box.x + g.box.w && g.size >= 40
+          : g.paint === 'veil' && !!V && V.x0 <= k.x && V.y0 <= k.y && V.x1 >= k.x + k.w && V.y1 >= k.y + k.h && V.y0 >= g.height * 0.2 && P.w >= g.width * 0.88 && P.h >= g.height * 0.88;
+        const faint = keepD / Math.max(1, keepBare), clear = g.paint === 'veil' ? contrast >= 4.5 && faint <= 0.3 : !meets(R, k) && inKeep === 0;
+        cards.push({scene, len: text.length, paint: g.paint, shape: g.shape, size: g.size, painted: g.painted && g.textured && g.ornaments === 1, words, where, clear, outside,
+          contrast: +contrast.toFixed(1), faint: +faint.toFixed(2),
           cover: +(inPanel / panelPx).toFixed(2), mean: sum.map(v => Math.round(v / Math.max(1, inPanel)))});
       }
       // The same brief paints the same picture; another seed, another picture.
       const b = {v: 1, mood: 'sea', palette: 'book', ornament: 'scene-sea', layout: 'painted', type: 'classic', seed: 42}, card = {text: texts[0], title: 'A Book', chapter: 1, colours};
-      const url = brief => { const c = document.createElement('canvas'); QuoteCard.draw(c, brief, card); return c.toDataURL(); };
+      const url = (brief, c2 = card) => { const c = document.createElement('canvas'); QuoteCard.draw(c, brief, c2); return c.toDataURL(); };
+      const veilCard = {...card, text: texts[5]};
       // A dark palette gives way to the scene's own light paper; ornament cards stay untextured.
       const dark = document.createElement('canvas'), gd = QuoteCard.draw(dark, {...b, mood: 'night', ornament: 'scene-night', palette: 'midnight'}, {...card, colours: undefined});
       const corner = [...dark.getContext('2d').getImageData(4, 4, 1, 1).data].slice(0, 3);
       const plain = QuoteCard.draw(document.createElement('canvas'), {...b, ornament: 'moon', layout: 'scatter'}, card);
-      return {cards, shapes: [...shapes], times, same: url(b) === url(b), differs: url(b) !== url({...b, seed: 43}), darkColours: gd.colours, corner, plainTextured: plain.textured, plainPainted: plain.painted};
+      return {cards, shapes: [...shapes], kinds: [...kinds], times, same: url(b) === url(b) && url(b, veilCard) === url(b, veilCard), differs: url(b) !== url({...b, seed: 43}) && url(b, veilCard) !== url({...b, seed: 43}, veilCard),
+        darkColours: gd.colours, corner, plainTextured: plain.textured, plainPainted: plain.painted};
     }, [books.hp.colours, moodOf]);
-    const paintedReport = painted.cards.map(c => `${c.scene} ${c.len} ${c.shape} ${c.size}px cover ${c.cover} out ${c.outside}${c.clear ? '' : ' NOT CLEAR'}${c.words ? '' : ' WORDS'}`);
-    check(painted.cards.every(c => c.painted && c.words) && same(painted.shapes.sort(), ['square', 'tall', 'wide']),
-      'every scene paints at every length, in all three shapes of card, the words whole in their column (beside the painting) or below it, the swirl after the caption', paintedReport);
+    const paintedReport = painted.cards.map(c => `${c.scene} ${c.len} ${c.paint} ${c.shape} ${c.size}px cover ${c.cover} out ${c.outside}${c.paint === 'veil' ? ` contrast ${c.contrast} faint ${c.faint}` : ''}${c.clear ? '' : ' NOT CLEAR'}${c.words ? '' : ' WORDS'}${c.where ? '' : ' WHERE'}`);
+    check(painted.cards.every(c => c.painted && c.words) && same(painted.shapes.sort(), ['square', 'tall', 'wide']) && same(painted.kinds.sort(), ['band', 'panel', 'veil']),
+      'every scene paints at every length up to 900 characters, never cut short, in all three shapes of card and all three ways of sharing it, the words whole in their frame, the swirl after the caption', paintedReport);
+    check(painted.cards.every(c => c.where),
+      'the painting goes beside the words on the wide card (words at 44 px or more), across the top above them (40 px or more), or across the whole card behind a veil that covers the words but leaves the top fifth of the painting clear', paintedReport);
     check(painted.cards.every(c => c.clear && c.outside === 0),
-      'the painting stays in its panel (its ragged edge included) and never comes near the words: a card without its words is its bare paper all round them', paintedReport);
+      'the painting stays in its area (its ragged edge included); beside or above the words it never comes near them, and behind the words a veil leaves it at under a third of its strength, the ink still 4.5 : 1 on the darkest paper there', paintedReport);
     check(painted.cards.every(c => c.cover >= 0.5),
-      'the panel is painted: at least half of it carries paint', paintedReport);
+      'the painting\'s area is painted: at least half of it carries paint', paintedReport);
     const meanOf = s => painted.cards.filter(c => c.scene === s && c.shape === 'wide').map(c => c.mean)[0];
     check(painted.cards.filter(c => c.scene !== 'scene-forest').every(c => c.mean[2] >= c.mean[0] + 10),
       'the paintings are in the book\'s paints: all of Harry Potter\'s but the forest are blue-green, whatever their scene\'s own paints', Object.fromEntries(Q.SCENES.map(s => [s, meanOf(s)])));
     check(painted.same && painted.differs && same(painted.darkColours, Q.palette('dusk')) && painted.corner.every(v => v > 180) && !painted.plainTextured && !painted.plainPainted,
-      'a brief always paints the same picture; on a dark palette the scene gets its own light paper; ornament cards are not painted or textured', {corner: painted.corner, dark: painted.darkColours.bg});
+      'a brief always paints the same picture (veils too); on a dark palette the scene gets its own light paper; ornament cards are not painted or textured', {corner: painted.corner, dark: painted.darkColours.bg});
     const sorted = painted.times.slice().sort((a, b) => a - b), median = sorted[Math.floor(sorted.length / 2)];
     check(median < 300 && sorted.at(-1) < 600, `a painted card takes ${median} ms on this computer (median of ${sorted.length}; slowest ${sorted.at(-1)} ms); the phone is timed separately`, painted.times);
+    // Which way a passage is painted, as it grows: the words come first, the painting takes what is left.
+    const ladder = await page.evaluate(() => {
+      const sentence = 'Harry had never even imagined such a strange and splendid place, lit by floating candles. ';
+      const b = {v: 1, mood: 'night', palette: 'dusk', ornament: 'scene-night', layout: 'painted', type: 'storybook', seed: 9}, ctx = document.createElement('canvas').getContext('2d');
+      const at = n => { const text = sentence.repeat(40).slice(0, n).trim(), g = QuoteCard.layout(ctx, b, {text, title: 'Harry Potter and the Sorcerer’s Stone', chapter: 7}); return {n: text.length, paint: g.paint, shape: g.shape, size: g.size, truncated: g.truncated, last: g.lines.at(-1).text.slice(-6)}; };
+      const steps = []; for (let n = 40; n <= 1200; n += 40) steps.push(at(n));
+      return {steps, huge: at(3200)};
+    });
+    const order = ['panel', 'band', 'veil'], ranks = ladder.steps.map(s => order.indexOf(s.paint));
+    const firstOf = kind => ladder.steps.find(s => s.paint === kind)?.n;
+    check(ranks.every((r, i) => r >= 0 && (!i || r >= ranks[i - 1])) && firstOf('band') > 120 && firstOf('band') <= 240 && firstOf('veil') > 360 && firstOf('veil') <= 640 &&
+      ladder.steps.every(s => !s.truncated && (s.paint === 'panel' ? s.size >= 44 : s.paint === 'band' ? s.size >= 40 : s.size >= 30)) &&
+      ladder.steps.filter(s => s.n <= 600).every(s => s.size >= 40) && ladder.steps.every((s, i) => !i || s.size <= ladder.steps[i - 1].size || s.paint !== ladder.steps[i - 1].paint || s.shape !== ladder.steps[i - 1].shape),
+      `as a passage grows it goes panel → band → veil, never back (the band from ${firstOf('band')} characters, the veil from ${firstOf('veil')}); nothing up to 1200 characters is cut short, up to 600 the words stay at 40 px or more, and a longer passage never gets larger words on the same card painted the same way`, ladder.steps.map(s => `${s.n} ${s.paint} ${s.shape} ${s.size}`));
+    check(ladder.huge.paint === 'veil' && ladder.huge.shape === 'tall' && ladder.huge.size === 30 && ladder.huge.truncated && ladder.huge.last.endsWith('…'),
+      'a painted passage too long for any card goes on the tall card behind a veil, cut short with “…”', ladder.huge);
     // A sheet of cards in their books' colours, for the record.
     const bookSheet = await page.evaluate(books => {
       const samples = [['The moon hung low over the castle, and the stars came out one by one.', ''], ['The garden was green and full of flowers and old oak trees.', ''],

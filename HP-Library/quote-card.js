@@ -15,11 +15,14 @@
  * has the book's own colours (`palette: "book"`): paper, ink and paints
  * taken from its cover (coverColours), or, for a book without one, from the
  * typeset cover Home draws for its title (typesetColours). Shuffle never
- * changes them. Every mood but Classic has a watercolour scene, painted
- * beside or above the words (layout "painted", ornament "scene-…"): night,
- * forest, sea, a summer sun (Warm), roses (Love), the northern lights
- * (Magic), a storm (Dread), balloons (Joy), rain (Blue) and a path into the
- * hills (Wonder). Quiet cards get two colours bleeding into each other (see
+ * changes them. Every mood but Classic has a watercolour scene (layout
+ * "painted", ornament "scene-…"): night, forest, sea, a summer sun (Warm),
+ * roses (Love), the northern lights (Magic), a storm (Dread), balloons
+ * (Joy), rain (Blue) and a path into the hills (Wonder). A painted card
+ * places its words first and paints what room is left: beside the words
+ * while they fit there at a good size (the panel), else across the top
+ * (the band), else over the whole card with a pale veil behind the words
+ * (the veil). Quiet cards get two colours bleeding into each other (see
  * "the painter").
  * The caption ends with Pensieve's swirl, in the caption's colour.
  * Everything is drawn here on a canvas, with the reader's own fonts
@@ -101,7 +104,6 @@
   // The painted scenes, each only with the "painted" layout (and it only with them).
   const SCENE_NAMES = MOOD_ORDER.filter(m => MOODS[m].scene).map(m => MOODS[m].scene.ornament);
   const PAINTED = "painted";
-  const PAINT_MAX = 360;   // a longer passage needs the whole card for its words
   // Quiet cards: "just beautiful", for the feeling or for the words.
   const QUIET = {
     emotional: {palettes: ["parchment", "rose", "dusk"], types: ["storybook", "classic"]},
@@ -276,7 +278,7 @@
     const fit = (layout, quiet) => (passage.length > 320 && layout === "scatter" ? (quiet ? "centered" : "framed") : layout);
     const seed = hash(passage), mood = MOODS[r.scene];
     const first = r.quiet ? quietCard(passage, r, r.quiet, 0, 0, QUIET_LAYOUTS[0], seed, fit)
-      : mood.scene && passage.length <= PAINT_MAX ? sceneCard(passage, r, r.scene, mood.scene.palettes[0], mood.scene.ornament, PAINTED, mood.types[0], seed, r.why)
+      : mood.scene ? sceneCard(passage, r, r.scene, mood.scene.palettes[0], mood.scene.ornament, PAINTED, mood.types[0], seed, r.why)
       : sceneCard(passage, r, r.scene, mood.palettes[0], mood.ornaments[0], fit(mood.layouts[0]), mood.types[0], seed, r.why);
     if (!k) return first;
     let previous = first;
@@ -307,7 +309,7 @@
         const moodName = own && x < 0.55 ? own : ranked.length && x < (own ? 0.9 : 0.8) ? pick(ranked, rnd) : pick(MOOD_ORDER, rnd);
         const mood = MOODS[moodName], why = moodName === own ? r.why : [];
         // A mood with a scene is painted about half the time.
-        if (mood.scene && passage.length <= PAINT_MAX && rnd() < 0.5)
+        if (mood.scene && rnd() < 0.5)
           next = sceneCard(passage, r, moodName, pick(mood.scene.palettes, rnd), mood.scene.ornament, PAINTED, pick(mood.types, rnd), Math.floor(rnd() * 4294967296), why);
         else next = sceneCard(passage, r, moodName, pick(mood.palettes, rnd), pick(mood.ornaments, rnd), fit(pick(LAYOUTS, rnd)), pick(mood.types, rnd),
           Math.floor(rnd() * 4294967296), why);
@@ -362,15 +364,32 @@
   const SHAPES = [{name: "wide", w: 1200, h: 675, max: 80}, {name: "square", w: 1080, h: 1080, max: 72}, {name: "tall", w: 1080, h: 1350, max: 68}];
   const MIN_SIZE = 30;
   function frameOf(layout, W, H, ornament) {
-    // Painted: the words beside the painting on the wide card, below it on the others.
-    if (layout === PAINTED) return W > H ? {x: Math.round(W * 0.085), y: Math.round(H * 0.1), w: Math.round(W * 0.4), h: Math.round(H * 0.8)}
-      : {x: Math.round(W * 0.1), y: Math.round(H * (W === H ? 0.52 : 0.48)), w: Math.round(W * 0.8), h: Math.round(H * (W === H ? 0.41 : 0.45))};
     const side = Math.round(W * (layout === "framed" ? 0.13 : layout === "scatter" ? 0.12 : 0.1));
     const top = Math.round(H * (layout === "band" ? 0.19 : layout === "centered" ? 0.2 : 0.14));
     const bottom = Math.round(H * (layout === "band" ? 0.19 : 0.13));
     // A bloom needs the right-hand quarter of the card: the words keep left of it.
     if (ornament === "bloom") return {x: Math.round(W * 0.1), y: top, w: Math.round(W * 0.64), h: H - top - bottom};
     return {x: side, y: top, w: W - 2 * side, h: H - top - bottom};
+  }
+  /* A painted card: where the painting goes (`panel`, {x0, y0, x1, y1, w, h})
+   * and where the words go (`box`), for each way of sharing the card.
+   *   panel: the painting right of the words (the wide card only);
+   *   band:  the painting across the top, the words across the full width below;
+   *   veil:  the painting fills the card, the words over a pale veil. */
+  const PAINTINGS = ["panel", "band", "veil"];
+  const PANEL_LEAST = 44, BAND_LEAST = 40;   // the smallest type for the words beside or under a painting
+  function paintFrame(kind, W, H, roomy) {
+    const m = Math.round(Math.min(W, H) * 0.05), wide = W > H, square = W === H;
+    const area = (x0, y0, x1, y1) => ({x0, y0, x1, y1, w: x1 - x0, h: y1 - y0});
+    const box = (x, y, w, h) => ({x: Math.round(W * x), y: Math.round(H * y), w: Math.round(W * w), h: Math.round(H * h)});
+    if (kind === "panel") return {panel: area(Math.round(W * 0.545), m, W - m, H - m), box: box(0.085, 0.1, 0.4, 0.8)};
+    if (kind === "band") return {panel: area(m, m, W - m, Math.round(H * (square ? 0.46 : 0.42))),
+      box: wide ? box(0.085, 0.51, 0.83, 0.43) : square ? box(0.1, 0.52, 0.8, 0.41) : box(0.1, 0.48, 0.8, 0.45)};
+    // The veil's words keep to the lower part and the middle, so the top of the
+    // painting shows whole and the rest round them; only a passage that fits
+    // nowhere else takes nearly all of the card (`roomy`).
+    const frame = roomy ? (wide ? box(0.1, 0.12, 0.8, 0.76) : box(0.12, 0.1, 0.76, 0.8)) : wide ? box(0.12, 0.3, 0.76, 0.6) : square ? box(0.13, 0.3, 0.74, 0.6) : box(0.13, 0.28, 0.74, 0.64);
+    return {panel: area(m, m, W - m, H - m), box: frame};
   }
   function wrap(ctx, text, width) {
     const lines = [];
@@ -418,8 +437,8 @@
   }
   function layout(ctx, b, card) {
     const type = TYPES[b.type], passage = tidy(card.text);
-    const attempt = (shape, size) => {
-      const box = frameOf(b.layout, shape.w, shape.h, b.ornament);
+    const attempt = (shape, size, paint, roomy) => {
+      const pf = paint ? paintFrame(paint, shape.w, shape.h, roomy) : null, box = pf ? pf.box : frameOf(b.layout, shape.w, shape.h, b.ornament);
       ctx.font = font(type.text, size);
       if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
       const lines = wrap(ctx, passage, box.w), lh = Math.round(size * 1.38);
@@ -427,26 +446,41 @@
       const caption = fitCaption(ctx, type, card, box.w - markOf(capSize).room, capSize);   // the swirl follows the caption
       const gap = Math.round(size * 0.95) + 4, capH = Math.round(caption.size * 1.4);   // room for the swirl, which stands a little below the letters
       const quote = b.layout === "centered" ? Math.round(size * 1.1) : 0;
-      return {shape, box, size, lines, lh, caption, gap, capH, quote, height: quote + lines.length * lh + gap + capH};
+      return {shape, box, size, lines, lh, caption, gap, capH, quote, height: quote + lines.length * lh + gap + capH, paint: paint || null, panel: pf ? pf.panel : null};
     };
-    // Beside a painting the words are set a little smaller, so the picture
-    // leads; rather than very small type a passage moves to a squarer card.
-    const most = shape => (b.layout === PAINTED ? Math.round(shape.max * 0.375) * 2 : shape.max);
-    const least = shape => (b.layout === PAINTED && shape.name !== "tall" ? 36 : MIN_SIZE);
-    for (const shape of SHAPES)
-      for (let size = most(shape); size >= least(shape); size -= 2) { const a = attempt(shape, size); if (a.height <= a.box.h) return place(ctx, b, a, false); }
+    const fits = a => a.height <= a.box.h;
     // Too long for any card: the tall card at the smallest size, the passage cut short with "…".
-    const a = attempt(SHAPES[2], MIN_SIZE);
-    ctx.font = font(type.text, MIN_SIZE);
-    const room = Math.max(1, Math.floor((a.box.h - a.quote - a.gap - a.capH) / a.lh));
-    if (a.lines.length > room) {
-      const lines = a.lines.slice(0, room);
-      let last = lines[room - 1];
-      while (last.length > 1 && ctx.measureText(last + "…").width > a.box.w) last = last.replace(/\s*\S+$/, "") || last.slice(0, -1);
-      lines[room - 1] = last.replace(/[\s,;:.—-]+$/, "") + "…";
-      a.lines = lines; a.height = a.quote + lines.length * a.lh + a.gap + a.capH;
+    const cut = a => {
+      ctx.font = font(type.text, MIN_SIZE);
+      const room = Math.max(1, Math.floor((a.box.h - a.quote - a.gap - a.capH) / a.lh));
+      if (a.lines.length > room) {
+        const lines = a.lines.slice(0, room);
+        let last = lines[room - 1];
+        while (last.length > 1 && ctx.measureText(last + "…").width > a.box.w) last = last.replace(/\s*\S+$/, "") || last.slice(0, -1);
+        lines[room - 1] = last.replace(/[\s,;:.—-]+$/, "") + "…";
+        a.lines = lines; a.height = a.quote + lines.length * a.lh + a.gap + a.capH;
+      }
+      return a;
+    };
+    if (b.layout === PAINTED) {
+      // The words come first. Near a painting they are set a little smaller,
+      // so the picture leads, but never below a good size: beside the
+      // painting on the wide card, else under a band of it on any card.
+      const most = shape => Math.round(shape.max * 0.375) * 2;
+      for (const [paint, least, shapes] of [["panel", PANEL_LEAST, SHAPES.slice(0, 1)], ["band", BAND_LEAST, SHAPES]])
+        for (const shape of shapes)
+          for (let size = most(shape); size >= least; size -= 2) { const a = attempt(shape, size, paint); if (fits(a)) return place(ctx, b, a, false); }
+      // A long passage: the painting fills the card behind a veil, the words
+      // as large as any shape of card allows.
+      for (const roomy of [false, true])   // the roomy veil only once the words are at their smallest
+        for (let size = roomy ? MIN_SIZE : Math.max(...SHAPES.map(most)); size >= MIN_SIZE; size -= 2)
+          for (const shape of SHAPES) if (size <= most(shape)) { const a = attempt(shape, size, "veil", roomy); if (fits(a)) return place(ctx, b, a, false); }
+      return place(ctx, b, cut(attempt(SHAPES[2], MIN_SIZE, "veil", true)), true);
     }
-    return place(ctx, b, a, true);
+    // Rather than very small type a passage moves to a squarer card.
+    for (const shape of SHAPES)
+      for (let size = shape.max; size >= MIN_SIZE; size -= 2) { const a = attempt(shape, size); if (fits(a)) return place(ctx, b, a, false); }
+    return place(ctx, b, cut(attempt(SHAPES[2], MIN_SIZE)), true);
   }
   // The swirl after the caption: nearly twice as tall as its letters, a little apart.
   function markOf(capSize) {
@@ -461,16 +495,18 @@
     const top = Math.round(a.box.y + (a.box.h - a.height) / 2) + a.quote;
     const widths = a.lines.map(l => ctx.measureText(l).width);
     const textW = Math.max(0, ...widths);
-    const lines = a.lines.map((text, i) => ({text, w: widths[i], x: left ? a.box.x : a.box.x + (a.box.w - widths[i]) / 2, y: top + i * a.lh}));
     setCaption(ctx, type, a.caption.size);
-    const capW = ctx.measureText(a.caption.text).width, mk = markOf(a.caption.size), rowW = capW + mk.room;
-    const capY = top + a.lines.length * a.lh + a.gap, capX = left ? a.box.x : a.box.x + (a.box.w - rowW) / 2;
+    const capW = ctx.measureText(a.caption.text).width, mk = markOf(a.caption.size), rowW = capW + mk.room, blockW = Math.max(textW, rowW);
+    // Flush-left words start at the frame's edge; over a veil the block of them sits in the middle.
+    const x0 = a.paint === "veil" ? Math.round(a.box.x + (a.box.w - blockW) / 2) : a.box.x;
+    const lines = a.lines.map((text, i) => ({text, w: widths[i], x: left ? x0 : a.box.x + (a.box.w - widths[i]) / 2, y: top + i * a.lh}));
+    const capY = top + a.lines.length * a.lh + a.gap, capX = left ? x0 : a.box.x + (a.box.w - rowW) / 2;
     const caption = {text: a.caption.text, size: a.caption.size, w: capW, x: capX, y: capY};
     const mark = {x: capX + capW + mk.gap, y: capY + a.caption.size * 0.5 - mk.size / 2, size: mk.size};
-    const blockX = left ? a.box.x : a.box.x + (a.box.w - Math.max(textW, rowW)) / 2;
+    const blockX = left ? x0 : a.box.x + (a.box.w - blockW) / 2;
     return {width: a.shape.w, height: a.shape.h, shape: a.shape.name, size: a.size, lineHeight: a.lh, lines, caption, mark, truncated, box: a.box,
-      text: {x: left ? a.box.x : a.box.x + (a.box.w - textW) / 2, y: top, w: textW, h: a.lines.length * a.lh},
-      block: {x: blockX, y: top - a.quote, w: Math.max(textW, rowW), h: a.height}, quote: a.quote};
+      text: {x: left ? x0 : a.box.x + (a.box.w - textW) / 2, y: top, w: textW, h: a.lines.length * a.lh},
+      block: {x: blockX, y: top - a.quote, w: blockW, h: a.height}, quote: a.quote, paint: a.paint, panel: a.panel};
   }
 
   /* ---------- motifs: each drawn round the origin, about `s` across ---------- */
@@ -1495,12 +1531,6 @@
   }
   const SCENE_PAINTERS = {"scene-night": nightScene, "scene-forest": forestScene, "scene-sea": seaScene, "scene-warm": warmScene, "scene-love": loveScene,
     "scene-magic": magicScene, "scene-dread": dreadScene, "scene-joy": joyScene, "scene-rain": rainScene, "scene-wonder": wonderScene};
-  // Where the painting goes: right of the words on the wide card, above them on the others.
-  function panelOf(W, H) {
-    const m = Math.round(Math.min(W, H) * 0.05);
-    const B = W > H ? {x0: Math.round(W * 0.545), y0: m, x1: W - m, y1: H - m} : {x0: m, y0: m, x1: W - m, y1: Math.round(H * (W === H ? 0.46 : 0.42))};
-    return {...B, w: B.x1 - B.x0, h: B.y1 - B.y0};
-  }
   // The scene, its edges left ragged as a wash leaves them, glazed onto the card.
   function paintScene(ctx, b, P, B, rnd) {
     const pad = 30, R = {x: B.x0 - pad, y: B.y0 - pad, w: B.w + 2 * pad, h: B.h + 2 * pad};
@@ -1513,6 +1543,25 @@
     glaze(S, M, "destination-in");
     ctx.save(); ctx.globalCompositeOperation = "multiply"; ctx.drawImage(S.c, R.x, R.y); ctx.restore();
     return R;
+  }
+  /* Over a painting that fills the card, a wash of the paper itself behind
+   * the words: about four fifths opaque, so the painting shows through faintly,
+   * its edge soft and a little ragged, well clear of the words. */
+  const VEIL = 0.84;
+  function paperVeil(ctx, block, B, W, H, P, rnd) {
+    const p = Math.round(Math.min(W, H) * 0.07);   // and never past the painting's own edge
+    const V = {x0: Math.max(B.x0, block.x - p), y0: Math.max(B.y0, block.y - p), x1: Math.min(B.x1, block.x + block.w + p), y1: Math.min(B.y1, block.y + block.h + p)};
+    const R = {x: V.x0 - 24, y: V.y0 - 24, w: V.x1 - V.x0 + 48, h: V.y1 - V.y0 + 48};
+    R.w += R.w % 2; R.h += R.h % 2;
+    const L = layerOver(R, WASH), cx = (V.x0 + V.x1) / 2, cy = (V.y0 + V.y1) / 2;
+    wetWash(L.x, [[V.x0, V.y0, 0.04], [cx, V.y0, 0.03], [V.x1, V.y0, 0.04], [V.x1, cy, 0.03], [V.x1, V.y1, 0.04], [cx, V.y1, 0.03], [V.x0, V.y1, 0.04], [V.x0, cy, 0.03]],
+      "#000", {rnd, layers: 24, alpha: 0.14, d1: 2, d2: 3});
+    // The paper's own colours, as the background lays them (bg into bg2), where the wash went.
+    const g = L.x.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, P.bg); g.addColorStop(1, P.bg2);
+    L.x.save(); L.x.globalCompositeOperation = "source-in"; L.x.fillStyle = g; L.x.fillRect(R.x, R.y, R.w, R.h); L.x.restore();
+    ctx.save(); ctx.globalAlpha = VEIL; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; ctx.drawImage(L.c, R.x, R.y, R.w, R.h); ctx.restore();
+    return {...V, w: V.x1 - V.x0, h: V.y1 - V.y0};
   }
   function background(ctx, W, H, P, rnd) {
     const g = ctx.createLinearGradient(0, 0, W, H);
@@ -1528,7 +1577,7 @@
   /* Draws the card for `card` ({text, title, chapter, colours}) on `canvas`,
    * sizing the canvas to the card; `colours` are the book's, for a "book"
    * brief. Returns where everything went. For checking, `opts.words`,
-   * `opts.ornaments` or `opts.mark` false leaves those out. */
+   * `opts.ornaments`, `opts.mark` or `opts.veil` false leaves those out. */
   function draw(canvas, b, card, opts = {}) {
     if (!valid(b)) b = brief(card.text);
     const ctx = canvas.getContext("2d"), painted = b.layout === PAINTED, type = TYPES[b.type], orn = ORNAMENTS[b.ornament];
@@ -1541,10 +1590,12 @@
     background(ctx, W, H, P, rnd);
     const pad = m * 0.035;
     const keep = [{x: geo.block.x - pad, y: geo.block.y - pad, w: geo.block.w + 2 * pad, h: geo.block.h + 2 * pad}];
-    let ornaments = 0, panel = null;
+    let ornaments = 0, panel = null, veil = null;
     if (opts.ornaments !== false) {
-      if (painted) { panel = panelOf(W, H); paintScene(ctx, b, P, panel, rnd); ornaments = 1; }
-      else ornaments = decorate(ctx, W, H, b, P, orn, keep, rnd, m);
+      if (painted) {
+        panel = geo.panel; paintScene(ctx, b, P, panel, rnd); ornaments = 1;
+        if (geo.paint === "veil" && opts.veil !== false) veil = paperVeil(ctx, geo.block, panel, W, H, P, rnd);
+      } else ornaments = decorate(ctx, W, H, b, P, orn, keep, rnd, m);
     }
     let accented = 0, marked = false;
     if (opts.words !== false) accented = lettering(ctx, W, b, P, type, geo);
@@ -1558,7 +1609,7 @@
     // A watercolour card is on textured paper, words and all.
     const textured = painted || !!orn?.bloom;
     if (textured) { ctx.save(); ctx.globalCompositeOperation = "multiply"; ctx.drawImage(paperFor(W, H), 0, 0, W, H); ctx.restore(); }
-    return {...geo, ornaments, accented, marked, colours: {...P}, brief: b, keep, painted, panel, textured};
+    return {...geo, ornaments, accented, marked, colours: {...P}, brief: b, keep, painted, panel, veil, textured};
   }
   function decorate(ctx, W, H, b, P, orn, keep, rnd, m) {
     let ornaments = 0;
@@ -1650,6 +1701,6 @@
   return {brief, score, valid, label, alt, ready, layout, draw, tidy, forms, coverColours, typesetColours, typesetTone, validColours,
     accentInk: p => accentInk(typeof p === "string" ? PALETTES[p] : p), palette: name => ({...PALETTES[name]}), QUIET: Object.keys(QUIET),
     PALETTES: Object.keys(PALETTES), ORNAMENTS: ORNAMENT_NAMES.slice(), LAYOUTS: LAYOUTS.slice(), TYPES: Object.keys(TYPES), MOODS: MOOD_ORDER.slice(),
-    SCENES: SCENE_NAMES.slice(), PAINTED, PAINT_MAX,
+    SCENES: SCENE_NAMES.slice(), PAINTED, PAINTINGS: PAINTINGS.slice(),
     moodName: m => MOODS[m]?.name || ""};
 });
