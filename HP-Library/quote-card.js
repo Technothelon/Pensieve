@@ -15,9 +15,12 @@
  * has the book's own colours (`palette: "book"`): paper, ink and paints
  * taken from its cover (coverColours), or, for a book without one, from the
  * typeset cover Home draws for its title (typesetColours). Shuffle never
- * changes them. Night, Green and Sea passages get a watercolour scene
- * painted beside or above the words (layout "painted", ornament "scene-…"),
- * and quiet cards two colours bleeding into each other (see "the painter").
+ * changes them. Every mood but Classic has a watercolour scene, painted
+ * beside or above the words (layout "painted", ornament "scene-…"): night,
+ * forest, sea, a summer sun (Warm), roses (Love), the northern lights
+ * (Magic), a storm (Dread), balloons (Joy), rain (Blue) and a path into the
+ * hills (Wonder). Quiet cards get two colours bleeding into each other (see
+ * "the painter").
  * The caption ends with Pensieve's swirl, in the caption's colour.
  * Everything is drawn here on a canvas, with the reader's own fonts
  * (fonts/): no network, no pictures but the swirl, no state beyond the
@@ -68,18 +71,25 @@
       scene: {ornament: "scene-sea", palettes: ["tide", "dusk"]},
       words: "sea water rain river wave ocean lake storm shore tide sail ship boat island swim salt drown flood stream current harbour harbor beach pool"},
     fire: {name: "Warm", palettes: ["ember", "sunny"], ornaments: ["sun", "embers"], layouts: ["scatter", "framed"], types: ["slab", "storybook"],
+      scene: {ornament: "scene-warm", palettes: ["ember", "sunny"]},
       words: "fire flame burn sun sunlight heat candle gold golden warm blaze ember smoke spark torch glow hearth summer hot"},
     love: {name: "Love", palettes: ["rose", "parchment"], ornaments: ["hearts", "flowers"], layouts: ["scatter", "framed"], types: ["storybook", "classic"],
+      scene: {ornament: "scene-love", palettes: ["rose", "parchment"]},
       words: "love heart kiss dear darling beloved tender sweet sweetheart embrace adore romance romantic marry wedding lover desire passion fond hug soul"},
     magic: {name: "Magic", palettes: ["amethyst", "midnight"], ornaments: ["sparkles", "constellation", "moon"], layouts: ["scatter", "centered"], types: ["storybook", "slab"],
+      scene: {ornament: "scene-magic", palettes: ["inkblue", "dusk"]},
       words: "magic magical spell wand wizard witch potion charm enchant enchanted fairy curse cauldron sorcerer broomstick dragon unicorn wizardry witchcraft hex prophecy whimsical"},
     fear: {name: "Dread", palettes: ["ash", "midnight"], ornaments: ["cobweb", "raindrops"], layouts: ["framed", "band"], types: ["slab", "classic"],
+      scene: {ornament: "scene-dread", palettes: ["dusk", "parchment"]},
       words: "fear afraid scream blood dead death die spider terror horror creep creepy monster shiver tremble dread ghost grave kill murder poison panic nightmare scared terrified petrified horrible evil arachnid fang scary spooky eerie haunting haunted sinister ominous chilling terrifying frightening"},
     joy: {name: "Joy", palettes: ["sunny", "rose"], ornaments: ["confetti", "sparkles", "flowers"], layouts: ["scatter", "centered"], types: ["slab", "storybook"],
+      scene: {ornament: "scene-joy", palettes: ["sunny", "rose"]},
       words: "laugh laughter smile joy happy delight giggle grin fun glad cheer hooray merry celebrate party dance sing play wonderful brilliant joke funny hilarious lol haha lmao"},
     sorrow: {name: "Blue", palettes: ["dusk", "tide"], ornaments: ["raindrops", "leaves"], layouts: ["centered", "band"], types: ["classic", "storybook"],
+      scene: {ornament: "scene-rain", palettes: ["dusk", "tide"]},
       words: "sad sadness grief cry tear sorrow lonely alone lost miss mourn weep sob broken ache regret goodbye farewell funeral empty gone tragic melancholy bittersweet"},
     wonder: {name: "Wonder", palettes: ["inkblue", "parchment"], ornaments: ["constellation", "flourish", "sparkles"], layouts: ["centered", "framed"], types: ["classic", "storybook"],
+      scene: {ornament: "scene-wonder", palettes: ["inkblue", "parchment"]},
       words: "think thought wonder why perhaps mind idea question truth mystery secret curious strange imagine puzzle riddle clue know understand meaning believe suppose maybe mysterious"},
   };
   const MOOD_ORDER = Object.keys(MOODS);
@@ -1165,7 +1175,326 @@
     }
     S.x.restore();
   }
-  const SCENE_PAINTERS = {"scene-night": nightScene, "scene-forest": forestScene, "scene-sea": seaScene};
+  /* Helpers for the scenes below. */
+  // An ellipse's outline for a wash, its corners free to wander by v.
+  function blobPts(cx, cy, rx, ry, v = 0.3, n = 8) {
+    const pts = [];
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; pts.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, v]); }
+    return pts;
+  }
+  // The height of a ridge's top edge at x.
+  function surfaceAt(pts, x) {
+    for (let i = 1; i < pts.length - 2; i++) {
+      const a = pts[i], b = pts[i + 1];
+      if (x >= a[0] && x <= b[0]) return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0] || 1);
+    }
+    return pts[1][1];
+  }
+  const rgbaOf = (hex, a) => `rgba(${hexRgb(hex).join(",")},${a})`;
+  // A sky from above the panel down to y. Its top and sides lie well outside
+  // the panel and barely wander, so they never bite into it; only the foot is loose.
+  function skyWash(L, B, y, colour, rnd, o = {}) {
+    wetWash(L.x, [[B.x0 - 100, B.y0 - 80, 0.04], [B.x1 + 100, B.y0 - 80, 0.04], [B.x1 + 100, y, 0.3], [B.x0 - 100, y, 0.3]], colour, {rnd, layers: 28, alpha: 0.05, ...o});
+  }
+  // A band of ground from y down past the panel's foot.
+  function bandWash(L, B, y, colour, rnd, o = {}) {
+    wetWash(L.x, [[B.x0 - 60, y, 0.08], [B.x1 + 60, y, 0.08], [B.x1 + 60, B.y1 + 60, 0.3], [B.x0 - 60, B.y1 + 60, 0.3]], colour, {rnd, layers: 24, alpha: 0.05, d1: 2, d2: 2, ...o});
+  }
+  // Birds far off: a flick of the brush each.
+  function birds(ctx, B, n, ink, rnd, o = {}) {
+    ctx.save(); ctx.strokeStyle = ink; ctx.lineCap = "round"; ctx.globalAlpha = o.alpha ?? 0.7; ctx.lineWidth = o.width ?? 1.5;
+    for (let i = 0; i < n; i++) {
+      const x = B.x0 + B.w * ((o.x0 ?? 0.15) + rnd() * (o.xw ?? 0.7)), y = B.y0 + B.h * ((o.y0 ?? 0.1) + rnd() * (o.yh ?? 0.2)), s = (o.size ?? 6) * (0.7 + rnd() * 0.7);
+      ctx.beginPath(); ctx.moveTo(x - s, y - s * 0.3); ctx.quadraticCurveTo(x - s * 0.4, y - s * 0.6, x, y); ctx.quadraticCurveTo(x + s * 0.4, y - s * 0.6, x + s, y - s * 0.3); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // A tree in leaf: its trunk drawn on S now, its crown washed on L (glazed later, over the trunk).
+  function leafyTree(S, L, x, y, h, colour, ink, rnd) {
+    const w = h * (0.72 + rnd() * 0.14), cy = y - h * 0.6, top = cy + h * 0.14;
+    S.x.save(); S.x.strokeStyle = ink; S.x.lineCap = "round"; S.x.globalAlpha = 0.65;
+    S.x.lineWidth = Math.max(1.2, h * 0.026); S.x.beginPath(); S.x.moveTo(x, y); S.x.quadraticCurveTo(x + gauss(rnd) * h * 0.03, (y + top) / 2, x + gauss(rnd) * h * 0.02, top); S.x.stroke();
+    // Two short limbs into the crown, faint, as if seen through the leaves.
+    S.x.globalAlpha = 0.35; S.x.lineWidth = Math.max(0.8, h * 0.014);
+    for (const sgn of [-1, 1]) { S.x.beginPath(); S.x.moveTo(x, top + h * 0.04); S.x.quadraticCurveTo(x + sgn * w * 0.06, top - h * 0.04, x + sgn * w * (0.12 + rnd() * 0.06), top - h * (0.1 + rnd() * 0.05)); S.x.stroke(); }
+    S.x.restore();
+    // The crown: overlapping washes spread evenly round its middle, darker below.
+    for (let i = 0, n = 9; i < n; i++) {
+      const a = ((i + rnd() * 0.6) / n) * Math.PI * 2, d = i ? w * (0.16 + rnd() * 0.12) : 0, r = w * (0.22 + rnd() * 0.12);
+      wetWash(L.x, blobPts(x + Math.cos(a) * d, cy + Math.sin(a) * d * 0.7, r, r * 0.85, 0.35), colour, {rnd, layers: 8, alpha: 0.08, d1: 2, d2: 2, edge: 0.7});
+    }
+    wetWash(L.x, blobPts(x, cy + h * 0.12, w * 0.36, h * 0.1, 0.3), colour, {rnd, layers: 8, alpha: 0.08, d1: 2, d2: 2});   // the shaded underside
+  }
+  // Warm: a low summer sun over fields, a tree on the far hill, furrows below.
+  function warmScene(S, B, P, rnd) {
+    const gold = paintFor(P, 1.3), red = gold === P.accent ? P.accent2 : P.accent, size = Math.sqrt(B.w * B.h), hz = B.y0 + B.h * (0.5 + rnd() * 0.06), L0 = layerOver(S.R, WASH);
+    skyWash(L0, B, hz + B.h * 0.06, toneOf(gold, 86, 0.7, 45), rnd, {layers: 26});
+    wetWash(L0.x, [[B.x0 - 60, hz - B.h * 0.3, 0.5], [B.x1 + 60, hz - B.h * 0.26, 0.5], [B.x1 + 60, hz + 10, 0.05], [B.x0 - 60, hz + 10, 0.05]], toneOf(red, 76, 0.8, 50), {rnd, layers: 22, alpha: 0.05, d1: 2});
+    granulate(L0, 0.2); glaze(S, L0);
+    const sx = B.x0 + B.w * (0.3 + rnd() * 0.4), sr = size * 0.08, sy = hz - sr * 1.5;
+    liftDisc(S.x, sx, sy, sr * 3.4, 0.45, 0.05); liftDisc(S.x, sx, sy, sr, 1, 0.85);
+    S.x.save(); S.x.globalAlpha = 0.3; S.x.fillStyle = toneOf(gold, 86, 1, 60); S.x.beginPath(); S.x.arc(sx, sy, sr * 0.98, 0, Math.PI * 2); S.x.fill(); S.x.restore();
+    const tx = B.x0 + B.w * (rnd() < 0.5 ? 0.2 + rnd() * 0.12 : 0.68 + rnd() * 0.12);
+    let near = null;
+    [[0.02, 0.05, 74, 0.6], [0.14, 0.07, 60, 0.75], [0.3, 0.08, 46, 0.85]].forEach(([dy, amp, Lv, cm], k) => {
+      const L = layerOver(S.R, WASH), pts = ridge(B, hz + B.h * dy, B.h * amp, 17 + k * 13 + Math.floor(rnd() * 99), 0.7 + k * 0.3);
+      wetWash(L.x, pts, toneOf(k === 2 ? mixLab(gold, P.ink, 0.3) : mixLab(gold, red, 0.35 * k), Lv, cm, 50), {rnd, layers: 22, alpha: 0.055, d1: 2, d2: 2, edge: 0.6});
+      if (k === 1) leafyTree(S, L, tx, surfaceAt(pts, tx) + 4, B.h * 0.3, toneOf(mixLab(gold, P.ink, 0.55), 40, 0.6, 40), P.ink, rnd);
+      granulate(L, 0.3); glaze(S, L);
+      if (k < 2) liftMist(S.x, hz + B.h * (dy + 0.03), B.h * 0.03, B.x0 - 40, B.x1 + 40, 0.3, rnd);
+      if (k === 2) near = pts;
+    });
+    // Furrows on the near field, running off towards the sun.
+    S.x.save(); S.x.strokeStyle = toneOf(mixLab(gold, P.ink, 0.5), 34, 0.7, 40); S.x.lineCap = "round";
+    for (let i = 0; i < 22; i++) {
+      const t = (i + rnd() * 0.6) / 22, xb = B.x0 - B.w * 0.3 + t * B.w * 1.6, xt = sx + (xb - sx) * 0.25, yt = surfaceAt(near, xt) + B.h * 0.03;
+      if (yt > B.y1) continue;
+      S.x.globalAlpha = 0.24 + rnd() * 0.16; S.x.lineWidth = 0.8 + rnd() * 1.6;
+      S.x.beginPath(); S.x.moveTo(xt, yt); S.x.quadraticCurveTo((xt + xb) / 2 + gauss(rnd) * 8, (yt + B.y1) / 2, xb, B.y1 + 20); S.x.stroke();
+    }
+    S.x.restore();
+  }
+  // Love: a loose bunch of roses, stems gathered low, a few splashes.
+  function loveScene(S, B, P, rnd) {
+    const rose = paintFor(P, 0.25), soft = rose === P.accent ? P.accent2 : P.accent, leaf = mixLab(P.ink, paintFor(P, 2.3), 0.4), size = Math.sqrt(B.w * B.h), m = Math.min(B.w, B.h);
+    const L0 = layerOver(S.R, WASH), cx = B.x0 + B.w * 0.5, cy = B.y0 + B.h * 0.4;
+    wetWash(L0.x, blobPts(cx, cy + B.h * 0.06, B.w * 0.5, B.h * 0.44, 0.45, 10), toneOf(soft, 88, 0.6, 35), {rnd, layers: 24, alpha: 0.045});
+    granulate(L0, 0.2); glaze(S, L0);
+    const n = 4 + Math.floor(rnd() * 3), r0 = m * 0.15, heads = [{x: cx, y: cy, r: r0 * 1.15}];
+    for (let i = 1; i < n; i++) {
+      const a = -Math.PI / 2 + ((i - 0.5) / (n - 1) - 0.5) * 3.6 + gauss(rnd) * 0.15, d = r0 * (1.55 + rnd() * 0.3);
+      heads.push({x: cx + Math.cos(a) * d * (B.w > B.h ? 1.3 : 1), y: cy + Math.sin(a) * d * 0.75, r: r0 * (0.75 + rnd() * 0.3)});
+    }
+    // Stems gathered not far below the heads, their cut ends a little further down.
+    const gx = cx + gauss(rnd) * B.w * 0.02, gy = cy + Math.min(B.h * 0.36, m * 0.55);
+    S.x.save(); S.x.strokeStyle = toneOf(leaf, 40, 0.8, 40); S.x.lineCap = "round"; S.x.globalAlpha = 0.7; S.x.lineWidth = Math.max(1.4, size * 0.007);
+    for (const h of heads) {
+      S.x.beginPath(); S.x.moveTo(h.x, h.y); S.x.quadraticCurveTo((h.x + gx) / 2 + gauss(rnd) * 6, (h.y + gy) / 2, gx + (h.x - cx) * 0.06, gy);
+      S.x.lineTo(gx + (gx - h.x) * 0.1, gy + m * 0.16); S.x.stroke();
+    }
+    S.x.restore();
+    const L1 = layerOver(S.R, WASH), lc = toneOf(leaf, 52, 0.8, 40);
+    for (let i = 0; i < n + 5; i++) {
+      const h = heads[i % n], t = 0.3 + rnd() * 0.45, bx = h.x + (gx - h.x) * t, by = h.y + (gy - h.y) * t, side = rnd() < 0.5 ? -1 : 1, len = m * (0.15 + rnd() * 0.07);
+      const a = Math.atan2(gy - h.y, gx - h.x) + Math.PI + side * (0.6 + rnd() * 0.5), tx = bx + Math.cos(a) * len, ty = by + Math.sin(a) * len;
+      const nx = -Math.sin(a) * len * 0.22, ny = Math.cos(a) * len * 0.22, mx = (bx + tx) / 2, my = (by + ty) / 2;
+      wetWash(L1.x, [[bx, by, 0.05], [mx + nx, my + ny, 0.15], [tx, ty, 0.05], [mx - nx, my - ny, 0.15]], lc, {rnd, layers: 9, alpha: 0.1, d1: 2, d2: 2, edge: 0.8});
+    }
+    granulate(L1, 0.25); glaze(S, L1);
+    const L2 = layerOver(S.R, WASH);
+    for (const h of heads) {
+      wetWash(L2.x, blobPts(h.x, h.y, h.r, h.r * 0.9, 0.3, 9), toneOf(rose, 68, 1, 60), {rnd, layers: 12, alpha: 0.09, d1: 2, d2: 2, edge: 0.9});
+      wetWash(L2.x, blobPts(h.x + h.r * 0.05, h.y - h.r * 0.05, h.r * 0.6, h.r * 0.52, 0.3), toneOf(rose, 54, 1.1, 60), {rnd, layers: 10, alpha: 0.09, d1: 2, d2: 2, edge: 0.8});
+      wetWash(L2.x, blobPts(h.x + h.r * 0.08, h.y - h.r * 0.1, h.r * 0.26, h.r * 0.22, 0.25, 6), toneOf(mixLab(rose, P.ink, 0.25), 40, 1, 55), {rnd, layers: 8, alpha: 0.12, d1: 1, d2: 2});
+    }
+    granulate(L2, 0.25); glaze(S, L2);
+    // Petal edges, and light lifted off each head.
+    S.x.save(); S.x.strokeStyle = toneOf(mixLab(rose, P.ink, 0.2), 42, 1, 55); S.x.lineCap = "round"; S.x.globalAlpha = 0.3;
+    for (const h of heads) {
+      for (let j = 0; j < 5; j++) {
+        const rr = h.r * (0.3 + j * 0.13), a0 = rnd() * Math.PI * 2;
+        S.x.lineWidth = 1 + rnd(); S.x.beginPath(); S.x.ellipse(h.x + h.r * 0.05, h.y - h.r * 0.05, rr, rr * 0.85, 0, a0, a0 + 1.2 + rnd() * 1.4); S.x.stroke();
+      }
+      liftDisc(S.x, h.x - h.r * 0.4, h.y - h.r * 0.4, h.r * 0.35, 0.35, 0.3);
+    }
+    S.x.fillStyle = toneOf(rose, 60, 1, 60);
+    for (let i = 0; i < 30; i++) {
+      const a = rnd() * Math.PI * 2, d = m * (0.3 + rnd() * 0.25);
+      S.x.globalAlpha = 0.25 + rnd() * 0.35; S.x.beginPath(); S.x.arc(cx + Math.cos(a) * d * (B.w / m) * 0.9, cy + Math.sin(a) * d * 0.9, 0.8 + rnd() * rnd() * 4, 0, Math.PI * 2); S.x.fill();
+    }
+    S.x.restore();
+  }
+  // Magic: curtains of light over dark peaks, stars, a line of small pines.
+  function magicScene(S, B, P, rnd) {
+    const blue = paintFor(P, 4.6), glow = blue === P.accent ? P.accent2 : P.accent, hz = B.y0 + B.h * (0.68 + rnd() * 0.06), sky = layerOver(S.R, WASH);
+    skyWash(sky, B, B.y1 + 40, toneOf(blue, 28, 1.1, 50), rnd, {layers: 34, alpha: 0.06});
+    granulate(sky, 0.35); glaze(S, sky);
+    // Curtains of light: soft rays rising from a wavering foot, brightest at
+    // the foot. They are painted at half size, softened, lifted out of the
+    // dark sky, then laid back on tinted.
+    for (let c = 0; c < 2; c++) {
+      const f = fbm1(Math.floor(rnd() * 1e6)), foot = B.y0 + B.h * (0.36 + c * 0.12 + rnd() * 0.05), amp = B.h * 0.08, len = B.h * (0.3 - c * 0.08);
+      const A = layerOver(S.R, WASH), g = A.x.createLinearGradient(0, 0, 0, 1);
+      g.addColorStop(0, "rgba(0,0,0,0.9)"); g.addColorStop(0.08, "rgba(0,0,0,0.6)"); g.addColorStop(0.5, "rgba(0,0,0,0.22)"); g.addColorStop(1, "rgba(0,0,0,0)");
+      A.x.fillStyle = g;
+      for (let i = 0, n = Math.round(B.w / 6); i < n; i++) {
+        const t = i / n, x = B.x0 - 10 + t * (B.w + 20), y = foot + (f(t * 2.2 + c * 7) - 0.5) * amp * 2, l = len * (0.35 + f(t * 9 + 5) * 1.1);
+        A.x.save(); A.x.translate(x, y); A.x.scale(6 + rnd() * 8, -l); A.x.globalAlpha = 0.25 + 0.5 * f(t * 17 + 2); A.x.fillRect(-0.5, 0, 1, 1); A.x.restore();
+      }
+      const soft = layerOver(S.R, WASH);
+      soft.x.save(); soft.x.setTransform(1, 0, 0, 1, 0, 0); soft.x.filter = "blur(2px)"; soft.x.drawImage(A.c, 0, 0); soft.x.restore();
+      glaze(S, soft, "destination-out");
+      soft.x.save(); soft.x.setTransform(1, 0, 0, 1, 0, 0); soft.x.globalCompositeOperation = "source-in";
+      soft.x.fillStyle = toneOf(c ? glow : mixLab(glow, blue, 0.35), 82, 1.1, 60); soft.x.fillRect(0, 0, soft.c.width, soft.c.height); soft.x.restore();
+      S.x.save(); S.x.globalAlpha = 0.55; glaze(S, soft, "source-over"); S.x.restore();
+    }
+    for (let i = 0, n = Math.round((60 * B.w * B.h) / 310000); i < n; i++) liftDisc(S.x, B.x0 + rnd() * B.w, B.y0 + rnd() * (hz - B.y0) * 0.9, 0.8 + rnd() * rnd() * 2.4, 0.9, 0.5);
+    // The peaks, with snow lifted off their tops.
+    const L = layerOver(S.R, WASH), peaks = [], np = 2 + Math.floor(rnd() * 2) + (B.w > B.h * 1.3 ? 1 : 0), nz = fbm1(Math.floor(rnd() * 1e6));
+    for (let i = 0; i < np; i++) peaks.push({x: B.x0 + B.w * ((i + 0.2 + rnd() * 0.6) / np), h: B.h * (0.16 + rnd() * 0.14), w: B.w * (0.22 + rnd() * 0.12)});
+    const heightAt = x => Math.max(B.h * 0.02, ...peaks.map(p => p.h * (1 - Math.abs(x - p.x) / p.w))) + (nz(x * 0.03) - 0.5) * B.h * 0.03, pts = [[B.x0 - 40, B.y1 + 40, 0.1]];
+    for (let i = 0, n = 40; i <= n; i++) { const x = B.x0 - 40 + ((B.w + 80) * i) / n; pts.push([x, hz - heightAt(x), 0.14]); }
+    pts.push([B.x1 + 40, B.y1 + 40, 0.1]);
+    wetWash(L.x, pts, toneOf(mixLab(blue, P.ink, 0.5), 22, 0.6, 30), {rnd, layers: 24, alpha: 0.07, d1: 2, d2: 2, edge: 0.6});
+    granulate(L, 0.3); glaze(S, L);
+    S.x.save(); S.x.globalCompositeOperation = "destination-out";
+    for (const p of peaks) {
+      const ty = hz - heightAt(p.x);
+      wetWash(S.x, [[p.x, ty + 3, 0.03], [p.x + p.w * 0.3, ty + p.h * 0.3, 0.15], [p.x + p.w * 0.1, ty + p.h * 0.22, 0.3], [p.x - p.w * 0.05, ty + p.h * 0.36, 0.3], [p.x - p.w * 0.34, ty + p.h * 0.34, 0.15]], "#000", {rnd, layers: 10, alpha: 0.09, d1: 2, d2: 2});
+    }
+    S.x.restore();
+    const L2 = layerOver(S.R, WASH), dark = toneOf(mixLab(blue, P.ink, 0.6), 16, 0.5, 25);
+    bandWash(L2, B, hz + B.h * 0.12, dark, rnd, {layers: 14, alpha: 0.08});
+    for (let i = 0, n = Math.round(B.w / 22); i < n; i++) {
+      const x = B.x0 - 10 + ((B.w + 20) * (i + rnd())) / n, h = B.h * (0.06 + rnd() * 0.08);
+      wetWash(L2.x, pine(x, hz + B.h * 0.14, h, h * 0.35, rnd), dark, {rnd, layers: 6, alpha: 0.15, d1: 1, d2: 1});
+    }
+    glaze(S, L2);
+  }
+  // Dread: a storm over a bare hill, one dead tree, crows, sometimes lightning.
+  function dreadScene(S, B, P, rnd) {
+    const grey = mixLab(P.ink, paintFor(P, 4.4), 0.35), size = Math.sqrt(B.w * B.h), hz = B.y0 + B.h * (0.6 + rnd() * 0.06), sky = layerOver(S.R, WASH);
+    skyWash(sky, B, hz + B.h * 0.22, toneOf(grey, 64, 0.5, 25), rnd, {layers: 28});
+    for (let i = 0; i < 6; i++) {
+      const x = B.x0 + rnd() * B.w, y = B.y0 + B.h * (0.05 + rnd() * 0.3), rx = B.w * (0.18 + rnd() * 0.15);
+      wetWash(sky.x, blobPts(x, y, rx, rx * 0.35, 0.45, 9), toneOf(grey, 42, 0.5, 25), {rnd, layers: 12, alpha: 0.06, d1: 2, d2: 2, edge: 0.5});
+    }
+    granulate(sky, 0.4); glaze(S, sky);
+    liftMist(S.x, hz - B.h * 0.06, B.h * 0.04, B.x0 - 40, B.x1 + 40, 0.5, rnd);   // a pale rift under the cloud
+    if (rnd() < 0.6) {
+      let x = B.x0 + B.w * (0.2 + rnd() * 0.6), y = B.y0 + B.h * 0.2;
+      const bolt = [[x, y]];
+      while (y < hz - B.h * 0.02) { x += gauss(rnd) * B.w * 0.04; y += B.h * (0.04 + rnd() * 0.04); bolt.push([x, y]); }
+      S.x.save(); S.x.globalCompositeOperation = "destination-out"; S.x.lineJoin = "round"; S.x.lineCap = "round";
+      for (const [w, a] of [[9, 0.15], [2.4, 0.95]]) { S.x.lineWidth = w; S.x.globalAlpha = a; S.x.beginPath(); bolt.forEach(([px, py], j) => (j ? S.x.lineTo(px, py) : S.x.moveTo(px, py))); S.x.stroke(); }
+      S.x.restore();
+    }
+    const L = layerOver(S.R, WASH), f = fbm1(Math.floor(rnd() * 1e6)), left = rnd() < 0.5, pts = [[B.x0 - 40, B.y1 + 40, 0.1]];
+    for (let i = 0, n = 26; i <= n; i++) {
+      const t = i / n, s = left ? 1 - t : t;
+      pts.push([B.x0 - 40 + (B.w + 80) * t, hz + B.h * 0.1 - B.h * 0.14 * Math.pow(s, 1.5) + (f(t * 4) - 0.5) * B.h * 0.1 + (f(t * 13 + 9) - 0.5) * B.h * 0.03, 0.16]);
+    }
+    pts.push([B.x1 + 40, B.y1 + 40, 0.1]);
+    wetWash(L.x, pts, toneOf(grey, 30, 0.4, 20), {rnd, layers: 24, alpha: 0.07, d1: 2, d2: 2, edge: 0.6});
+    granulate(L, 0.35); glaze(S, L);
+    const tx = B.x0 + B.w * (left ? 0.25 + rnd() * 0.1 : 0.65 + rnd() * 0.1);
+    bareTree(S.x, tx, surfaceAt(pts, tx) + 3, B.h * (0.48 + rnd() * 0.12), P.ink, rnd);
+    liftMist(S.x, B.y1 - B.h * 0.08, B.h * 0.05, B.x0 - 40, B.x1 + 40, 0.45, rnd);
+    birds(S.x, B, 5 + Math.floor(rnd() * 4), P.ink, rnd, {size: size * 0.018, width: 2, alpha: 0.85, y0: 0.12, yh: 0.3});
+  }
+  // Joy: balloons drifting over green hills under a bright sky.
+  function joyScene(S, B, P, rnd) {
+    const skyPaint = paintFor(P, 4.4), warm = paintFor(P, 0.9), other = warm === P.accent ? P.accent2 : P.accent, green = paintFor(P, 2.4), size = Math.sqrt(B.w * B.h), L0 = layerOver(S.R, WASH);
+    skyWash(L0, B, B.y0 + B.h * 0.8, toneOf(skyPaint, 84, 0.6, 35), rnd, {layers: 26});
+    granulate(L0, 0.2);
+    for (let i = 0; i < 4; i++) {
+      const cx = B.x0 + rnd() * B.w, cy = B.y0 + B.h * (0.1 + rnd() * 0.45);
+      for (let j = 0; j < 5; j++) liftDisc(L0.x, cx + gauss(rnd) * B.w * 0.06, cy + gauss(rnd) * B.h * 0.02, B.h * (0.04 + rnd() * 0.05), 0.45, 0.25);
+    }
+    glaze(S, L0);
+    [[0.74, 0.05, 72, 0.6], [0.86, 0.06, 56, 0.75]].forEach(([yy, amp, Lv, cm], k) => {
+      const L = layerOver(S.R, WASH);
+      wetWash(L.x, ridge(B, B.y0 + B.h * yy, B.h * amp, 41 + k * 9 + Math.floor(rnd() * 99), 0.8 + k * 0.4), toneOf(k ? mixLab(green, P.ink, 0.2) : green, Lv, cm, 45), {rnd, layers: 22, alpha: 0.055, d1: 2, d2: 2, edge: 0.6});
+      granulate(L, 0.3); glaze(S, L);
+      if (!k) liftMist(S.x, B.y0 + B.h * (yy + 0.06), B.h * 0.03, B.x0 - 40, B.x1 + 40, 0.3, rnd);
+    });
+    const n = 2 + Math.floor(rnd() * 2) + (B.w > B.h * 1.3 ? 1 : 0), cols = [warm, other, mixLab(warm, other, 0.5)], balloons = [];
+    for (let i = 0; i < n; i++) balloons.push({x: B.x0 + B.w * ((i + 0.25 + rnd() * 0.5) / n), y: B.y0 + B.h * (0.18 + rnd() * 0.32), r: size * (0.05 + rnd() * 0.05), c: cols[(i + Math.floor(rnd() * 3)) % 3]});
+    balloons.sort((a, b) => a.r - b.r);
+    const L = layerOver(S.R, WASH);
+    for (const b of balloons) {
+      const pts = [];
+      for (let k = 0; k <= 12; k++) { const a = Math.PI * (0.8 + (1.4 * k) / 12); pts.push([b.x + Math.cos(a) * b.r, b.y + Math.sin(a) * b.r, 0.05]); }
+      pts.push([b.x + b.r * 0.22, b.y + b.r * 1.3, 0.03], [b.x - b.r * 0.22, b.y + b.r * 1.3, 0.03]);
+      wetWash(L.x, pts, toneOf(b.c, 64, 1, 60), {rnd, layers: 12, alpha: 0.11, d1: 2, d2: 2, edge: 0.9});
+    }
+    granulate(L, 0.25); glaze(S, L);
+    S.x.save(); S.x.lineCap = "round";
+    for (const b of balloons) {
+      S.x.strokeStyle = toneOf(b.c, 42, 1, 55); S.x.globalAlpha = 0.4; S.x.lineWidth = Math.max(1, b.r * 0.04);
+      for (const s of [-1, 0, 1]) { S.x.beginPath(); S.x.moveTo(b.x, b.y - b.r); S.x.quadraticCurveTo(b.x + s * b.r * 0.62, b.y + b.r * 0.1, b.x + s * b.r * 0.14, b.y + b.r * 1.28); S.x.stroke(); }
+      const by = b.y + b.r * 1.62, bw = b.r * 0.26;
+      S.x.strokeStyle = P.ink; S.x.fillStyle = P.ink; S.x.globalAlpha = 0.8; S.x.lineWidth = 0.9;
+      S.x.beginPath(); S.x.moveTo(b.x - b.r * 0.2, b.y + b.r * 1.3); S.x.lineTo(b.x - bw / 2, by); S.x.moveTo(b.x + b.r * 0.2, b.y + b.r * 1.3); S.x.lineTo(b.x + bw / 2, by); S.x.stroke();
+      S.x.fillRect(b.x - bw / 2, by, bw, b.r * 0.2);
+      liftDisc(S.x, b.x - b.r * 0.38, b.y - b.r * 0.35, b.r * 0.32, 0.4, 0.3);
+    }
+    S.x.restore();
+    birds(S.x, B, 2, P.ink, rnd, {size: size * 0.014});
+  }
+  // Blue: rain over a field and one tree, a puddle in front.
+  function rainScene(S, B, P, rnd) {
+    const blue = paintFor(P, 4.5), grey = mixLab(blue, P.ink, 0.3), hz = B.y0 + B.h * (0.6 + rnd() * 0.06), sky = layerOver(S.R, WASH);
+    skyWash(sky, B, hz + B.h * 0.08, toneOf(grey, 66, 0.5, 30), rnd, {layers: 26});
+    wetWash(sky.x, [[B.x0 - 60, B.y0 - 60, 0.2], [B.x1 + 60, B.y0 - 60, 0.2], [B.x1 + 60, B.y0 + B.h * 0.25, 0.7], [B.x0 - 60, B.y0 + B.h * 0.3, 0.7]], toneOf(grey, 50, 0.5, 30), {rnd, layers: 22, alpha: 0.05});
+    granulate(sky, 0.35);
+    liftMist(sky.x, B.y0 + B.h * 0.32, B.h * 0.05, B.x0 - 40, B.x1 + 40, 0.25, rnd);   // a paler band where the rain thins
+    glaze(S, sky);
+    const L = layerOver(S.R, WASH), green = mixLab(grey, paintFor(P, 2.4), 0.4);
+    wetWash(L.x, ridge(B, hz, B.h * 0.025, 7 + Math.floor(rnd() * 99), 2), toneOf(grey, 52, 0.5, 30), {rnd, layers: 18, alpha: 0.05, d1: 2, d2: 2});
+    bandWash(L, B, hz + B.h * 0.05, toneOf(green, 62, 0.5, 30), rnd, {layers: 20});
+    granulate(L, 0.3); glaze(S, L);
+    liftMist(S.x, hz + B.h * 0.02, B.h * 0.03, B.x0 - 40, B.x1 + 40, 0.35, rnd);
+    const L2 = layerOver(S.R, WASH), tx = B.x0 + B.w * (rnd() < 0.5 ? 0.3 + rnd() * 0.1 : 0.6 + rnd() * 0.1);
+    leafyTree(S, L2, tx, hz + B.h * 0.1, B.h * 0.42, toneOf(grey, 42, 0.6, 30), P.ink, rnd);
+    granulate(L2, 0.3); glaze(S, L2);
+    const px = B.x0 + B.w * (0.35 + rnd() * 0.3), py = B.y0 + B.h * 0.88, pw = B.w * 0.22, ph = B.h * 0.025;
+    S.x.save(); S.x.translate(px, py); S.x.scale(pw / ph, 1);
+    const g = S.x.createRadialGradient(0, 0, 0, 0, 0, ph);
+    g.addColorStop(0, "rgba(0,0,0,0.5)"); g.addColorStop(0.7, "rgba(0,0,0,0.4)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    S.x.globalCompositeOperation = "destination-out"; S.x.fillStyle = g; S.x.beginPath(); S.x.arc(0, 0, ph, 0, Math.PI * 2); S.x.fill(); S.x.restore();
+    S.x.save(); S.x.strokeStyle = toneOf(grey, 40, 0.5, 30); S.x.globalAlpha = 0.35; S.x.lineWidth = 1;
+    for (let i = 0; i < 4; i++) { const rr = 3 + rnd() * 8; S.x.beginPath(); S.x.ellipse(px + gauss(rnd) * pw * 0.3, py + gauss(rnd) * ph * 0.3, rr * 2, rr * 0.5, 0, 0, Math.PI * 2); S.x.stroke(); }
+    S.x.restore();
+    // The rain: some streaks lifted, some painted.
+    const slant = 0.18 + rnd() * 0.1;
+    for (const pass of [0, 1]) {
+      S.x.save(); S.x.lineCap = "round"; S.x.globalCompositeOperation = pass ? "source-over" : "destination-out";
+      S.x.strokeStyle = pass ? toneOf(grey, 36, 0.5, 30) : "#000"; S.x.lineWidth = pass ? 0.9 : 1.2; S.x.globalAlpha = pass ? 0.22 : 0.35; S.x.beginPath();
+      for (let i = 0, n = Math.round((B.w * B.h) / 2600); i < n; i++) { const x = B.x0 - 20 + rnd() * (B.w + 40), y = B.y0 + rnd() * B.h, l = B.h * (0.03 + rnd() * 0.06); S.x.moveTo(x, y); S.x.lineTo(x - l * slant, y + l); }
+      S.x.stroke(); S.x.restore();
+    }
+  }
+  // Wonder: a path winding off into misty hills, a far tower at the end of it.
+  function wonderScene(S, B, P, rnd) {
+    const blue = paintFor(P, 4.4), warm = blue === P.accent ? P.accent2 : P.accent, green = paintFor(P, 2.4), size = Math.sqrt(B.w * B.h), hz = B.y0 + B.h * (0.44 + rnd() * 0.05), sky = layerOver(S.R, WASH);
+    skyWash(sky, B, hz + B.h * 0.06, toneOf(blue, 80, 0.6, 35), rnd, {layers: 26});
+    wetWash(sky.x, [[B.x0 - 60, hz - B.h * 0.18, 0.5], [B.x1 + 60, hz - B.h * 0.22, 0.5], [B.x1 + 60, hz + 10, 0.05], [B.x0 - 60, hz + 10, 0.05]], toneOf(warm, 84, 0.6, 40), {rnd, layers: 20, alpha: 0.045, d1: 2});
+    granulate(sky, 0.2);
+    for (const yy of [0.12, 0.26]) liftMist(sky.x, B.y0 + B.h * yy, B.h * 0.02, B.x0 + B.w * rnd() * 0.3, B.x1 - B.w * rnd() * 0.3, 0.45, rnd);
+    glaze(S, sky);
+    const twx = B.x0 + B.w * (0.3 + rnd() * 0.4);
+    let mid = null, near = null;
+    [[0.0, 0.06, 74, 0.5], [0.1, 0.07, 62, 0.65], [0.24, 0.08, 48, 0.8]].forEach(([dy, amp, Lv, cm], k) => {
+      const L = layerOver(S.R, WASH), pts = ridge(B, hz + B.h * dy, B.h * amp, 23 + k * 11 + Math.floor(rnd() * 99), 0.9 + k * 0.3);
+      wetWash(L.x, pts, toneOf(k ? mixLab(green, blue, 0.6 - k * 0.25) : blue, Lv, cm, 40), {rnd, layers: 22, alpha: 0.055, d1: 2, d2: 2, edge: 0.6});
+      granulate(L, 0.3); glaze(S, L);
+      if (!k) {   // the tower, small and far
+        const ty = surfaceAt(pts, twx) + 2, th = B.h * 0.09, tw = B.h * 0.016;
+        S.x.save(); S.x.globalAlpha = 0.7; S.x.fillStyle = toneOf(mixLab(blue, P.ink, 0.4), 50, 0.5, 30);
+        S.x.beginPath(); S.x.moveTo(twx - tw, ty); S.x.lineTo(twx - tw * 0.8, ty - th); S.x.lineTo(twx, ty - th - tw * 2.2); S.x.lineTo(twx + tw * 0.8, ty - th); S.x.lineTo(twx + tw, ty); S.x.closePath(); S.x.fill(); S.x.restore();
+      }
+      if (k < 2) liftMist(S.x, hz + B.h * (dy + 0.04), B.h * 0.035, B.x0 - 40, B.x1 + 40, 0.4, rnd);
+      if (k === 1) mid = pts; else if (k === 2) near = pts;
+    });
+    // The path, lifted out of the hills, narrowing as it goes.
+    const vx = B.x0 + B.w * (0.4 + rnd() * 0.2), vy = surfaceAt(mid, vx) + 3, xb = B.x0 + B.w * (0.45 + rnd() * 0.1), yb = B.y1 + 20, W0 = B.w * 0.2, ph = rnd() * Math.PI * 2;
+    const at = t => [vx + (xb - vx) * (1 - t) + Math.sin(t * Math.PI * 2 + ph) * B.w * 0.12 * Math.pow(1 - t, 0.8), vy + (yb - vy) * (1 - t) * (1 - t), W0 * Math.pow(1 - t, 1.2) + 1.5];
+    const left = [], right = [];
+    for (let i = 0; i <= 20; i++) { const [x, y, w] = at(i / 20); left.push([x - w / 2, y, 0.02]); right.push([x + w / 2, y, 0.02]); }
+    const path = [...left, ...right.reverse()];
+    S.x.save(); S.x.globalCompositeOperation = "destination-out"; wetWash(S.x, path, "#000", {rnd, layers: 6, alpha: 0.2, d1: 2, d2: 1}); S.x.restore();
+    S.x.save(); S.x.globalAlpha = 0.25; S.x.fillStyle = toneOf(warm, 86, 0.5, 40); polygon(S.x, path.map(([x, y]) => ({x, y}))); S.x.fill();
+    S.x.strokeStyle = toneOf(mixLab(green, P.ink, 0.4), 36, 0.7, 40); S.x.lineCap = "round"; S.x.lineWidth = 1.2; S.x.globalAlpha = 0.35; S.x.beginPath();
+    for (let i = 0; i < 60; i++) { const t = rnd() * 0.6, [x, y, w] = at(t), s = rnd() < 0.5 ? -1 : 1, gx = x + s * (w / 2 + rnd() * 6), l = 3 + (1 - t) * 10 * rnd(); S.x.moveTo(gx, y); S.x.lineTo(gx + gauss(rnd) * 2, y - l); }
+    S.x.stroke(); S.x.restore();
+    const L3 = layerOver(S.R, WASH), tc = toneOf(mixLab(green, P.ink, 0.3), 44, 0.6, 40);
+    for (const fx of [0.12 + rnd() * 0.08, 0.8 + rnd() * 0.08]) { const x = B.x0 + B.w * fx; leafyTree(S, L3, x, surfaceAt(near, x) + B.h * 0.06, B.h * (0.18 + rnd() * 0.08), tc, P.ink, rnd); }
+    granulate(L3, 0.3); glaze(S, L3);
+    birds(S.x, B, 3, P.ink, rnd, {size: size * 0.01, width: 1.2, alpha: 0.6, y0: 0.15, yh: 0.15});
+  }
+  const SCENE_PAINTERS = {"scene-night": nightScene, "scene-forest": forestScene, "scene-sea": seaScene, "scene-warm": warmScene, "scene-love": loveScene,
+    "scene-magic": magicScene, "scene-dread": dreadScene, "scene-joy": joyScene, "scene-rain": rainScene, "scene-wonder": wonderScene};
   // Where the painting goes: right of the words on the wide card, above them on the others.
   function panelOf(W, H) {
     const m = Math.round(Math.min(W, H) * 0.05);
@@ -1205,7 +1534,7 @@
     const ctx = canvas.getContext("2d"), painted = b.layout === PAINTED, type = TYPES[b.type], orn = ORNAMENTS[b.ornament];
     let P = paletteOf(b, card.colours);
     // Watercolour needs light paper: a dark palette gives way to the scene's own.
-    if (painted && luminance(P.bg) < 0.4) P = PALETTES[MOODS[b.mood].scene?.palettes[0] || "parchment"];
+    if (painted && luminance(P.bg) < 0.4) P = PALETTES[MOODS[b.mood]?.scene?.palettes[0] || "parchment"];
     const geo = layout(ctx, b, card);
     canvas.width = geo.width; canvas.height = geo.height;
     const W = geo.width, H = geo.height, m = Math.min(W, H), rnd = random(b.seed);

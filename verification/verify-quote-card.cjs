@@ -147,22 +147,32 @@ const bookChanges = bookShuffles.slice(1).map((b, i) => ['ornament', 'layout', '
 check(bookShuffles.every(b => b.palette === 'book' && Q.valid(b)) && bookChanges.every(n => n >= 1) && bookChanges.filter(n => n >= 2).length >= 20 &&
   same(Q.brief(passage, {shuffle: 9, book: true}), bookShuffles[9]),
   'Shuffle never changes the book\'s colours: it changes the ornament, layout or type instead (nearly always two of them)', bookChanges);
-/* ---------- painted scenes (step c, 30 Nov) ---------- */
-const scenes = {night: B(TEXTS.night, ''), forest: B(garden, ''), sea: B(TEXTS.sea, '')};
-check(Object.entries(scenes).every(([m, b]) => b.mood === m && b.layout === 'painted' && b.ornament === 'scene-' + m && Q.valid(b)) &&
-  scenes.night.palette === 'dusk' && scenes.forest.palette === 'fern' && scenes.sea.palette === 'tide' && Q.brief(TEXTS.night, {book: true}).palette === 'book' &&
-  same(Q.SCENES, ['scene-night', 'scene-forest', 'scene-sea']),
-  'Night, Green and Sea passages are painted first: layout "painted" with their own scene, on a light paper of their own (or the book\'s colours)', scenes);
+/* ---------- painted scenes (step c, 30 Nov; step d, 1 Dec) ---------- */
+// Each mood's scene and its light papers; Classic alone has none.
+const lum = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const SCENE_OF = {night: 'scene-night', forest: 'scene-forest', sea: 'scene-sea', fire: 'scene-warm', love: 'scene-love', magic: 'scene-magic', fear: 'scene-dread', joy: 'scene-joy', sorrow: 'scene-rain', wonder: 'scene-wonder'};
+const SCENE_PAPER = {night: 'dusk', forest: 'fern', sea: 'tide', fire: 'ember', love: 'rose', magic: 'inkblue', fear: 'dusk', joy: 'sunny', sorrow: 'dusk', wonder: 'inkblue'};
+const SCENE_TEXTS = {night: TEXTS.night, forest: garden, sea: TEXTS.sea, fire: 'The fire burned golden and warm in the hearth, all summer long.',
+  love: 'She loved him, her dearest heart, with a tender and patient love.', magic: 'The wizard raised his wand, and the spell shimmered with magic.',
+  fear: 'The ghost gave a dreadful scream, and terror crept over them all.', joy: 'They laughed with joy, happy and merry, and danced at the party.',
+  sorrow: 'She cried with grief and sorrow, lonely and lost in the rain.', wonder: 'He wondered at the mystery, a strange and curious secret.'};
+const scenes = Object.fromEntries(Object.entries(SCENE_TEXTS).map(([m, t]) => [m, B(t, '')]));
+check(Object.entries(scenes).every(([m, b]) => b.mood === m && b.layout === 'painted' && b.ornament === SCENE_OF[m] && b.palette === SCENE_PAPER[m] && Q.valid(b)) &&
+  Object.values(SCENE_PAPER).every(n => lum(Q.palette(n).bg) > 0.6) && Q.brief(TEXTS.night, {book: true}).palette === 'book' &&
+  same(Q.SCENES.slice().sort(), Object.values(SCENE_OF).sort()),
+  'every mood but Classic is painted first: layout "painted" with its own scene, on a light paper of its own (or the book\'s colours)', Object.fromEntries(Object.entries(scenes).map(([m, b]) => [m, `${b.ornament}/${b.palette}`])));
+check(Q.brief(TEXTS.plain).mood === 'classic' && Q.brief(TEXTS.plain).layout !== 'painted' && Array.from({length: 40}, (_, k) => Q.brief(TEXTS.plain, {shuffle: k})).filter(b => b.mood === 'classic').every(b => b.layout !== 'painted'),
+  'Classic keeps its ornaments: it is never painted', Q.brief(TEXTS.plain));
 const longNight = 'The moon hung low over the castle, and the stars came out one by one above the dark lake. '.repeat(5);
 check(longNight.length > Q.PAINT_MAX && Q.brief(longNight).mood === 'night' && Q.brief(longNight).layout !== 'painted' && Q.brief(longNight).ornament === 'moon' &&
   Array.from({length: 30}, (_, k) => Q.brief(longNight, {shuffle: k})).every(b => b.layout !== 'painted'),
   'a passage longer than 360 characters keeps the ornament card: the words need the whole card', {length: longNight.length, first: Q.brief(longNight)});
 const nightShuffles = Array.from({length: 40}, (_, k) => Q.brief(TEXTS.night, {shuffle: k, book: true}));
 const paintedShuffles = nightShuffles.filter(b => b.layout === 'painted');
-check(paintedShuffles.length >= 5 && nightShuffles.some(b => b.mood === 'night' && b.layout !== 'painted') &&
-  paintedShuffles.every(b => b.ornament === 'scene-' + b.mood && b.palette === 'book') &&
-  nightShuffles.filter(b => !['night', 'forest', 'sea'].includes(b.mood)).every(b => b.layout !== 'painted' && !Q.SCENES.includes(b.ornament)),
-  'Shuffle reaches both painted and ornament cards; only Night, Green and Sea are painted, each with its own scene', nightShuffles.map(b => `${b.mood}/${b.layout}`));
+check(paintedShuffles.length >= 8 && nightShuffles.filter(b => b.layout !== 'painted').length >= 8 && nightShuffles.some(b => b.mood === 'night' && b.layout !== 'painted') &&
+  paintedShuffles.every(b => b.ornament === SCENE_OF[b.mood] && b.palette === 'book') && new Set(paintedShuffles.map(b => b.mood)).size >= 4 &&
+  nightShuffles.filter(b => b.layout !== 'painted').every(b => !Q.SCENES.includes(b.ornament)),
+  'Shuffle reaches both painted and ornament cards, painted ones always with their own mood\'s scene', nightShuffles.map(b => `${b.mood}/${b.layout}`));
 const ornNight = {...nb, ornament: 'moon', layout: 'scatter'};
 const sceneBad = [{...ornNight, layout: 'painted'}, {...ornNight, ornament: 'scene-night'}, {...scenes.sea, layout: 'centered'}, {...scenes.sea, ornament: 'moon'}, {...scenes.sea, ornament: 'scene-desert'}];
 check(sceneBad.every(b => !Q.valid(b)) && Q.valid(ornNight) && Q.valid({...scenes.sea, mood: 'fear'}) && Q.valid({...scenes.night, ornament: 'scene-sea'}),
@@ -348,15 +358,16 @@ const server = http.createServer((req, res) => {
     check(drawn.mark.marked && !drawn.mark.unmarked && drawn.mark.outside === 0 && drawn.mark.inside > 150 && drawn.mark.tinted > 60 &&
       drawn.mark.size === Math.round(drawn.mark.caption.size * 1.8) && drawn.mark.size >= 32 && drawn.mark.x > drawn.mark.caption.x + drawn.mark.caption.w,
       'Pensieve\'s swirl follows the caption, small, in the caption\'s colour, and nothing else on the card moves for it', drawn.mark);
-    // Painted scenes (step c): every scene at every length, so every shape of card.
-    const painted = await page.evaluate(colours => {
+    // Painted scenes (steps c and d): every scene at every length, so every shape of card.
+    const moodOf = Object.fromEntries(Object.entries(SCENE_OF).map(([m, s]) => [s, m]));
+    const painted = await page.evaluate(([colours, moodOf]) => {
       const sentence = 'The moon hung low over the castle and the stars came out above the dark lake, ';
       const texts = [sentence.slice(0, 60).trim() + '.', (sentence + sentence).slice(0, 190).trim() + '.', (sentence.repeat(4)).slice(0, 280).trim() + '.', (sentence.repeat(5)).slice(0, 355).trim() + '.',
         Array(12).fill('The stars came out.').join('\n')];   // twelve short paragraphs: the tall card
       const meets = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
       const cards = [], shapes = new Set(), times = [];
       for (const scene of QuoteCard.SCENES) for (const text of texts) {
-        const b = {v: 1, mood: scene.slice(6), palette: 'book', ornament: scene, layout: 'painted', type: 'storybook', seed: text.length * 7 + scene.length}, card = {text, title: 'Harry Potter and the Sorcerer’s Stone', chapter: 9, colours};
+        const b = {v: 1, mood: moodOf[scene], palette: 'book', ornament: scene, layout: 'painted', type: 'storybook', seed: text.length * 7 + scene.length}, card = {text, title: 'Harry Potter and the Sorcerer’s Stone', chapter: 9, colours};
         const a = document.createElement('canvas'), z = document.createElement('canvas'), full = document.createElement('canvas');
         const t0 = performance.now(), g = QuoteCard.draw(full, b, card); full.getContext('2d').getImageData(0, 0, 1, 1); times.push(Math.round(performance.now() - t0));
         QuoteCard.draw(a, b, card, {words: false}); QuoteCard.draw(z, b, card, {words: false, ornaments: false});
@@ -385,7 +396,7 @@ const server = http.createServer((req, res) => {
       const corner = [...dark.getContext('2d').getImageData(4, 4, 1, 1).data].slice(0, 3);
       const plain = QuoteCard.draw(document.createElement('canvas'), {...b, ornament: 'moon', layout: 'scatter'}, card);
       return {cards, shapes: [...shapes], times, same: url(b) === url(b), differs: url(b) !== url({...b, seed: 43}), darkColours: gd.colours, corner, plainTextured: plain.textured, plainPainted: plain.painted};
-    }, books.hp.colours);
+    }, [books.hp.colours, moodOf]);
     const paintedReport = painted.cards.map(c => `${c.scene} ${c.len} ${c.shape} ${c.size}px cover ${c.cover} out ${c.outside}${c.clear ? '' : ' NOT CLEAR'}${c.words ? '' : ' WORDS'}`);
     check(painted.cards.every(c => c.painted && c.words) && same(painted.shapes.sort(), ['square', 'tall', 'wide']),
       'every scene paints at every length, in all three shapes of card, the words whole in their column (beside the painting) or below it, the swirl after the caption', paintedReport);
@@ -395,7 +406,7 @@ const server = http.createServer((req, res) => {
       'the panel is painted: at least half of it carries paint', paintedReport);
     const meanOf = s => painted.cards.filter(c => c.scene === s && c.shape === 'wide').map(c => c.mean)[0];
     check(painted.cards.filter(c => c.scene !== 'scene-forest').every(c => c.mean[2] >= c.mean[0] + 10),
-      'the paintings are in the book\'s paints: Harry Potter\'s night and sea are blue-green', {night: meanOf('scene-night'), sea: meanOf('scene-sea'), forest: meanOf('scene-forest')});
+      'the paintings are in the book\'s paints: all of Harry Potter\'s but the forest are blue-green, whatever their scene\'s own paints', Object.fromEntries(Q.SCENES.map(s => [s, meanOf(s)])));
     check(painted.same && painted.differs && same(painted.darkColours, Q.palette('dusk')) && painted.corner.every(v => v > 180) && !painted.plainTextured && !painted.plainPainted,
       'a brief always paints the same picture; on a dark palette the scene gets its own light paper; ornament cards are not painted or textured', {corner: painted.corner, dark: painted.darkColours.bg});
     const sorted = painted.times.slice().sort((a, b) => a - b), median = sorted[Math.floor(sorted.length / 2)];
