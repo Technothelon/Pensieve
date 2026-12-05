@@ -221,7 +221,10 @@ class MainActivity : AppCompatActivity() {
         if (ink && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) view.foreground = shape(Color.TRANSPARENT, radius, 0x14ffffff)
     }
     private fun bindCover(view: ImageView, book: LibraryBook) {
-        view.tag = book.meta.id
+        // The cover's cache key, so a load still running for a recycled view, or for a
+        // removed book with the same id, can't put its picture here.
+        val key = book.meta.coverKey ?: book.meta.id
+        view.tag = key
         val file = book.meta.cover
         if (boards) {
             // Ink and Paper: a cover fills its frame as on the boards, and a book without one
@@ -235,7 +238,7 @@ class MainActivity : AppCompatActivity() {
             view.imageTintList = ColorStateList.valueOf(t.sub)
         }
         if (file == null) return
-        val cached = covers.get(file.absolutePath)
+        val cached = covers.get(key)
         if (cached != null) { view.imageTintList = null; view.setImageBitmap(cached); return }
         scope.launch {
             val bmp = withContext(Dispatchers.IO) {
@@ -247,10 +250,10 @@ class MainActivity : AppCompatActivity() {
                     BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
                 } catch (_: Exception) { null }
             }
-            if (bmp != null) covers.put(file.absolutePath, bmp)
-            if (view.tag == book.meta.id && bmp != null) { view.imageTintList = null; view.setImageBitmap(bmp) }
+            if (bmp != null) covers.put(key, bmp)
+            if (view.tag == key && bmp != null) { view.imageTintList = null; view.setImageBitmap(bmp) }
             // A cover file that won't decode is drawn as a book without one.
-            else if (view.tag == book.meta.id && boards)
+            else if (view.tag == key && boards)
                 view.setImageDrawable(TypesetCover(book.meta.title, book.meta.author, t.title(this@MainActivity), t.medium(this@MainActivity)))
         }
     }

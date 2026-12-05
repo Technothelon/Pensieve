@@ -11,7 +11,13 @@ data class BookMeta(
     val author: String,
     val cover: File?,
     val dir: File,
-)
+    /** The imported content's revision (BookMetaRevision); "" for an older import. */
+    val revision: String = "",
+) {
+    /** Names this book's cover picture in the Library's bitmap cache. A book imported
+     * under a removed book's id can have the same cover path, but never its revision. */
+    val coverKey: String? get() = cover?.let { it.absolutePath + "#" + revision }
+}
 
 /** Scans files/books/<id>/ for prepared (unpacked) epubs. */
 class BookRepository internal constructor(private val booksDir: File) {
@@ -49,6 +55,7 @@ class BookRepository internal constructor(private val booksDir: File) {
                     author = m.optString("author", ""),
                     cover = cover,
                     dir = dir,
+                    revision = m.optString(BookMetaRevision.KEY),
                 )
             } catch (e: Exception) {
                 null

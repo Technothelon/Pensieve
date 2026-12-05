@@ -23,6 +23,22 @@ class BookRepositoryMetadataTest {
         return BookRepository(books) to dir
     }
 
+    @Test fun aBookImportedUnderARemovedBooksIdHasItsOwnCoverKey() {
+        val (repo, dir) = book("cover.png")
+        val first = repo.all().single()
+        assertEquals("content-rev", first.revision)
+        // The book is removed and another one imported under the same id, with its cover at the same path.
+        val meta = File(dir, "meta.json")
+        meta.writeText(JSONObject(meta.readText()).put("title", "Another book").put("revision", "new-rev").toString())
+        val second = repo.all().single()
+        assertEquals(first.cover, second.cover)
+        assertNotEquals(first.coverKey, second.coverKey)
+        // An older import with no revision still has a key, and a book with no cover has none.
+        meta.writeText(JSONObject(meta.readText()).apply { remove("revision") }.toString())
+        assertEquals(first.cover!!.absolutePath + "#", repo.all().single().coverKey)
+        assertNull(first.copy(cover = null).coverKey)
+    }
+
     @Test fun repairPersistsPortableCoverAndPreservesUnrelatedFields() {
         val (repo, dir) = book(null)
         val before = JSONObject(File(dir, "meta.json").readText())
