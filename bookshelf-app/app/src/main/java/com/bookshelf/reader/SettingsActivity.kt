@@ -541,7 +541,6 @@ class SettingsActivity : AppCompatActivity() {
         colourStore.evaluateJavascript(script) { if (done.isActive) done.resume(it) }
     }
     private fun writeExport(uri: android.net.Uri) = scope.launch {
-        var writing = false
         try {
             val books = withContext(Dispatchers.IO) {
                 val recency = BookRecency(this@SettingsActivity)
@@ -555,11 +554,7 @@ class SettingsActivity : AppCompatActivity() {
                 val file = DataExport.build(books, storage, ShelfStore(this@SettingsActivity).all(), palette,
                     System.currentTimeMillis(), BuildConfig.VERSION_NAME)
                 val bytes = file.toString(2).toByteArray(Charsets.UTF_8)
-                writing = true
-                // "wt" truncates a file being replaced; not every provider accepts it.
-                val out = try { contentResolver.openOutputStream(uri, "wt") } catch (_: Exception) { null }
-                    ?: contentResolver.openOutputStream(uri, "w")
-                out?.use { it.write(bytes) } ?: error("No output stream")
+                ExportWrite.write(exportDocument(uri), bytes)
                 DataExport.summary(file)
             }
             fun count(n: Int, one: String) = "$n $one" + if (n == 1) "" else "s"
@@ -567,17 +562,24 @@ class SettingsActivity : AppCompatActivity() {
                 " (${count(summary.notes, "note")}), ${count(summary.bookmarks, "bookmark")}")
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            // A half-written file is removed. Before writing, only the new empty
-            // file is: a file chosen to be replaced keeps its old contents.
+            // Failing before the write, only the new empty file is removed; a file
+            // chosen to be replaced keeps its old contents. ExportWrite cleans up its own failures.
             withContext(NonCancellable + Dispatchers.IO) {
                 try {
-                    val empty = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)
-                        ?.use { it.moveToFirst() && !it.isNull(0) && it.getLong(0) == 0L } == true
-                    if (writing || empty) android.provider.DocumentsContract.deleteDocument(contentResolver, uri)
+                    if (exportDocument(uri).size() == 0L) android.provider.DocumentsContract.deleteDocument(contentResolver, uri)
                 } catch (_: Exception) {}
             }
             toast("Could not export data")
         } finally { exporting = false }
+    }
+    private fun exportDocument(uri: android.net.Uri) = object : ExportWrite.Document {
+        override fun size(): Long? = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)
+            ?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
+        override fun read(): ByteArray = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Unreadable")
+        // "wt" truncates a file being replaced; not every provider accepts it.
+        override fun open(): java.io.OutputStream? = try { contentResolver.openOutputStream(uri, "wt") } catch (_: Exception) { null }
+            ?: contentResolver.openOutputStream(uri, "w")
+        override fun delete() { android.provider.DocumentsContract.deleteDocument(contentResolver, uri) }
     }
     override fun onDestroy() { scope.cancel(); if(::colourStore.isInitialized) colourStore.destroy(); super.onDestroy() }
 }
