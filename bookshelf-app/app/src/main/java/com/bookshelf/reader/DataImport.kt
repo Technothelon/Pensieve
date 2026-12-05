@@ -222,6 +222,22 @@ internal object DataImport {
 
     /** Undo: takes out the shelf entries the import added, then the shelves it
      * created if they are empty. Anything added since stays. */
+    /** What an Undo still has to do after its storage step ran: the shelves, if
+     * they couldn't be saved, and the Library progress files that couldn't be
+     * deleted. The storage step is emptied, so a retry doesn't run it again, and
+     * [kept] (changed-since items already counted) carries over. Null when
+     * nothing is left. */
+    fun undoLeft(record: JSONObject, shelvesFailed: Boolean, progressLeft: List<JSONObject>, kept: Int): JSONObject? {
+        if (!shelvesFailed && progressLeft.isEmpty()) return null
+        val noShelves = JSONObject().put("created", JSONArray()).put("added", JSONArray())
+        return JSONObject(record.toString())
+            .put("storage", JSONObject())
+            .put("shelves", if (shelvesFailed) record.optJSONObject("shelves") ?: noShelves else noShelves)
+            .put("progress", JSONArray(progressLeft))
+            .put("recency", JSONArray())
+            .put("kept", kept)
+    }
+
     fun undoShelves(phone: List<Shelf>, created: List<String>, added: List<Pair<String, String>>): List<Shelf> {
         val result = phone.map { Shelf(it.id, it.name, it.books.toMutableList()) }.toMutableList()
         for ((shelf, book) in added) result.firstOrNull { it.id == shelf }?.books?.remove(book)

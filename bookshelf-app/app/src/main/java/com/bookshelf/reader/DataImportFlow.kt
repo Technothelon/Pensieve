@@ -251,20 +251,25 @@ internal class DataImportFlow(
                 .put("colours", JSONArray(s.colours.added))
                 .put("progress", JSONArray(fills.progress.map { (id, v) -> JSONObject().put("id", id).put("after", v) }))
                 .put("recency", JSONArray(fills.recency.map { (id, t) -> JSONObject().put("id", id).put("after", t) }))
+            // The previous import's Undo, put back if this one stops before changing anything.
+            val previousUndo = withContext(Dispatchers.IO) { ImportUndo(activity).read() }
+            suspend fun keepPreviousUndo() = withContext(Dispatchers.IO) {
+                previousUndo?.let { ImportUndo(activity).save(it) } ?: ImportUndo(activity).clear()
+            }
             if (!withContext(Dispatchers.IO) { ImportUndo(activity).save(record) }) {
                 problem("Nothing was imported", "Undo couldn't be prepared, so nothing was changed."); return@launch
             }
             val paletteBefore = settings.annotationPalette
             s.colours.palette?.let {
                 try { settings.appendImportedColours(it) } catch (_: Exception) {
-                    withContext(Dispatchers.IO) { ImportUndo(activity).clear() }
+                    keepPreviousUndo()
                     problem("Nothing was imported", "The colours couldn't be saved, so nothing was changed."); return@launch
                 }
             }
             val applied = DataImport.answer(store(DataImport.applyScript(writes)))
             if (applied?.optBoolean("ok") != true) {
                 if (s.colours.palette != null) try { settings.annotationPalette = paletteBefore } catch (_: Exception) {}
-                withContext(Dispatchers.IO) { ImportUndo(activity).clear() }
+                keepPreviousUndo()
                 problem("Nothing was imported", if (applied?.optString("error") == "changed")
                     "Your reading data changed while importing. Try again." else "The reading data couldn't be saved, so nothing was changed.")
                 return@launch
@@ -308,8 +313,8 @@ internal class DataImportFlow(
                 try {
                     val result = DataImport.answer(store(DataImport.undoScript(record.getJSONObject("storage"))))
                     if (result?.optBoolean("ok") != true) { problem("Couldn't undo", "Nothing was changed. Try again."); return@launch }
-                    var kept = result.optInt("kept")
-                    withContext(Dispatchers.IO) {
+                    var kept = result.optInt("kept") + record.optInt("kept")
+                    val left = withContext(Dispatchers.IO) {
                         val sh = record.optJSONObject("shelves") ?: JSONObject()
                         val created = sh.optJSONArray("created") ?: JSONArray()
                         val added = sh.optJSONArray("added") ?: JSONArray()
@@ -317,14 +322,16 @@ internal class DataImportFlow(
                         val current = store.all()
                         val next = DataImport.undoShelves(current, (0 until created.length()).map { created.getString(it) },
                             (0 until added.length()).map { added.getJSONArray(it).let { a -> a.getString(0) to a.getString(1) } })
-                        if (next != current) store.save(next)
+                        val shelvesFailed = next != current && !store.save(next)
+                        val progressLeft = mutableListOf<JSONObject>()
                         val books = File(activity.filesDir, "books")
                         val progress = record.optJSONArray("progress") ?: JSONArray()
                         repeat(progress.length()) { i ->
                             val e = progress.getJSONObject(i)
                             val file = DataImport.progressFile(books, e.getString("id"))
                             val now = try { file?.takeIf { it.isFile }?.let { JSONObject(it.readText()).toString() } } catch (_: Exception) { null }
-                            if (file != null && now == JSONObject(e.getString("after")).toString()) file.delete() else if (now != null) kept++
+                            if (file != null && now == JSONObject(e.getString("after")).toString()) { if (!file.delete()) progressLeft += e }
+                            else if (now != null) kept++
                         }
                         val recency = BookRecency(activity)
                         val times = record.optJSONArray("recency") ?: JSONArray()
@@ -332,7 +339,15 @@ internal class DataImportFlow(
                             val e = times.getJSONObject(i)
                             if (recency.time(e.getString("id")) == e.getLong("after")) recency.remove(e.getString("id")) else kept++
                         }
-                        ImportUndo(activity).clear()
+                        // Anything that couldn't be changed back stays for Undo to try again.
+                        DataImport.undoLeft(record, shelvesFailed, progressLeft, kept).also { left ->
+                            if (left == null) ImportUndo(activity).clear() else ImportUndo(activity).save(left)
+                        }
+                    }
+                    if (left != null) {
+                        problem("Undo isn't finished", "The highlights, bookmarks and reading places were taken back, but some " +
+                            "shelves or Library progress couldn't be changed back. Undo last import, below Import data, tries again.")
+                        return@launch
                     }
                     toast(if (kept == 0) "Import undone" else "Import undone; $kept item${if (kept == 1) "" else "s"} changed since ${if (kept == 1) "was" else "were"} kept")
                 } catch (e: Exception) {

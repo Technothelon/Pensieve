@@ -234,6 +234,36 @@ class DataImportTest {
         assertEquals(listOf(Shelf("s1", "Fantasy", mutableListOf("x", "a")), Shelf("s102", "Kept", mutableListOf("later"))), undone)
     }
 
+    @Test fun undoKeepsWhatItCouldNotChangeBackForTheNextTry() {
+        val progress = listOf(JSONObject().put("id", "a").put("after", "{}"), JSONObject().put("id", "b").put("after", "{}"))
+        val record = JSONObject().put("version", 1).put("time", 5).put("source", "f.json")
+            .put("storage", JSONObject().put("keys", JSONArray().put(JSONObject().put("key", "k"))))
+            .put("shelves", JSONObject().put("created", JSONArray().put("s9")).put("added", JSONArray().put(JSONArray(listOf("s1", "a")))))
+            .put("colours", JSONArray().put("#123456"))
+            .put("progress", JSONArray(progress))
+            .put("recency", JSONArray().put(JSONObject().put("id", "a").put("after", 3)))
+        val before = record.toString()
+        // Everything changed back: nothing is left to undo.
+        assertNull(DataImport.undoLeft(record, false, emptyList(), 2))
+        // The shelves couldn't be saved and one progress file couldn't be deleted.
+        val left = DataImport.undoLeft(record, true, listOf(progress[1]), 2)!!
+        assertEquals(0, left.getJSONObject("storage").length())
+        assertTrue(record.getJSONObject("shelves").similar(left.getJSONObject("shelves")))
+        assertEquals(listOf("b"), left.getJSONArray("progress").let { p -> (0 until p.length()).map { p.getJSONObject(it).getString("id") } })
+        assertEquals(0, left.getJSONArray("recency").length())
+        assertEquals(2, left.getInt("kept"))
+        assertEquals("f.json", left.getString("source")); assertEquals(5, left.getLong("time"))
+        // The shelves were saved: a second try leaves them alone.
+        val shelvesDone = DataImport.undoLeft(record, false, listOf(progress[0]), 0)!!
+        val sh = shelvesDone.getJSONObject("shelves")
+        assertEquals(0, sh.getJSONArray("created").length()); assertEquals(0, sh.getJSONArray("added").length())
+        assertEquals(0, shelvesDone.getInt("kept"))
+        // An older record with no shelves step stays well-formed.
+        val bare = DataImport.undoLeft(JSONObject().put("storage", JSONObject()), true, emptyList(), 0)!!
+        assertEquals(0, bare.getJSONObject("shelves").getJSONArray("created").length())
+        assertEquals(before, record.toString())
+    }
+
     // ---- fills, progress, preview
 
     private fun planJson(vararg books: JSONObject, conflicts: JSONArray = JSONArray(), skipped: JSONArray = JSONArray()) =
