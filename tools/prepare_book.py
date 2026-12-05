@@ -13,12 +13,20 @@ and updates <library_dir>/books/list.json.
 Also emits an importable converted epub under <library_dir>/converted/,
 then validates it (single STORED mimetype first, OPF parses, every
 spine/manifest href resolves). Exits non-zero when validation fails.
+
+Everything is built in a temporary folder beside the library's books and
+checked first. Only a book that passes replaces an earlier conversion of
+the same title, so a failed run leaves the old book, its converted epub
+and list.json as they were. An archive entry that would land outside the
+book's folder (an absolute path or "..") stops the conversion.
 """
 import hashlib
 import json
+import os
 import re
 import shutil
 import sys
+import tempfile
 import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -77,6 +85,46 @@ def slugify(s: str) -> str:
     s = re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
     return s[:40] or "book"
 
+class UnsafePath(Exception):
+    pass
+
+def inside(root: Path, name: str) -> Path:
+    """Where archive path `name` goes under `root`; UnsafePath if it would land outside."""
+    if not name or name.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", name) or ".." in re.split(r"[/\\]", name):
+        raise UnsafePath(name)
+    dest = (root / name).resolve()
+    try:
+        dest.relative_to(root.resolve())
+    except ValueError:
+        raise UnsafePath(name)
+    return dest
+
+def replace_dir(new: Path, final: Path):
+    """Put `new` where `final` is, keeping the old folder until the swap has worked."""
+    old = None
+    if final.exists():
+        old = Path(tempfile.mkdtemp(prefix=f".{final.name}-old-", dir=final.parent))
+        old.rmdir()
+        final.rename(old)
+    try:
+        new.rename(final)
+    except BaseException:
+        if old is not None:
+            old.rename(final)
+        raise
+    if old is not None:
+        shutil.rmtree(old, ignore_errors=True)
+
+def write_atomic(path: Path, text: str):
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
 def main():
     epub = Path(sys.argv[1]).expanduser().resolve()
     library = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else \
@@ -96,11 +144,49 @@ def main():
     opf_bytes = zf.read(opf_path)
     title, author, identifier = parse_opf(opf_bytes)
     book_id = slugify(title)
-    out = books_dir / book_id
-    if out.exists():
-        print(f"book '{book_id}' already exists in library; replacing")
-        shutil.rmtree(out)
-    out.mkdir(parents=True)
+    final = books_dir / book_id
+    conv = library / "converted"
+    conv.mkdir(exist_ok=True)
+    epub_out = conv / (book_id + ".epub")
+    # Built here and checked; moved into place only if it passes.
+    out = Path(tempfile.mkdtemp(prefix=f".{book_id}-new-", dir=books_dir))
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{book_id}-", suffix=".epub", dir=conv)
+    os.close(fd)
+    epub_tmp = Path(tmp_name)
+    try:
+        code = convert(zf, epub, fonts_dir, opf_path, opf_bytes, title, author, identifier,
+                       book_id, out, epub_tmp)
+        if code:
+            print(f"    nothing replaced: books/{book_id} and converted/{book_id}.epub are as they were",
+                  file=sys.stderr)
+            return code
+        if final.exists():
+            print(f"book '{book_id}' already exists in library; replacing")
+        replace_dir(out, final)
+        os.replace(epub_tmp, epub_out)
+        meta = json.loads((final / "meta.json").read_text())
+        index_path = books_dir / "list.json"
+        index = json.loads(index_path.read_text()) if index_path.exists() else []
+        index = [b for b in index if b["id"] != book_id]
+        index.append({"id": book_id, "title": meta["title"], "author": meta["author"],
+                      "cover": f"books/{book_id}/cover.jpg" if meta["cover"] else None})
+        write_atomic(index_path, json.dumps(index, indent=2))
+        print(f"    converted epub: {epub_out}")
+        print("    validation passed")
+        return 0
+    except UnsafePath as e:
+        print(f"UNSAFE PATH in archive: {e} (it would be written outside the book's folder)", file=sys.stderr)
+        print(f"    nothing replaced: books/{book_id} and converted/{book_id}.epub are as they were",
+              file=sys.stderr)
+        return 1
+    finally:
+        if out.exists():
+            shutil.rmtree(out, ignore_errors=True)
+        epub_tmp.unlink(missing_ok=True)
+
+def convert(zf, epub, fonts_dir, opf_path, opf_bytes, title, author, identifier, book_id, out, epub_out):
+    """Unpacks and prepares the book into `out` and writes the converted epub to `epub_out`. 0 if it validates."""
+    inside(out, opf_path)
 
     # encryption map (opf-relative, URL-decoded: iBooks ships %20-style URIs)
     enc_map = {}
@@ -130,7 +216,7 @@ def main():
             continue
         if Path(name).name in JUNK_NAMES or name in JUNK_PATHS:
             continue
-        dest = out / name
+        dest = inside(out, name)
         dest.parent.mkdir(parents=True, exist_ok=True)
         data = zf.read(name)
 
@@ -248,7 +334,7 @@ def main():
             if rel.startswith(opf_parent + "/"):
                 injected[rel[len(opf_parent) + 1:]] = rel
         if injected:
-            opf_file = out / opf_path
+            opf_file = inside(out, opf_path)
             tree = ET.parse(str(opf_file))
             root = tree.getroot()
             ns = "{http://www.idpf.org/2007/opf}"
@@ -270,18 +356,7 @@ def main():
                 k += 1
             tree.write(str(opf_file), encoding="utf-8", xml_declaration=True)
 
-    # refresh library index
-    index_path = books_dir / "list.json"
-    index = json.loads(index_path.read_text()) if index_path.exists() else []
-    index = [b for b in index if b["id"] != book_id]
-    index.append({"id": book_id, "title": meta["title"], "author": meta["author"],
-                  "cover": f"books/{book_id}/cover.jpg" if cover else None})
-    index_path.write_text(json.dumps(index, indent=2))
-
     # also emit a single converted .epub (importable into the app)
-    conv = library / "converted"
-    conv.mkdir(exist_ok=True)
-    epub_out = conv / (book_id + ".epub")
     with zipfile.ZipFile(epub_out, "w") as z:
         z.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
         for f in sorted(out.rglob("*")):
@@ -293,7 +368,6 @@ def main():
     print(f"OK  {title!r} by {author!r} -> books/{book_id} "
           f"({n_deob} deobfuscated, {n_fonts} injected, {n_toc} index pages, touch {n_touch}, "
           f"apb {n_apb}, dbg-strip {n_dbg}, play-gate {n_gate})")
-    print(f"    converted epub: {epub_out}")
 
     # validate the converted epub before anyone imports it
     errors = []
@@ -340,7 +414,6 @@ def main():
         for e in errors:
             print(f"  - {e}", file=sys.stderr)
         return 1
-    print("    validation passed")
     return 0
 
 if __name__ == "__main__":
