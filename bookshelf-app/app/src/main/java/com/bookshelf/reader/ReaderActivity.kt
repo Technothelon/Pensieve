@@ -10,9 +10,12 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.ActionMode
+import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
@@ -47,6 +50,8 @@ class ReaderActivity : AppCompatActivity() {
     private val manifestMimes = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val obfuscatedFonts = java.util.concurrent.ConcurrentHashMap<String, List<FontObfuscation.Key>>()
     private val bridge = Bridge()
+    /** Real taps on the reader; Search and Ask Claude leave the app only right after one. */
+    private val userTap = UserTap()
     private val appSettings by lazy { AppSettings(this) }
     /** Opened on the first offline lookup; null if the bundled file cannot be read. */
     private val dictionary by lazy {
@@ -196,6 +201,17 @@ class ReaderActivity : AppCompatActivity() {
             override fun startActionMode(callback: ActionMode.Callback?): ActionMode? {
                 val wrapped = callback?.let { SelectionActionModeCallback(it) } ?: callback
                 return super.startActionMode(wrapped)
+            }
+
+            // Seen here before the page gets them, so a script cannot fake them.
+            override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                if (event.actionMasked == MotionEvent.ACTION_UP) userTap.tapped(event.eventTime)
+                return super.dispatchTouchEvent(event)
+            }
+
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                if (event.action == KeyEvent.ACTION_UP && event.keyCode in ACTIVATE_KEYS) userTap.tapped(event.eventTime)
+                return super.dispatchKeyEvent(event)
             }
         }
         container = FrameLayout(this)
@@ -396,6 +412,11 @@ class ReaderActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun askClaude(text: String, bookTitle: String) {
+            // A book script can call this too; only the reader's own button, tapped, opens Claude.
+            if (!userTap.take(SystemClock.uptimeMillis())) {
+                android.util.Log.w("ReaderActivity", "Ask Claude refused: no tap")
+                return
+            }
             runOnUiThread {
                 try {
                     val prompt = if (bookTitle.isNotBlank()) {
@@ -444,11 +465,16 @@ class ReaderActivity : AppCompatActivity() {
         /**
          * The selection bar's Search button: a Google search for the passage, in the browser.
          * Returns false, opening nothing, when there is no internet; the page then shows define().
+         * A book script can call this too, so the browser opens only right after a real tap.
          */
         @JavascriptInterface
         fun searchWeb(text: String): Boolean {
             if (text.isBlank()) return true
             if (!isOnline()) return false
+            if (!userTap.take(SystemClock.uptimeMillis())) {
+                android.util.Log.w("ReaderActivity", "Search refused: no tap")
+                return true
+            }
             runOnUiThread {
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(WebSearch.googleUrl(text))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -676,4 +702,8 @@ class ReaderActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    private companion object {
+        /** Keys that press a focused button, for keyboard users. */
+        val ACTIVATE_KEYS = setOf(KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_SPACE)
+    }
 }
