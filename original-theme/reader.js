@@ -847,7 +847,8 @@ function saveReadingPosition() {
     const frame = curFrame();
     const w = frame?.contentWindow;
     const doc = frame?.contentDocument;
-    if (frame && w && doc?.body && (frame.dataset.href || null) === href) {
+    // A page a book script went to has no place of this chapter.
+    if (frame && w && doc?.body && doc !== frame._foreignDoc && (frame.dataset.href || null) === href) {
       if (isPaged()) noteCheapPosition(href, current, pageOf(w), w.scrollY, true);
       else noteCheapPosition(href, current, null, w.scrollY, false);
     } else {
@@ -1517,7 +1518,42 @@ function loadChapter(i, landingParam) {
 }
 
 frames.forEach((f) => f.addEventListener("load", () => onFrameLoad(f)));
+/* A book script set its chapter's location (location.href = …): the frame was
+ * ready, and its document changed while its src stayed the same (every load
+ * the reader makes clears _readerReady first and sets src). The page it went
+ * to never becomes the reader's. A chapter of this book opens as its link
+ * would; anything else (another site, which the app doesn't load, or a book
+ * file that isn't a chapter) puts the chapter back at its place. A chapter
+ * that keeps leaving is left alone after three tries in ten seconds. */
+const bookNavigations = {};      // href -> recent recovery times
+function recoverFromBookNavigation(frame) {
+  const href = frame._expectedHref;
+  frame._readerReady = false;
+  frame._loadDoc = null;
+  frame._foreignDoc = frame.contentDocument;   // no place is saved from it (null for another site)
+  frame._loadFailed = href;       // loaded again before it is shown
+  const now = Date.now();
+  const recent = (bookNavigations[href] || []).filter(t => now - t < 10000);
+  bookNavigations[href] = [...recent, now];
+  if (recent.length >= 3) { hint("This chapter keeps leaving the page"); return; }
+  let target = -1, fragment = "";
+  try {
+    const u = new URL(frame.contentWindow.location.href);   // another site's page isn't readable
+    if (u.href.startsWith(ROOT)) {
+      target = spineIndexForHref(u.href.slice(ROOT.length).split("#")[0].split("?")[0]);
+      fragment = u.hash.slice(1);
+    }
+  } catch (_) {}
+  if (frame !== curFrame()) { scheduleNeighborPrep(0); return; }
+  const at = spine.indexOf(href);
+  if (target >= 0 && (target !== at || fragment)) loadChapter(target, fragment ? { fragment } : "start");
+  else if (at >= 0) loadChapter(at);
+}
 async function onFrameLoad(frame) {
+  if (frame._readerReady && frame._loadDoc && frame.contentDocument !== frame._loadDoc && frame.src === frame._loadSrc) {
+    recoverFromBookNavigation(frame);
+    return;
+  }
   /* EVERY frame gets enhanced (widgets, highlights, gestures) so a slide
    * always reveals fully-styled content. Restore-scroll only applies to
    * the frame that is becoming the live chapter. */
@@ -1741,7 +1777,9 @@ async function onFrameLoad(frame) {
 
     frame._readerReady = true;
     frame._loadDoc = doc;
+    frame._loadSrc = frame.src;
     frame._loadFailed = null;
+    frame._foreignDoc = null;
     frame.dispatchEvent(new Event("readerready"));
     /* theme flash fix: paint the frame's own background with the theme color
      * BEFORE it becomes visible — the iframe default is white, so night/sepia
