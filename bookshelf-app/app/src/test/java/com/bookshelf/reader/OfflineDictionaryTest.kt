@@ -5,9 +5,15 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
+import java.io.Closeable
 import java.io.File
+import java.io.RandomAccessFile
+import java.lang.ref.WeakReference
+import java.nio.channels.ClosedChannelException
 
 /** Runs against the bundled file (assets/dictionary), built from English Wiktionary. */
 class OfflineDictionaryTest {
@@ -17,6 +23,32 @@ class OfflineDictionaryTest {
     private fun card(selection: String) = dict.lookup(selection)?.let(::JSONObject)
     private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
     private fun senses(e: JSONObject) = e.getJSONArray("s").let { s -> (0 until s.length()).map { s.getString(it) } }
+
+    /** A dictionary whose file is owned by a Closeable nothing else holds, as an AssetFileDescriptor is on the phone. */
+    private fun ownedDictionary(onClose: () -> Unit): Pair<OfflineDictionary, WeakReference<Closeable>> {
+        val raf = RandomAccessFile(File(assets, "en-wiktionary.dict"), "r")
+        val owner = Closeable { onClose(); raf.close() }
+        return OfflineDictionary(OfflineDictionary.channelSource(owner, raf.channel, 0, raf.length())) to WeakReference(owner)
+    }
+
+    @Test fun theDictionaryKeepsWhatOwnsItsFileUntilClosed() {
+        var closed = 0
+        val (d, owner) = ownedDictionary { closed++ }
+        repeat(5) { System.gc(); System.runFinalization(); Thread.sleep(20) }
+        assertNotNull("the file's owner is still held", owner.get())
+        assertEquals("swing", JSONObject(d.lookup("swung")!!).getJSONArray("forms").getJSONObject(0).getString("word"))
+        assertEquals(0, closed)
+        d.close()
+        assertEquals(1, closed)
+        try { d.lookup("swung"); fail("looked up after closing") } catch (_: ClosedChannelException) {}
+    }
+
+    @Test fun aDictionaryOpenedFromAFileCloses() {
+        val d = OfflineDictionary.open(File(assets, "en-wiktionary.dict"))
+        assertTrue(d.entries("swing") != null)
+        d.close()
+        try { d.entries("swing"); fail("looked up after closing") } catch (_: ClosedChannelException) {}
+    }
 
     @Test fun theWholeOfEnglishWiktionaryIsThere() {
         assertTrue(dict.keyCount > 1_000_000)

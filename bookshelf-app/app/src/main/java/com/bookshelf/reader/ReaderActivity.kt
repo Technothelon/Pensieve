@@ -53,12 +53,13 @@ class ReaderActivity : AppCompatActivity() {
     /** Real taps on the reader; Search and Ask Claude leave the app only right after one. */
     private val userTap = UserTap()
     private val appSettings by lazy { AppSettings(this) }
-    /** Opened on the first offline lookup; null if the bundled file cannot be read. */
-    private val dictionary by lazy {
+    /** Opened on the first offline lookup; null if the bundled file cannot be read. Closed with the reader. */
+    private val dictionaryOpen = lazy {
         try { OfflineDictionary.open(assets) } catch (e: Exception) {
             android.util.Log.e("ReaderActivity", "Offline dictionary unavailable", e); null
         }
     }
+    private val dictionary by dictionaryOpen
 
     /** A network that has been checked to reach the internet (not just a Wi-Fi with no connection). */
     private fun isOnline(): Boolean = try {
@@ -699,6 +700,7 @@ class ReaderActivity : AppCompatActivity() {
         flushReadingProgress()
         closeMediaFullscreen()
         web.destroy()
+        if (dictionaryOpen.isInitialized()) try { dictionaryOpen.value?.close() } catch (_: Exception) {}
         super.onDestroy()
     }
 

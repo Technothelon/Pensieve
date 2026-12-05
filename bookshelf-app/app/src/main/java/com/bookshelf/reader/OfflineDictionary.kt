@@ -4,6 +4,7 @@ import android.content.res.AssetManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.Closeable
 import java.io.File
 import java.io.FileInputStream
 import java.io.RandomAccessFile
@@ -18,12 +19,16 @@ import java.util.zip.Inflater
  * (which documents the file layout). Opening reads only the block index; each lookup inflates
  * one block of about 32 KB.
  */
-class OfflineDictionary(private val source: Source) {
+class OfflineDictionary(private val source: Source) : Closeable {
     /** Random access to the dictionary file. */
-    interface Source {
+    interface Source : Closeable {
         val size: Long
         fun read(offset: Long, length: Int): ByteArray
+        override fun close() {}
     }
+
+    /** Closes the file; lookups after this fail. */
+    override fun close() = source.close()
 
     private val firstKeys: Array<ByteArray>
     private val offsets: LongArray
@@ -158,17 +163,27 @@ class OfflineDictionary(private val source: Source) {
 
         fun open(file: File): OfflineDictionary {
             val raf = RandomAccessFile(file, "r")
-            return OfflineDictionary(channelSource(raf.channel, 0, raf.length()))
+            return opened(raf) { OfflineDictionary(channelSource(raf, raf.channel, 0, raf.length())) }
         }
 
         /** Needs the file stored uncompressed in the APK (noCompress "dict" in build.gradle.kts). */
         fun open(assets: AssetManager): OfflineDictionary {
             val fd = assets.openFd(ASSET)
-            return OfflineDictionary(channelSource(FileInputStream(fd.fileDescriptor).channel, fd.startOffset, fd.length))
+            return opened(fd) { OfflineDictionary(channelSource(fd, FileInputStream(fd.fileDescriptor).channel, fd.startOffset, fd.length)) }
         }
 
-        private fun channelSource(channel: FileChannel, start: Long, length: Long) = object : Source {
+        /** Closes [owner] if the dictionary can't be made from it. */
+        private inline fun opened(owner: Closeable, make: () -> OfflineDictionary): OfflineDictionary =
+            try { make() } catch (e: Throwable) { try { owner.close() } catch (_: Exception) {}; throw e }
+
+        /**
+         * Reads [channel] between [start] and [start] + [length]. The source holds on to [owner],
+         * which owns the file descriptor: an AssetFileDescriptor closes its descriptor when it is
+         * garbage collected, which would break the channel under later lookups.
+         */
+        internal fun channelSource(owner: Closeable, channel: FileChannel, start: Long, length: Long) = object : Source {
             override val size = length
+            override fun close() { try { channel.close() } finally { owner.close() } }
             override fun read(offset: Long, length: Int): ByteArray {
                 val buf = ByteBuffer.allocate(length)
                 var at = start + offset
