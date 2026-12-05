@@ -72,7 +72,7 @@ internal object DataImport {
             val s = shelfList.optJSONObject(i) ?: throw Invalid("Shelf ${i + 1} in the file is not valid.")
             val name = (s.opt("name") as? String)?.trim().orEmpty()
             val ids = s.optJSONArray("books")
-            if (name.isEmpty() || name.length > 200 || ids == null) throw Invalid("Shelf ${i + 1} in the file is not valid.")
+            if (name.isEmpty() || ids == null) throw Invalid("Shelf ${i + 1} in the file is not valid.")
             FileShelf(name, (0 until ids.length()).map { ids.opt(it) as? String ?: throw Invalid("Shelf “$name” in the file is not valid.") })
         }
         return FileData(root.opt("exported") as? String ?: "", palette, shelves, books)

@@ -47,6 +47,15 @@ class DataImportTest {
         assertEquals("1970-01-01T00:00:00Z", data.exported)
     }
 
+    @Test fun aLongShelfNameIsReadBack() {
+        // The app puts no limit on a shelf's name, so a file it made can have a long one.
+        val name = "A shelf with a very long name ".repeat(10).trim()
+        assertTrue(name.length > 200)
+        val data = DataImport.parse(fileText(listOf(book("a")), shelves = listOf(Shelf("s1", name, mutableListOf("a")))))
+        assertEquals(name, data.shelves.single().name)
+        assertEquals(listOf("a"), data.shelves.single().books)
+    }
+
     @Test fun otherFilesAreRefused() {
         val notOurs = "This isn't a Pensieve data file."
         assertEquals(notOurs, invalid("not json"))
