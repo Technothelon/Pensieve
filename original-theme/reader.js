@@ -1258,6 +1258,16 @@ function completeNavigation(op) {
       }
       bindLandedPosition(href, toIdx, null);
       __lastRestoreVia = 'explicit';
+    } else if (op.landing?.annotation) {
+      // An older, paragraph-based annotation: its painted words, else its paragraph.
+      let landed = false;
+      try { landed = landOnAnnotation(doc, win, op.landing.annotation); } catch (e) { console.warn("Landing failed", e); }
+      if (landed) {
+        bindLandedPosition(href, toIdx, null);
+        __lastRestoreVia = 'explicit';
+      } else {
+        restoreStoredPosition(doc, win, href, toIdx);
+      }
     } else if (op.landing?.scrub != null) {
       const frac = op.landing.scrub;
       if (isPaged()) {
@@ -1883,6 +1893,16 @@ function toggleChrome() {
 }
 
 /* find and reveal the paragraph containing a search match */
+/* Shows an annotation's words: its painted span (the renderer has finished by
+ * the time a chapter lands), else paragraph N as the renderer counts them. */
+function landOnAnnotation(doc, win, a) {
+  const el = (a.id && doc.querySelector(`[data-hn-id="${CSS.escape(a.id)}"]`)) ||
+    (Number.isInteger(a.paragraph) && a.paragraph >= 0 ? doc.body.querySelectorAll('p')[a.paragraph] : null);
+  if (!el) return false;
+  if (isPaged()) showPage(win, ReadingLayout.pageAt(doc, el.getBoundingClientRect()), true);
+  else el.scrollIntoView({ block: 'center' });
+  return true;
+}
 /* A link's destination in a chapter: the element with that id, or a legacy
  * named anchor (<a name>). A malformed escape (#%E0%A4) is used as written. */
 function fragmentTarget(doc, fragment) {
@@ -3552,7 +3572,8 @@ function renderNotesList() {
       if(h.unplaced) { window.PensieveAnnotations?.showUnplaced(h); return; }
       typeof pushNavStack === "function" && pushNavStack();
       closeDrawer();
-      loadChapter(h.ch, h.pid === "document" ? {offset:h.start,length:h.end-h.start} : h.pid ? parseInt(h.pid.slice(1),10) : null);
+      loadChapter(h.ch, h.pid === "document" ? {offset:h.start,length:h.end-h.start}
+        : h.pid ? {annotation: {id: h.id, paragraph: parseInt(String(h.pid).slice(1), 10)}} : null);
     });
     notesList.appendChild(li);
   }
