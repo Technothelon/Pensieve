@@ -172,7 +172,20 @@ ok(hp.includes('img{height:auto!important}'), 'generic CSS pins img height auto 
 ok(hp.includes('p[data-reader-illustration] > img{display:block') && hp.includes('markIllustrationParagraphs(doc);'), 'verified image-only paragraphs center as blocks regardless of paragraph alignment');
 
 // --- Round 54: HP design identity is per-book, not per-chapter ---
-ok(hp.includes('isEnhancedHPEdition = hasHPFont && hasHPMoment') && hp.includes("classList.toggle('hp-enhanced', isEnhancedHPEdition)") && !hp.includes("BOOK_TITLE.includes('Harry Potter')"), 'package identity gates enhanced HP styling consistently, independently of title and chapter markers');
+// The gate moved into BookContent.isEnhancedEdition (shared with annotation matching): the
+// package must carry the HP font and a Moment widget. The book's title plays no part.
+{
+  const vm = require('vm');
+  const box = {window: {}};
+  vm.runInNewContext(fs.readFileSync(path.join(MUSE, 'HP-Library', 'book-content.js'), 'utf8'), box);
+  const enhanced = box.window.BookContent.isEnhancedEdition;
+  const font = 'OEBPS/Fonts/HarryPotterFawkes.otf', moment = 'OEBPS/widgets/B1C1M1.wdgt/index.html';
+  const gate = enhanced([font, moment, 'OEBPS/Text/c1.xhtml']) && !enhanced([font, 'OEBPS/Text/c1.xhtml']) &&
+    !enhanced([moment]) && !enhanced(['OEBPS/Text/Harry Potter.xhtml']);
+  ok(gate && hp.includes('isEnhancedHPEdition = BookContent.isEnhancedEdition(Object.values(manifest));') &&
+    hp.includes("classList.toggle('hp-enhanced', isEnhancedHPEdition)") && !hp.includes("BOOK_TITLE.includes('Harry Potter')"),
+    'package identity gates enhanced HP styling consistently, independently of title and chapter markers');
+}
 
 // --- Round 56 note: the per-page hp-toc app hack was reverted in Round 58;
 // index design now ships inside converted books (prepare_book TOC step). ---
