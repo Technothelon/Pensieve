@@ -1864,6 +1864,8 @@ let tbTimer = null;
 const TB_AUTOHIDE_MS = 4500;
 function showToolbar() {
   clearTimeout(tbTimer);
+  // A widget in fullscreen covers the page; the toolbar would sit over its ✕.
+  if (document.body.classList.contains("fs-open")) return;
   isChromeToggling = true;
   document.body.classList.remove("tb-hidden");
   try { NATIVE?.setChromeVisible(true); } catch (_) {}
@@ -2230,6 +2232,7 @@ function openWidgetFullscreen(holder) {
     doc.body.appendChild(btn);
   }
   document.body.classList.add("fs-open");     // keep reader chrome hidden
+  clearTimeout(tbTimer); dismissChromeFloaters(); hideToolbarNow();
 }
 
 function closeWidgetFullscreen() {
