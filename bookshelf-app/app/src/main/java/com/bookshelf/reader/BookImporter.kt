@@ -31,9 +31,10 @@ object BookImporter {
         require(target.path.startsWith(root.canonicalPath + File.separator)) { "Invalid path in EPUB" }
         return target
     }
-    fun import(context: Context, epub: File): String? {
-        val books = File(context.filesDir, "books").apply { mkdirs() }
-        val temp = File.createTempFile("epub-", "", context.cacheDir).apply { delete(); mkdir() }
+    fun import(context: Context, epub: File): String? = import(File(context.filesDir, "books"), context.cacheDir, epub)
+    internal fun import(books: File, cacheDir: File, epub: File): String? {
+        books.mkdirs()
+        val temp = File.createTempFile("epub-", "", cacheDir).apply { delete(); mkdir() }
         try {
             var bytes = 0L
             ZipInputStream(epub.inputStream().buffered()).use { zip ->
@@ -61,8 +62,6 @@ object BookImporter {
             val title = elements(opf, "title").firstOrNull()?.textContent?.trim().orEmpty().ifBlank { epub.nameWithoutExtension }
             val author = elements(opf, "creator").firstOrNull()?.textContent?.trim().orEmpty()
             val slug = title.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(40).ifBlank { "book" }
-            var id = slug; var suffix = 2
-            while (File(books, id).exists()) id = "$slug-${suffix++}"
             val coverFile = EpubCover.find(temp, path)
             val coverPath = coverFile?.takeIf { it.isFile }?.let { EpubCover.relativePath(temp, it) }
             // Content revision: a fresh id per import. Imported content is
@@ -72,14 +71,27 @@ object BookImporter {
             // replacement/update path must mint a new revision here, or
             // stale counts will be trusted for new content.
             val revision = java.util.UUID.randomUUID().toString()
-            File(temp, "meta.json").writeText(JSONObject().put("id",id).put("title",title).put("author",author).put("opf",path).put("cover", coverPath).put("revision",revision).toString())
-            val dest = File(books, id)
-            if (!temp.renameTo(dest)) {
-                try { temp.copyRecursively(dest, false) }
-                catch (e: Exception) { dest.deleteRecursively(); throw e }
+            // One import at a time picks a free id and moves in: imports can run from two
+            // screens at once, and two books with one title would otherwise take one folder.
+            synchronized(this) {
+                var id = slug; var suffix = 2
+                while (File(books, id).exists()) id = "$slug-${suffix++}"
+                File(temp, "meta.json").writeText(JSONObject().put("id",id).put("title",title).put("author",author).put("opf",path).put("cover", coverPath).put("revision",revision).toString())
+                place(temp, File(books, id))
+                return id
             }
-            return id
         } finally { temp.deleteRecursively() }
+    }
+    /**
+     * Moves the unpacked book into its folder. If the folder appeared anyway (something
+     * other than an import made it), nothing in it is touched: the copy fallback creates
+     * the folder itself first, and only a folder it created is removed when the copy fails.
+     */
+    internal fun place(temp: File, dest: File) {
+        if (temp.renameTo(dest)) return
+        if (!dest.mkdir()) throw java.io.IOException("Book folder ${dest.name} already exists")
+        try { temp.copyRecursively(dest, false) }
+        catch (e: Exception) { dest.deleteRecursively(); throw e }
     }
     fun importFromUri(context: Context, uri: android.net.Uri): String? {
         val temp = File.createTempFile("epub-import-", ".epub", context.cacheDir)
