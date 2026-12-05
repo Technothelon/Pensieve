@@ -3503,7 +3503,7 @@ updateAnnotationColours();
 function annotationHex(h) { return HL_UI_COLORS[h.color] || AnnotationTools.hex(h.colorHex) || annotationPalette.colors[0].hex; }
 function styleAnnotationSpan(span,h) {
   const underline=h.style==='underline', color=annotationHex(h);
-  span.className='hp-hl'+(h.note?' hp-note':'');
+  span.className='hp-hl'+(h.note?' hp-note':'')+(underline?' hp-ul':'');
   span.style.background=underline?'transparent':color+'4d';
   span.style.textDecoration=underline?'underline':'';
   span.style.textDecorationColor=underline?color:'';
@@ -6826,7 +6826,10 @@ function applyTheme() {
     style.textContent = `html,body{background-color:${colors.background}!important;}` +
       (theme === 'day' ? '' : `body{color:${colors.ink}!important;}body :not(img):not(video):not(audio):not(svg):not(svg *):not(.hp-widget):not(iframe):not(.hp-hl):not(a):not(a *){color:inherit!important;background-color:transparent!important;}`) +
       `a[href],a[href] *{color:${colors.link}!important;-webkit-text-fill-color:currentColor!important;}` +
-      '.hp-hl,.hp-hl *,a[href].hp-hl,a[href] .hp-hl,a[href] .hp-hl *{color:#202522!important;-webkit-text-fill-color:#202522!important;}' +
+      // Highlights sit on a light wash, so their words are dark in every reading colour.
+      // Underlines have no wash: their words keep the page's ink, or the link colour.
+      '.hp-hl:not(.hp-ul),.hp-hl:not(.hp-ul) *,a[href].hp-hl:not(.hp-ul),a[href] .hp-hl:not(.hp-ul),a[href] .hp-hl:not(.hp-ul) *{color:#202522!important;-webkit-text-fill-color:#202522!important;}' +
+      '.hp-ul{color:inherit!important;}.hp-ul,.hp-ul *{-webkit-text-fill-color:currentColor!important;}' +
       '.hp-hl{box-decoration-break:clone;-webkit-box-decoration-break:clone;border-radius:2px;}';
   });
 }
