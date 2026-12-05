@@ -28,7 +28,9 @@ window.ReadingLayout = (() => {
       }
       offset += node.textContent.length;
     }
-    return { offset: 0, viewportY: 0 };
+    // No text on screen (a tall illustration): no anchor. Callers keep the
+    // settled scroll or page instead of a made-up offset at the chapter's start.
+    return null;
   }
   function rangeAt(doc, offset, length = 1) {
     const nodes = textNodes(doc); let base = 0;

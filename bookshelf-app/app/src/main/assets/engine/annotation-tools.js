@@ -116,7 +116,8 @@
     (h.tags === undefined || (Array.isArray(h.tags) && h.tags.length <= 100 && h.tags.every(t => typeof t === 'string' && t.length <= 1000)));
   const validBookmark = b => isRecord(b) && isInt(b.ch) && (b.y === undefined || typeof b.y === 'number') &&
     (b.anchor === undefined || b.anchor === null || (isRecord(b.anchor) && typeof b.anchor.offset === 'number')) &&
-    (b.t === undefined || typeof b.t === 'string') && (b.at === undefined || typeof b.at === 'number');
+    (b.t === undefined || typeof b.t === 'string') && (b.at === undefined || typeof b.at === 'number') &&
+    (b.page === undefined || (isInt(b.page) && b.page >= 0));
   // A highlight's tags, tidied as the reader shows them; compared ignoring order and case.
   const tagsOf = h => Array.isArray(h.tags) ? tagList(h.tags.filter(t => typeof t === 'string')) : [];
   const tagsKey = h => tagsOf(h).map(t => t.toLocaleLowerCase()).sort().join('\n');
@@ -126,9 +127,11 @@
   // The same annotation: same id or source id, or exactly the same text position (made separately on each phone).
   const sameHighlight = (p, f) => p.id === f.id || (!!f.sourceId && p.sourceId === f.sourceId) ||
     (!f.unplaced && !p.unplaced && p.ch === f.ch && (p.pid ?? null) === (f.pid ?? null) && p.start === f.start && p.end === f.end);
-  // The reader's own rule for "a bookmark is already here".
+  // The reader's own rule for "a bookmark is already here". With no text anchor
+  // (an illustration), a page-turning bookmark is its page, a scrolling one its scroll.
   const sameBookmark = (p, f) => p.ch === f.ch && ((f.at !== undefined && p.at === f.at) ||
-    (p.anchor && f.anchor ? Math.abs(p.anchor.offset - f.anchor.offset) < 80 : !p.anchor && !f.anchor && Math.abs((p.y || 0) - (f.y || 0)) < 300));
+    (p.anchor && f.anchor ? Math.abs(p.anchor.offset - f.anchor.offset) < 80 : !p.anchor && !f.anchor &&
+      (p.page != null || f.page != null ? p.page === f.page : Math.abs((p.y || 0) - (f.y || 0)) < 300)));
   // Another edition: what a reader sees apart from the place, which is this phone's.
   const editionContent = h => JSON.stringify([h.note || '', h.color, h.style || 'highlight', tagsKey(h)]);
   const quoteKey = text => normalize(String(text || '')).text.trim();

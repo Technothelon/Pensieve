@@ -809,9 +809,16 @@ function cheapCheckpoint(frame, doc, w, href, pos, pagedNow) {
         if (isPaged()) page = pageOf(snapFrame.contentWindow);
         else scroll = snapFrame.contentWindow.scrollY;
       } catch (_) {}
-      lastCheckpoint = { href: snapHref, ch: snapCh, anchor, page, scroll };
-      localStorage.setItem(K("anchor-" + snapHref), JSON.stringify(anchor));
-      try { localStorage.setItem(K("anchorT-" + snapHref), String(Date.now())); } catch (_) {}
+      if (anchor) {
+        lastCheckpoint = { href: snapHref, ch: snapCh, anchor, page, scroll };
+        localStorage.setItem(K("anchor-" + snapHref), JSON.stringify(anchor));
+        try { localStorage.setItem(K("anchorT-" + snapHref), String(Date.now())); } catch (_) {}
+      } else {
+        // No text on screen: the settled scroll or page is the position.
+        noteCheapPosition(snapHref, snapCh, page, scroll, isPaged());
+        if (lastCheckpoint?.href === snapHref) lastCheckpoint.anchor = null;
+        dropStoredAnchor(snapHref);
+      }
       try { syncBookmarkState(anchor); } catch (_) {}
     } catch (_) {}
   }, SETTLE_MS);
@@ -1228,7 +1235,9 @@ function completeNavigation(op) {
       if (pb.anchor && ReadingLayout.restore(doc, pb.anchor)) {
         updateGlobalProgress();
       } else {
-        if (isPaged()) {
+        if (isPaged() && pb.page != null) {
+          showPage(win, pb.page, true);
+        } else if (isPaged()) {
           let landed = false;
           for (const el of doc.body.children) {
             if (el.offsetTop >= pb.y - 40) { el.scrollIntoView({ block: "start", inline: "start" }); landed = true; break; }
@@ -3556,12 +3565,15 @@ function saveBookmarks() {
 }
 
 function toggleBookmark() {
-  const y = Math.round(curFrame().contentWindow.scrollY);
+  const win = curFrame().contentWindow;
+  const y = Math.round(win.scrollY);
+  const page = isPaged() ? pageOf(win) : null;
   const anchor = ReadingLayout.capture(curFrame().contentDocument);
-  const idx = bookmarkIndexAt(anchor, y);
+  const idx = bookmarkIndexAt(anchor, y, page);
   // No alert: the menu's filled/outline icon shows the state (user request).
+  // A spot with no text on screen (an illustration) is kept by its scroll or page.
   if (idx >= 0) bookmarks.splice(idx, 1);
-  else bookmarks.push({ ch: current, y: y, anchor,
+  else bookmarks.push({ ch: current, y: y, anchor, ...(page != null && !anchor ? { page } : {}),
     t: bookmarkLabel(), at: Date.now() });
   saveBookmarks();
   renderBookmarks();
@@ -3578,10 +3590,10 @@ const BM_ICON_ADD_SVG = `<svg id="bm-toggle-icon" viewBox="0 0 24 24" fill="none
 const BM_ICON_REMOVE_SVG = `<svg id="bm-toggle-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.5 3h11a1.5 1.5 0 0 1 1.5 1.5v16.74a.75.75 0 0 1-1.173.614L12 17.58l-5.827 4.274A.75.75 0 0 1 5 21.24V4.5A1.5 1.5 0 0 1 6.5 3z"/></svg>`;
 
 /* The one bookmark-at-this-spot rule (toggle, menu label, bottom button). */
-function bookmarkIndexAt(anchor, y) {
+function bookmarkIndexAt(anchor, y, page) {
   return bookmarks.findIndex(b => b.ch === current && (b.anchor
     ? !!anchor && Math.abs(b.anchor.offset - anchor.offset) < 80
-    : !isPaged() && Math.abs(b.y - y) < 300));
+    : isPaged() ? b.page != null && b.page === page : Math.abs(b.y - y) < 300));
 }
 /* Bookmark state is shown only by the overflow menu's toggle (and a bottom
  * button, when a shell provides one). It needs a full text scan, so it is
@@ -3593,7 +3605,7 @@ function refreshBookmarkState(anchor) {
   if (current < 0 || !doc?.body || !win) return;
   let here = false;
   if (bookmarks.some(b => b.ch === current)) {
-    here = bookmarkIndexAt(anchor || ReadingLayout.capture(doc), Math.round(win.scrollY)) >= 0;
+    here = bookmarkIndexAt(anchor || ReadingLayout.capture(doc), Math.round(win.scrollY), isPaged() ? pageOf(win) : null) >= 0;
   }
   const label = document.getElementById("bm-toggle-label");
   if (label) label.textContent = here ? "Remove bookmark" : "Add bookmark";
@@ -3646,13 +3658,15 @@ function renderBookmarks() {
 function gotoBookmark(b) {
   typeof pushNavStack === "function" && pushNavStack();
   if (current !== b.ch) {
-    pendingBookmark = { y: b.y, anchor: b.anchor };
+    pendingBookmark = { y: b.y, anchor: b.anchor, page: b.page };
     loadChapter(b.ch);
   } else {
     pendingBookmark = null;
-    const doc = curFrame().contentDocument;
-    if (!(b.anchor && ReadingLayout.restore(doc, b.anchor)))
-      curFrame().contentWindow.scrollTo(0, b.y);
+    const doc = curFrame().contentDocument, win = curFrame().contentWindow;
+    if (!(b.anchor && ReadingLayout.restore(doc, b.anchor))) {
+      if (isPaged() && b.page != null) showPage(win, b.page, true);
+      else win.scrollTo(0, b.y);
+    }
     updateGlobalProgress();
     syncBookmarkState();
   }
