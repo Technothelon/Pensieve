@@ -1251,7 +1251,8 @@ function completeNavigation(op) {
       bindLandedPosition(href, toIdx, null);
       __lastRestoreVia = 'explicit';
     } else if (op.landing?.search) {
-      scrollToMatch(doc, op.landing.search);
+      // A destination that can't be found or read leaves the chapter at its start.
+      try { scrollToMatch(doc, op.landing.search); } catch (e) { console.warn("Landing failed", e); }
       if (isPaged()) {
         showPage(win, pageOf(win), true);
       }
@@ -1882,11 +1883,23 @@ function toggleChrome() {
 }
 
 /* find and reveal the paragraph containing a search match */
+/* A link's destination in a chapter: the element with that id, or a legacy
+ * named anchor (<a name>). A malformed escape (#%E0%A4) is used as written. */
+function fragmentTarget(doc, fragment) {
+  if (!doc || !fragment) return null;
+  let decoded = fragment;
+  try { decoded = decodeURIComponent(fragment); } catch (_) {}
+  for (const name of new Set([decoded, fragment])) {
+    const el = doc.getElementById(name) || doc.querySelector(`a[name="${CSS.escape(name)}"],[name="${CSS.escape(name)}"]`);
+    if (el) return el;
+  }
+  return null;
+}
 function scrollToMatch(doc, text) {
   if (text && typeof text === 'object') {
     if (text.fragment) {
-      const el=doc.getElementById(decodeURIComponent(text.fragment));
-      if (el) { const w=doc.defaultView; if (!w) return; if(isPaged()) showPage(w,Math.floor((el.getBoundingClientRect().left+w.scrollX)/w.innerWidth),true); else el.scrollIntoView({block:'start'}); }
+      const el = fragmentTarget(doc, text.fragment);
+      if (el) { const w=doc.defaultView; if (!w) return; if(isPaged()) showPage(w,ReadingLayout.pageAt(doc,el.getBoundingClientRect()),true); else el.scrollIntoView({block:'start'}); }
     } else {
       ReadingLayout.restore(doc,text);
       const r=ReadingLayout.rangeAt(doc,text.offset,text.length || 1);
@@ -2399,7 +2412,7 @@ function wireLinks(doc) {
           loadChapter(current, 'start');
           return;
         }
-        const targetEl = doc.getElementById(decodedFrag) || doc.querySelector(`[name="${CSS.escape(decodedFrag)}"]`);
+        const targetEl = fragmentTarget(doc, fragment);
         if (targetEl) {
           ev.preventDefault();
           typeof pushNavStack === "function" && pushNavStack();
@@ -3116,7 +3129,7 @@ async function routeFootnoteLink(href, baseUrl) {
   const curDoc = curFrame().contentWindow?.document;
   if (curDoc && targetFileUrl === curDoc.URL.split('#')[0]) {
     if (decodedFrag) {
-      const el = curDoc.getElementById(decodedFrag) || curDoc.querySelector(`[name="${CSS.escape(decodedFrag)}"]`);
+      const el = fragmentTarget(curDoc, fragment);
       if (el) {
         typeof pushNavStack === "function" && pushNavStack();
         scrollToMatch(curDoc, { fragment });

@@ -65,14 +65,20 @@ window.ReadingLayout = (() => {
     doc.body.dataset.page = target + 1;
   }
   function page(doc) { return Math.max(0, Math.round(Math.abs(doc.defaultView.scrollX) / doc.defaultView.innerWidth)); }
+  /* The page a box on screen is on, counted from the book's first page in
+   * either direction (right-to-left pages run to negative scrollX). */
+  function pageAt(doc, rect) {
+    const w = doc.defaultView, s = state.get(doc);
+    const x = s?.rtl ? -(rect.right + w.scrollX - w.innerWidth) : rect.left + w.scrollX;
+    return Math.floor(Math.max(0, x) / w.innerWidth);
+  }
   function restore(doc, anchor) {
     if (!anchor || !Number.isFinite(anchor.offset)) return false;
     const range = rangeAt(doc, anchor.offset);
     if (!range) return false;
     const rect = range.getBoundingClientRect(), w = doc.defaultView, s = state.get(doc);
     if (s?.paged) {
-      const x = s.rtl ? -(rect.right + w.scrollX - w.innerWidth) : rect.left + w.scrollX;
-      go(doc, Math.floor(Math.max(0, x) / w.innerWidth));
+      go(doc, pageAt(doc, rect));
     } else {
       const targetViewportY = Number.isFinite(anchor.viewportY) ? anchor.viewportY : (s?.margin || 0);
       w.scrollTo({ top: Math.max(0, rect.top + w.scrollY - targetViewportY), behavior: 'instant' });
@@ -199,5 +205,5 @@ window.ReadingLayout = (() => {
       return 'failed';
     }
   }
-  return { configure, capture, restore, rangeAt, textNodes, measure, go, page, ready };
+  return { configure, capture, restore, pageAt, rangeAt, textNodes, measure, go, page, ready };
 })();
