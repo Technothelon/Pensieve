@@ -3931,6 +3931,21 @@ function refreshHighlightUi(mode = barMode) {
   if(underline) underline.setAttribute('aria-pressed',String(toolbarAnnotationStyle(selected)==='underline'));
   try { measureSelBar(); } catch (_) {}
 }
+/* A new annotation from a selection. Its id keeps when it was made (the only
+ * record of that) and adds a random part, so two made in the same millisecond
+ * never share one. */
+function newHighlight(s) {
+  return {
+    id: 'hn' + Date.now().toString(36) + '-' + crypto.randomUUID().slice(0, 8),
+    ch: s.ch,
+    pid: s.pid,
+    start: s.start,
+    end: s.end,
+    text: (s.text || '').trim(),
+    color: s.color || lastHighlightColor || 'hl-y',
+    style: s.style || lastAnnotationStyle
+  };
+}
 function commitPendingSelection(doc, keepToolbar = false) {
   if (!pendingSel) return;
   if (!keepToolbar) cancelSelBarScroll();
@@ -3944,18 +3959,8 @@ function commitPendingSelection(doc, keepToolbar = false) {
   if (!s.text?.trim() || s.end <= s.start) return;
 
   const d = doc || curFrame()?.contentDocument;
-  const color = s.color || lastHighlightColor || 'hl-y';
-  const nid = 'hn' + Date.now().toString(36);
-  const h = {
-    id: nid,
-    ch: s.ch,
-    pid: s.pid,
-    start: s.start,
-    end: s.end,
-    text: (s.text || '').trim(),
-    color: color,
-    style: s.style || lastAnnotationStyle
-  };
+  const h = newHighlight(s);
+  const nid = h.id;
   highlights.push(h);
   saveHighlights();
   if (d) {
@@ -4381,18 +4386,8 @@ selBar.addEventListener("click", (e) => {
       const d = curFrame()?.contentDocument;
       d?.getSelection()?.removeAllRanges();
 
-      const color = s.color || lastHighlightColor || 'hl-y';
-      const nid = "hn" + Date.now().toString(36);
-      const h = {
-        id: nid,
-        ch: s.ch,
-        pid: s.pid,
-        start: s.start,
-        end: s.end,
-        text: (s.text || "").trim(),
-        color: color,
-    style: s.style || lastAnnotationStyle
-      };
+      const h = newHighlight(s);
+      const nid = h.id;
       highlights.push(h);
       saveHighlights();
       if (d) {
