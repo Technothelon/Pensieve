@@ -31,12 +31,10 @@ import org.json.JSONTokener
 import android.webkit.WebViewClient
 import androidx.appcompat.app.AppCompatActivity
 import androidx.webkit.WebViewAssetLoader
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
 import java.net.URLEncoder
-import java.util.regex.Pattern
 
 class ReaderActivity : AppCompatActivity() {
 
@@ -486,38 +484,6 @@ class ReaderActivity : AppCompatActivity() {
         @JavascriptInterface
         fun define(text: String): String = try { dictionary?.lookup(text) ?: "" } catch (_: Exception) { "" }
 
-        /** full-book search: returns JSON [{chapter, file, title, snippet}] */
-        @JavascriptInterface
-        fun search(query: String): String {
-            val booksDirCanonical = File(filesDir.canonicalFile, "books")
-            val dir = File(booksDirCanonical, bookId).canonicalFile
-            val arr = JSONArray()
-            val q = query.trim()
-            if (q.length < 2) return arr.toString()
-            dir.walkTopDown().filter { it.extension in setOf("xhtml", "html", "htm") }
-                .forEach { f ->
-                    try {
-                        val text = stripTags(f.readText())
-                        val m = Pattern.compile(Pattern.quote(q), Pattern.CASE_INSENSITIVE)
-                            .matcher(text)
-                        var hits = 0
-                        val sb = StringBuilder()
-                        while (m.find() && hits < 4) {
-                            hits++
-                            val start = maxOf(0, m.start() - 40)
-                            val end = minOf(text.length, m.end() + 60)
-                            sb.append("…").append(text.substring(start, end).trim()).append("…\n")
-                            arr.put(JSONObject()
-                                .put("file", f.relativeTo(dir).path)
-                                .put("snippet", sb.toString().trim())
-                                .also { sb.setLength(0) })
-                        }
-                    } catch (_: Exception) {
-                    }
-                }
-            return arr.toString()
-        }
-
         @JavascriptInterface
         fun getStatusBarHeight(): Float = getStatusBarHeightDp()
 
@@ -554,12 +520,6 @@ class ReaderActivity : AppCompatActivity() {
             }
         }
     }
-
-    private fun stripTags(s: String): String =
-        s.replace(Regex("<[^>]+>"), " ")
-            .replace(Regex("&[a-z#0-9]+;"), " ")
-            .replace(Regex("\\s+"), " ")
-            .trim()
 
     /* ---------- chrome ---------- */
 
