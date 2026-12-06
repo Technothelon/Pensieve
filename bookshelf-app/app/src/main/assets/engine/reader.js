@@ -3626,9 +3626,6 @@ function updateTocHighlight() {
 
 /* ---------- bookmarks ---------- */
 
-const bmBtn = { addEventListener: () => {}, classList: { toggle: () => {} } };  // legacy refs (button moved to overflow menu)
-const bmsBtn = { style: {} };
-const bmPanel = { hidden: true };   // legacy shim (bookmarks now in drawer)
 // bmList declared with drawer elements above
 let bookmarks = [];
 try { bookmarks = JSON.parse(localStorage.getItem(K("bookmarks")) || "[]"); }
@@ -3941,7 +3938,6 @@ function commitPendingSelection(doc, keepToolbar = false) {
   pendingSel = null;
   activeHlId = null;
   selectedHlId = null;
-  autoAppliedHlId = null;
   barMode = null;
   if (!keepToolbar) selBar.hidden = true;
 
@@ -3984,15 +3980,9 @@ function commitPendingSelection(doc, keepToolbar = false) {
 function finalizeSelection(action = 'commit') {
   cancelSelBarScroll();
   if (action === 'discard') {
-    if (activeHlId && activeHlId === autoAppliedHlId) {
-      highlights = highlights.filter(x => x.id !== activeHlId);
-      saveHighlights();
-      removeHlSpan(activeHlId);
-    }
     pendingSel = null;
     activeHlId = null;
     selectedHlId = null;
-    autoAppliedHlId = null;
     barMode = null;
     if (typeof selBar !== "undefined" && selBar) selBar.hidden = true;
     curFrame()?.contentDocument?.getSelection()?.removeAllRanges();
@@ -4003,7 +3993,6 @@ function finalizeSelection(action = 'commit') {
   } else if (activeHlId) {
     activeHlId = null;
     selectedHlId = null;
-    autoAppliedHlId = null;
     barMode = null;
     if (typeof selBar !== "undefined" && selBar) selBar.hidden = true;
     curFrame()?.contentDocument?.getSelection()?.removeAllRanges();
@@ -4289,7 +4278,6 @@ function showSelBar(r, mode = barMode) {
 
 let activeHlId = null;
 let selectedHlId = null;         // saved highlight still owning the text range
-let autoAppliedHlId = null;
 const WEB_SEARCH_MAX = 500;      // characters sent to Google; it reads only the first 32 words
 let pendingSel = null;
 let barMode = null;              // 'sel' | 'hl'
@@ -4415,7 +4403,6 @@ selBar.addEventListener("click", (e) => {
     }
     editingNote = highlights.find(h => h.id === activeHlId) || null;
     if (!editingNote) return;
-    autoAppliedHlId = null;                   // user added/edited note: highlight is permanent
     noteText.value = editingNote.note || "";
     openNoteExtras(editingNote);
     selBar.hidden = true;
@@ -4894,7 +4881,6 @@ function wireHighlightTaps(doc) {
       }
       activeHlId = hit.highlight.id;
       selectedHlId = null;
-      autoAppliedHlId = null;
       pendingSel = null;
       barMode = "hl";
       showSelBar(getHighlightVisibleRect(doc, activeHlId) || hit.rect, "hl");
@@ -4978,7 +4964,6 @@ function wireSelection(doc) {
       barMode = "sel";
       activeHlId = null;
       selectedHlId = null;
-      autoAppliedHlId = null;
       const rect = s.range.getBoundingClientRect();
       showSelBar(rect, "sel");
     } else if (barMode === "sel" && pendingSel) {

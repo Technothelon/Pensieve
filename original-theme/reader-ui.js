@@ -12,30 +12,6 @@
   const searchOverlay = $("#search-overlay");
   const searchInput = $("#search-input");
 
-  function setPressed(buttons, active) {
-    buttons.forEach((button) => {
-      const on = button === active;
-      button.classList.toggle("on", on);
-      button.setAttribute("aria-pressed", String(on));
-    });
-  }
-
-  function syncPresets() {
-    const spacing = Number($("#spacing")?.value);
-    const margin = Number($("#margin")?.value);
-    for (const [attribute,value] of [["spacing",spacing],["margin",margin]]) {
-      const buttons=$$(`[data-${attribute}]`);
-      const match=buttons.find(button=>Math.abs(Number(button.dataset[attribute])-value)<.001);
-      setPressed(buttons,match);
-      const legend=buttons[0]?.closest('fieldset')?.querySelector('legend');
-      if (legend) {
-        let custom=legend.querySelector('.preset-custom');
-        if (!custom) { custom=document.createElement('span');custom.className='preset-custom';legend.append(custom); }
-        custom.textContent=match?'':`Custom · ${attribute==='margin'?Math.round(value*100)+'%':value}`;
-      }
-    }
-  }
-
   function showAppearancePage(name) {
     const fp = $("#font-popover");
     if (fp) {
@@ -70,7 +46,6 @@
     if (!aaPanel.hidden) {
       settingsScrim.hidden = false;
       requestAnimationFrame(() => settingsScrim.classList.add("open"));
-      syncPresets();
       $("#btn-font")?.classList.add("active");
     } else {
       settingsScrim.classList.remove("open");
@@ -84,20 +59,6 @@
       "click",
       () => showAppearancePage(button.dataset.appearanceTab),
     )
-  );
-  $$("[data-spacing]").forEach((button) =>
-    button.addEventListener("click", () => {
-      setSpacing(Number(button.dataset.spacing));
-      refreshSettingsUi();
-      syncPresets();
-    })
-  );
-  $$("[data-margin]").forEach((button) =>
-    button.addEventListener("click", () => {
-      setMarginScale(Number(button.dataset.margin));
-      refreshSettingsUi();
-      syncPresets();
-    })
   );
 
   $("#aa-close")?.addEventListener("click", closeAppearance);
@@ -148,7 +109,5 @@
     }
   });
 
-  document.addEventListener("reader-settings-change",syncPresets);
   showAppearancePage("text");
-  syncPresets();
 })();

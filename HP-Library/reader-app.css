@@ -368,12 +368,6 @@ html[data-app="paper"] fieldset legend {
   letter-spacing: 1.4px;
   text-transform: uppercase;
 }
-html[data-app] .preset-custom {
-  color: var(--chrome-accent);
-  letter-spacing: 0;
-  text-transform: none;
-}
-
 /* Rows. Ink: 52px rows, label left and control right. Paper: the same for
  * its two switches, with room above each. */
 html[data-app] .app-sheet .setting-row {

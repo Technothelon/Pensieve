@@ -1516,12 +1516,6 @@ body.tb-hidden #overflow-menu {
   margin: 0;
   white-space: nowrap;
 }
-.preset-custom {
-  font-weight: 500;
-  margin-left: 6px;
-  color: var(--chrome-accent);
-  font-size: 11px;
-}
 .setting-row {
   min-height: 50px;
   display: flex;
