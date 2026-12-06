@@ -110,8 +110,7 @@ class ReaderActivity : AppCompatActivity() {
             if (opfRelPath == null) {
                 val container = File(bookDirCanonical, "META-INF/container.xml")
                 if (container.isFile) {
-                    val factory = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
-                    val doc = factory.newDocumentBuilder().parse(container)
+                    val doc = SafeXml.parse(container)
                     val nodes = doc.getElementsByTagNameNS("*", "rootfile")
                     for (i in 0 until nodes.length) {
                         val fullPath = (nodes.item(i) as? org.w3c.dom.Element)?.getAttribute("full-path")
@@ -126,12 +125,7 @@ class ReaderActivity : AppCompatActivity() {
                 val opfFile = File(bookDirCanonical, opfRelPath).canonicalFile
                 if (opfFile.isFile && opfFile.path.startsWith(bookDirCanonical.path + File.separator)) {
                     val opfDir = opfFile.parentFile ?: bookDirCanonical
-                    val factory = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
-                    try { factory.setFeature("http://xml.org/sax/features/external-general-entities", false) } catch (_: Exception) {}
-                    try { factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false) } catch (_: Exception) {}
-                    val builder = factory.newDocumentBuilder()
-                    builder.setEntityResolver { _, _ -> org.xml.sax.InputSource(java.io.StringReader("")) }
-                    val doc = builder.parse(opfFile)
+                    val doc = SafeXml.parse(opfFile)
                     val items = doc.getElementsByTagNameNS("*", "item")
                     for (i in 0 until items.length) {
                         val item = items.item(i) as? org.w3c.dom.Element ?: continue

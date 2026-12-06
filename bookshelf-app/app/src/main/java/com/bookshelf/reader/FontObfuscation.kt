@@ -150,12 +150,5 @@ internal object FontObfuscation {
 
     private fun first(el: Element, name: String): Element? = el.getElementsByTagNameNS("*", name).item(0) as? Element
 
-    internal fun secureParse(file: File): Document {
-        val factory = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
-        try { factory.setFeature("http://xml.org/sax/features/external-general-entities", false) } catch (_: Exception) {}
-        try { factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false) } catch (_: Exception) {}
-        val builder = factory.newDocumentBuilder()
-        builder.setEntityResolver { _, _ -> org.xml.sax.InputSource(java.io.StringReader("")) }
-        return builder.parse(file)
-    }
+    internal fun secureParse(file: File): Document = SafeXml.parse(file)
 }

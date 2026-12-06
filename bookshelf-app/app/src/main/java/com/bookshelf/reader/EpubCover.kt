@@ -6,23 +6,12 @@ import java.io.File
 import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
-import javax.xml.parsers.DocumentBuilderFactory
 
 /** Finds an EPUB's authored cover without guessing from an arbitrary image. */
 object EpubCover {
     private val raster = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
 
-    private fun xml(file: File): Document {
-        val f = DocumentBuilderFactory.newInstance().apply {
-            isNamespaceAware = true
-            try { setFeature("http://xml.org/sax/features/external-general-entities", false) } catch (_: Exception) { }
-            try { setFeature("http://xml.org/sax/features/external-parameter-entities", false) } catch (_: Exception) { }
-            try { setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) } catch (_: Exception) { }
-        }
-        return f.newDocumentBuilder().apply {
-            setEntityResolver { _, _ -> org.xml.sax.InputSource(java.io.StringReader("")) }
-        }.parse(file)
-    }
+    private fun xml(file: File): Document = SafeXml.parse(file)
 
     private fun elements(doc: Document, name: String): List<Element> {
         val n = doc.getElementsByTagNameNS("*", name)

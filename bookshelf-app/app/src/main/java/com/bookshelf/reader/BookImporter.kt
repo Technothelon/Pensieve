@@ -6,22 +6,10 @@ import org.w3c.dom.Document
 import org.w3c.dom.Element
 import java.io.File
 import java.util.zip.ZipInputStream
-import javax.xml.parsers.DocumentBuilderFactory
 
 /** Imports unchanged EPUB content. Enhanced editions are converted separately. */
 object BookImporter {
-    private fun xml(file: File): Document {
-        val factory = DocumentBuilderFactory.newInstance()
-        factory.isNamespaceAware = true
-        // Android's parser does not support every SAX feature. The resolver
-        // independently blocks all external DTD/entity access.
-        for (feature in listOf("http://xml.org/sax/features/external-general-entities", "http://xml.org/sax/features/external-parameter-entities")) {
-            try { factory.setFeature(feature, false) } catch (_: javax.xml.parsers.ParserConfigurationException) { }
-        }
-        val builder = factory.newDocumentBuilder()
-        builder.setEntityResolver { _, _ -> org.xml.sax.InputSource(java.io.StringReader("")) }
-        return builder.parse(file)
-    }
+    private fun xml(file: File): Document = SafeXml.parse(file)
     private fun elements(doc: Document, name: String): List<Element> {
         val nodes = doc.getElementsByTagNameNS("*", name)
         return (0 until nodes.length).map { nodes.item(it) as Element }
