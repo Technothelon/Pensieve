@@ -269,14 +269,8 @@ internal object DataImport {
         if (id.isEmpty() || id == "." || id == ".." || id.any { it == '/' || it == '\\' || it < ' ' }) null
         else File(File(booksDir, id), "progress.json")
 
-    fun writeProgress(file: File, json: String, files: BookMetadata.AtomicFiles = BookMetadata.DiskFiles): Boolean {
-        if (file.parentFile?.isDirectory != true) return false
-        val staged = File(file.parentFile, file.name + ".tmp")
-        return try {
-            files.writeAndSync(staged, JSONObject(json).toString().toByteArray(Charsets.UTF_8))
-            files.replace(staged, file)
-        } catch (_: Exception) { false } finally { try { staged.delete() } catch (_: Exception) {} }
-    }
+    fun writeProgress(file: File, json: String, files: BookMetadata.AtomicFiles = BookMetadata.DiskFiles): Boolean =
+        ProgressFile.write(file, json, files)
 
     class Conflict(val key: String, val book: String, val text: String, val phone: JSONObject, val imported: JSONObject)
 

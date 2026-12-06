@@ -385,11 +385,7 @@ class ReaderActivity : AppCompatActivity() {
         @JavascriptInterface
         fun saveReadingProgress(json: String) {
             latestProgressJson = json
-            try {
-                val booksDirCanonical = File(filesDir.canonicalFile, "books")
-                val bookDirCanonical = File(booksDirCanonical, bookId).canonicalFile
-                File(bookDirCanonical, "progress.json").writeText(JSONObject(json).toString())
-            } catch (_: Exception) {}
+            writeProgressFile(json)
         }
 
         @JavascriptInterface
@@ -643,13 +639,16 @@ class ReaderActivity : AppCompatActivity() {
      * JS owns the numbers; we snapshot them into files/books/<id>/progress.json */
     private fun flushReadingProgress() {
         val json = bridge.latestProgressJson
-        if (!json.isNullOrBlank()) {
-            try {
-                val booksDirCanonical = File(filesDir.canonicalFile, "books")
-                val bookDirCanonical = File(booksDirCanonical, bookId).canonicalFile
-                File(bookDirCanonical, "progress.json").writeText(JSONObject(json).toString())
-            } catch (_: Exception) {}
-        }
+        if (!json.isNullOrBlank()) writeProgressFile(json)
+    }
+
+    /** Both the bridge thread and the main thread write it, so it goes through ProgressFile. */
+    private fun writeProgressFile(json: String) {
+        try {
+            val booksDirCanonical = File(filesDir.canonicalFile, "books")
+            val bookDirCanonical = File(booksDirCanonical, bookId).canonicalFile
+            ProgressFile.writeQuickly(File(bookDirCanonical, "progress.json"), json)
+        } catch (_: Exception) {}
     }
 
     override fun onPause() {
@@ -662,11 +661,7 @@ class ReaderActivity : AppCompatActivity() {
         ) { result ->
             try {
                 val decoded = JSONTokener(result ?: "null").nextValue() as? String
-                if (decoded != null) {
-                    val booksDirCanonical = File(filesDir.canonicalFile, "books")
-                    val bookDirCanonical = File(booksDirCanonical, bookId).canonicalFile
-                    File(bookDirCanonical, "progress.json").writeText(JSONObject(decoded).toString())
-                }
+                if (decoded != null) writeProgressFile(decoded)
             } catch (_: Exception) {}
         }
     }
