@@ -1,0 +1,107 @@
+Commit IDs before and after the history cleanup of 7 December 2026
+
+Screenshots, photos and mock-up images, and the Harry Potter Enhanced Edition's
+two display fonts, were removed from every commit, and the test phone's serial
+number from a few notes and scripts, so every commit got a new ID. Notes written
+before then quote the old IDs; find them here.
+
+old ID   new ID   date        subject
+82d0650  a095d47  2026-09-30  chore: establish Sol baseline from Muse
+140de0a  1799f9c  2026-09-30  fix(reader): keep widget playback suppressed while drawer is open
+1b81d0b  2f6a8a2  2026-09-30  docs: record Android drawer playback verification
+b3e50f5  95a59c1  2026-09-30  fix(reader): synchronize drawer and backdrop state
+11eb0ab  73ba574  2026-09-30  fix(reader): center only verified image-only paragraphs
+240d2d9  8f65e15  2026-10-01  fix(reader): identify enhanced HP editions from package resources
+a6b69f5  26a4135  2026-10-01  fix(reader): finish shared drawer visibility checks
+6f8ed6f  a1294f7  2026-10-02  fix(reader): lay out closed drawer from initialization
+a6cf23b  337c7d9  2026-10-02  docs: record phone verification and playback reentry defect
+e08d160  ccc127c  2026-10-02  fix(reader): scope hidden document media pauses
+29aa466  9a13e63  2026-10-02  fix(reader): keep media resolution bound to current source
+6fbaf8f  04172ad  2026-10-02  fix(reader): preserve playback choices on resume
+218d628  6659721  2026-10-02  fix(android): decode book resource paths exactly once
+959ef76  e87a308  2026-10-02  docs: record Android resource filename phone verification
+33fd74f  c8eba0c  2026-10-02  fix(android): serialize atomic book metadata updates
+50e0d71  69c4dc3  2026-10-02  fix(reader): silence highlight save and delete notices
+a77fe15  63752e7  2026-10-02  fix(reader): keep selection toolbar open and stabilize scrolling
+b1cdca8  af68908  2026-10-02  fix(reader): keep selection toolbar stationary while scrolling
+ccb2d68  bc172b3  2026-10-02  fix(reader): hide selection toolbar during scrolling and restore by text
+e1e3a45  39a5590  2026-10-02  fix(reader): start chapter jumps and preserve precise returns
+b306a62  3c0f656  2026-10-02  feat(library): add dashboard and centered cover gallery
+870f992  66d6c56  2026-10-03  feat(settings): add reader defaults and polish library controls
+2368af9  f659993  2026-10-06  fix(reader): remove selection toolbar shadow for tablet rendering
+aa29b27  8c21472  2026-10-13  docs: record user confirmation of tablet selection fix
+8c2b443  23ccde1  2026-10-13  feat(reader): add annotation transfers, underlines and colour management
+8774326  4646afb  2026-10-13  docs(test): record Android annotation workflows and restoration
+dc45583  6e4de43  2026-10-13  feat(library): move annotation transfers into book options
+df26aed  b0be24b  2026-10-13  feat(ui): modernize library menus and dialogs
+bce2ef1  5a7ad9f  2026-10-13  fix(reader): index and yield annotation rendering
+bc401a2  d1aeb3b  2026-10-13  fix(annotations): import only surviving exported entries
+7cff690  16c9bcf  2026-10-14  fix(reader): default legacy annotation toggles to highlight
+8233fe5  7810025  2026-10-14  feat(library): add adaptive remembered book grid
+e68ee90  da84db5  2026-10-15  chore(app): use supplied Pensieve logo for launcher icon
+eb38746  13a8ab5  2026-10-15  docs: record clean MIT public source publication
+b46ba12  7954a93  2026-10-15  docs: record replacement public repository cleanup
+05708ba  729923f  2026-10-15  docs: record requested phone backup archive deletion
+e2b87c0  35defe1  2026-10-15  fix(security): block network access from app WebViews
+ba80e62  ea44108  2026-10-15  fix(reader): open external links externally on genuine taps
+31f4a9f  913c666  2026-10-16  fix(reader): recover empty link targets from visible URLs
+7e73255  aa07029  2026-10-17  perf(reader): compute bookmark state on demand, not per scroll frame
+7961bab  e6d6266  2026-10-17  fix(reader): stop counting widget controls as text; heal shifted highlights
+8154ae8  3765cd4  2026-10-17  fix(reader): serve byte ranges the way WebView reads them
+b69585c  b9bbb2d  2026-10-17  refactor(reader): play book media from its URL, drop blob download
+4665295  3c8b6b2  2026-11-26  fix(reader): make A−/A+ scale books that set fixed font sizes
+01e5e16  bd90bbe  2026-11-27  fix(reader): keep a book's body width from pushing pages past the screen
+455eb54  334efee  2026-11-27  fix(app): unscramble publisher-obfuscated fonts when serving them
+828468c  9df1602  2026-11-27  fix(reader): drop the "Bookmark added/removed" alert
+8397efa  8dd3227  2026-11-27  fix(app): save shelves atomically and never overwrite a damaged file
+b1e30ab  3f1a407  2026-11-27  fix: delete a removed book's reading data
+ed0b39b  5de28d8  2026-11-27  fix(app): leave imported books out of Auto Backup
+711052e  0e3f2f7  2026-11-27  feat(app): export reading data from Settings
+4e60216  da487db  2026-11-27  feat(app): import reading data from Settings, with undo
+a000144  6224dc8  2026-11-27  feat(app): import highlights from another edition by their text
+a45a5c0  fea889d  2026-11-27  feat(app): default text size for all books in Settings
+3d0cc67  5a3cb69  2026-11-28  feat(app): Classic, Ink and Paper themes in Settings
+5e297c5  7b5d6c3  2026-11-28  feat(app): Ink theme lays out Home, Library and Shelves like its boards
+9729ca0  6004c02  2026-11-28  feat(app): Paper theme lays out Home, Library and Shelves like its boards
+d565597  20ff430  2026-11-28  feat(reader): toolbars and menus inside a book follow Ink and Paper
+a18ff0b  874e1f9  2026-11-28  feat(app): Ink and Paper built on their boards, not on Classic's screens
+3df4607  7c0f3e8  2026-11-28  feat(reader): text selection bar follows Ink and Paper
+6c6a408  c0f413a  2026-11-28  fix(reader): no blurred shadow on the selection bar in Ink and Paper
+34fa04d  2c689c3  2026-11-28  feat(reader): selection bar shows every colour, 44 px targets, sits above the selection
+ade29c5  1324786  2026-11-28  fix(reader): selections save whole words, so confirming never re-flows the page
+cf7764f  a31502e  2026-11-28  fix(reader): selection bar steps aside while a handle is dragged
+54c1114  be8815e  2026-11-28  feat(reader): Search Google from the text selection bar
+a390b70  6dfa1dc  2026-11-28  feat(reader): offline Wiktionary dictionary when Search has no internet
+e655f61  09aebf3  2026-11-29  feat(reader): tags and Post to X in the note editor
+d9f994c  10c9d2e  2026-11-29  feat(annotations): tags travel in the annotations file
+c915ee2  d27a016  2026-11-29  feat(import): Import data compares and shows tags
+609203d  149ceca  2026-11-29  feat(reader): quote card for Post to X, with Shuffle
+74ea713  644fc5e  2026-11-30  feat(reader): the quote card follows the note, with quiet cards and an accent word
+4b322a8  b6d5533  2026-11-30  feat(reader): quote cards in the book's own colours, with the Pensieve mark
+3253769  04f0b8b  2026-11-30  Keep highlights out of the Harry Potter drop cap
+a4a98a8  cf71c9a  2026-11-30  feat(reader): watercolour quote cards for night, forest and sea
+68d8aa8  6209105  2026-12-01  feat(reader): painted scenes for every mood but Classic
+d33dd5a  f76c13f  2026-12-01  feat(reader): words-first quote card layout (panel, band, veil)
+043cdea  6e4e4a5  2026-12-01  feat(reader): quote card moods and tropes, and the reader that scores them
+b86a350  f55c80f  2026-12-01  feat(reader): grow the quote card word lists
+bf83c30  0647d87  2026-12-05  fix(reader): Search and Ask Claude open only after a real tap
+7a88faa  83a73bd  2026-12-05  fix(settings): a failed export no longer deletes the older backup
+64f2018  bccd1a7  2026-12-05  fix(converter): keep archive paths inside the book and replace only after validation
+4b3464f  ecddb5b  2026-12-05  fix(reader): a picture with no text keeps its own place and bookmarks
+bf16230  8f827e7  2026-12-05  fix(reader): links land where they point
+3f8d49e  76ff3ee  2026-12-05  fix(reader): tapping an older note shows its words
+4ba7f73  75ba125  2026-12-05  Keep underlined words readable in Night and Sepia
+ae98e5c  db2afe2  2026-12-05  Undo reports only what it took back; a stopped import keeps the old Undo
+ca8ebde  db6ebea  2026-12-05  Import a shelf with a long name instead of refusing the file
+3ddf6d6  c29e943  2026-12-05  Keep the offline dictionary's file open until the reader closes
+327c8e4  455c814  2026-12-05  Key Library covers by content revision so a replaced book shows its own
+9d8dff1  4931bcf  2026-12-05  Check that the top-level test APK is the build it was copied from
+6540604  eb34124  2026-12-05  Point the stale muse-fixes check at BookContent.isEnhancedEdition
+09f276e  f130582  2026-12-05  Keep the toolbar off a fullscreen widget's close button
+696f8af  a44197a  2026-12-05  Put a chapter back when its own script navigates the frame away
+8b6223b  7dcca58  2026-12-05  Keep an import out of another book's folder
+d030f6b  89059e1  2026-12-06  Write progress.json one writer at a time through a temp file
+fb43c34  f1f459f  2026-12-06  Remove the reader bridge's unused native search()
+1848daa  cab9ea4  2026-12-06  Parse every book XML file through one hardened parser
+4d0e837  03be715  2026-12-06  Remove dead reader code
+ba92431  64e37e8  2026-12-06  Give annotations made in the same millisecond different ids
