@@ -35,3 +35,19 @@ bookshelf-app/local.properties
 .idea/
 *.iml
 *.pyc
+
+# Screenshots, photos and mock-up images stay on disk but out of git: they show
+# pages from copyrighted books and the owner's library. Check records likewise.
+reference/**/*.png
+reference/**/*.jpg
+reference/design-iterations/pink-options/preview.html
+history/**/*.png
+Benchmarks/**/*.png
+original-theme/*.jpg
+Bugs/*.jpg
+verification/sol-validation/
+
+# The Harry Potter Enhanced Edition's display fonts belong to the publisher, with no
+# licence to share them. prepare_book.py --fonts still reads them from disk.
+tools/book-fonts/HarryPotterFawkes.otf
+tools/book-fonts/HarryPotterFluffyUS-UK-Rg.otf
