@@ -18,7 +18,10 @@ android {
 
     signingConfigs {
         create("stable") {
-            storeFile = rootProject.file("../../.build-tools/debug.keystore")
+            // tools/build-reader.sh passes the shared key, so builds from any worktree
+            // sign alike and install over each other.
+            storeFile = System.getenv("SOL_DEBUG_KEYSTORE")?.let { file(it) }
+                ?: rootProject.file("../../.build-tools/debug.keystore")
             storePassword = "bookshelf"
             keyAlias = "bookshelf"
             keyPassword = "bookshelf"
