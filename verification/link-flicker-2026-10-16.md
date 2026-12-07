@@ -1,6 +1,6 @@
 # Printed URL with an empty link destination — 16 October 2026
 
-Baseline: `ba80e62`, local Sol `main`.
+Baseline: `ea44108`, local Sol `main`.
 
 ## Cause and fix
 
@@ -15,7 +15,7 @@ Changed source/test files: `HP-Library/reader.js`, `original-theme/reader.js`, `
 ## Build and browser checks
 
 - `bash tools/build-reader.sh --offline --no-daemon testDebugUnitTest`: **BUILD SUCCESSFUL**. All **91 JVM test results** remain passing; the unit-test task is up-to-date because Kotlin and its inputs are unchanged. This change adds browser cases, not JVM tests.
-- New focused test against the prior reader (`SOL_READER_REF=HEAD`, i.e. `ba80e62` at execution): **10 passed, 28 failed**. The failures cover missing recovered destinations, unwanted document reload/position changes, and absent external-opening calls. Valid existing targets and negative controls still work.
+- New focused test against the prior reader (`SOL_READER_REF=HEAD`, i.e. `ea44108` at execution): **10 passed, 28 failed**. The failures cover missing recovered destinations, unwanted document reload/position changes, and absent external-opening calls. Valid existing targets and negative controls still work.
 - New reader: **38 passed, zero failed**, across both shells. Cases cover empty HTTPS/HTTP/mailto targets, whitespace href, nested label markup, original destination priority, negative controls, a fetched remote footnote with an empty URL link, and existing relative chapter navigation. Recorded window.open calls must contain the exact target once; actual browser clicks and document identity/scroll checks exercise the reader.
 - Wider regression run: **22 scripts, 2,779 passed, 3 failed**. The failures are unchanged from Change #2: two strict headless Chromium unactivated-popup checks in `verify-local-only-links.cjs`, and the enhanced-edition identity assertion in `verify-muse-fixes.cjs`. No new regression failure occurred. Counts are assertions within browser workflows and structural/data checks, not separate end-to-end tests.
 - Initial old-reader fixture runs allowed its expected blank-link reloads to interfere with later footnote checks. Final tests give each chapter case a distinct page URL and use a fresh context for the fetched footnote. Final old/new focused counts above use that isolation; no production workaround or relaxed assertion was added.

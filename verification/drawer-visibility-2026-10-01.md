@@ -2,7 +2,7 @@
 
 ## Current state and completed migration
 
-The reported Escape defect referred to an earlier reader version. The synchronous drawer fix in `b3e50f5` already migrated Escape in `reader-ui.js` and the reader's Back handler to `isDrawerOpen()`. Playback permission also already used that helper. The remaining independent check was in the toolbar auto-hide callback: it read `tocEl.classList.contains("open")` directly.
+The reported Escape defect referred to an earlier reader version. The synchronous drawer fix in `95a59c1` already migrated Escape in `reader-ui.js` and the reader's Back handler to `isDrawerOpen()`. Playback permission also already used that helper. The remaining independent check was in the toolbar auto-hide callback: it read `tocEl.classList.contains("open")` directly.
 
 Replaced that last check with `isDrawerOpen()` and documented the helper's state convention. The drawer's `hidden` property remains false after its first opening so the layout stays cached; the `open` class represents whether it is open. Escape, Back, toolbar auto-hide and playback now all read that state through the same helper. Audited the shared reader scripts and synchronized both shells and Android engine assets. The only drawer `hidden` access in production JavaScript is the assignment that preserves its layout; the only direct `open`-class read is inside the helper.
 

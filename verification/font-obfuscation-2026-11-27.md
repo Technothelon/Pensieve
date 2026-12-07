@@ -1,6 +1,6 @@
 # Books with scrambled embedded fonts now show their own typeface
 
-Date: 27 November 2026. Baseline: `4665295` on local Sol `main`, plus the uncommitted body-width change (separate files).
+Date: 27 November 2026. Baseline: `3c8b6b2` on local Sol `main`, plus the uncommitted body-width change (separate files).
 
 ## Status
 

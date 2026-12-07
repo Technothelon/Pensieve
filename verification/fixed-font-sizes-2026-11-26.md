@@ -1,6 +1,6 @@
 # Text size follows A−/A+ in books with fixed font sizes (Zones of Thought)
 
-Date: 26 November 2026. Baseline: `b69585c` on local Sol `main`.
+Date: 26 November 2026. Baseline: `b9bbb2d` on local Sol `main`.
 
 ## Status
 

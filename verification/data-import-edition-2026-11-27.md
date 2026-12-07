@@ -1,6 +1,6 @@
 # Import data places highlights from another edition by their text
 
-Date: 27 November 2026. Baseline: `4e60216` on local Sol `main`. Step 4 of the backups and Export/Import Data plan: different editions.
+Date: 27 November 2026. Baseline: `da487db` on local Sol `main`. Step 4 of the backups and Export/Import Data plan: different editions.
 
 ## Status
 

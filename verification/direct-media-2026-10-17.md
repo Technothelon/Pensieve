@@ -1,6 +1,6 @@
 # Change #5b — Play book media directly from its URL
 
-Date: 17 October 2026. Baseline: `8154ae8` on Sol `main`.
+Date: 17 October 2026. Baseline: `3765cd4` on Sol `main`.
 
 ## Result
 
@@ -12,7 +12,7 @@ The updated app remains installed, backgrounded at the exact original reading po
 
 ## Change and scope
 
-The whole-file download/blob branch worked around Android's double-applied byte range. Native commit `8154ae8` fixed that; its conclusive device metadata/seek evidence is in [range-responses-2026-10-17.md](range-responses-2026-10-17.md). Media now retains its authored book URL on every platform, using the former non-native path.
+The whole-file download/blob branch worked around Android's double-applied byte range. Native commit `3765cd4` fixed that; its conclusive device metadata/seek evidence is in [range-responses-2026-10-17.md](range-responses-2026-10-17.md). Media now retains its authored book URL on every platform, using the former non-native path.
 
 Before deletion, audited every tracked production `.js` file for `__ready`, `__blobUrl`, `__declaredSource`, `__authoredSrc`, `__resolveGen`, `__checkSourceChange` and `__nativeMediaResolver`: all uses were confined to `installNativeMedia()` in the three reader.js copies.
 

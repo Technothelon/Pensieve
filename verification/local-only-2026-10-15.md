@@ -1,6 +1,6 @@
 # Change A — Local-only WebView requests
 
-Date: 15 October 2026. Baseline: `05708ba26ad3a63342faf4cecb3f286d8969cc17`, local Sol `main`.
+Date: 15 October 2026. Baseline: `729923ff05212475af69b3636174de9d5ffb9552`, local Sol `main`.
 
 ## Scope
 

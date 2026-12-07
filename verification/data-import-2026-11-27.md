@@ -1,6 +1,6 @@
 # Settings can import reading data from a file, and undo it
 
-Date: 27 November 2026. Baseline: `711052e` on local Sol `main`. Step 3 of the backups and Export/Import Data plan: same-edition books.
+Date: 27 November 2026. Baseline: `0e3f2f7` on local Sol `main`. Step 3 of the backups and Export/Import Data plan: same-edition books.
 
 ## Status
 

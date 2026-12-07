@@ -1,6 +1,6 @@
 # Change #5 — Serve byte ranges the way WebView reads them
 
-Date: 17 October 2026. Baseline: `7961bab` on local Sol `main`.
+Date: 17 October 2026. Baseline: `e6d6266` on local Sol `main`.
 
 ## Status and scope
 

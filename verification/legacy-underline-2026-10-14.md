@@ -8,7 +8,7 @@ Validation:
 
 - **32 new browser assertions passed** across both themes and scroll/paged modes. Tests reload an actual style-less saved record with remembered underline, tap its rendered span, click the toolbar, inspect persisted fields and painted spans, then exercise new selections and explicit styles against conflicting remembered preferences.
 - **165 existing annotation-transfer assertions passed**, for 197 total in the extended suite. **80 existing selection-toolbar assertions passed** separately.
-- The same suite using `bc401a2`'s reader reproduced **12 expected failures** (legacy displayed state, first click and subsequent toggle in all four configurations), with 185 passes. New-selection cases reset their preference so legacy failures do not contaminate the existing checks; the first baseline attempt's cascading failures remain in raw logs.
+- The same suite using `d1aeb3b`'s reader reproduced **12 expected failures** (legacy displayed state, first click and subsequent toggle in all four configurations), with 185 passes. New-selection cases reset their preference so legacy failures do not contaminate the existing checks; the first baseline attempt's cascading failures remain in raw logs.
 - Offline Android build succeeded. All 14 APK engine assets match source/bundled copies, the alternate reader script matches, and syntax/whitespace checks passed. No Kotlin code changed; JVM tests were not rerun for this JavaScript-only fix.
 - **10 Android behaviour assertions passed** on Lava LXX522, Android 15, active System WebView **154.0.8037.107**. The actual installed reader loaded one disposable style-less annotation. Existing passage activation and new ranges were supplied through DOM/Selection APIs; underline buttons were tapped physically through ADB. Checked first/second taps, note/colour/identity/offset preservation, new-selection inheritance, conflicting explicit style and paged mode. Records and painted styles were inspected through CDP. This is integrated WebView/toolbar testing, not ten independent end-to-end scenarios.
 
@@ -26,4 +26,4 @@ node verification/verify-selection-toolbar.cjs
 bash tools/build-reader.sh --offline
 ```
 
-Set `SOL_READER_REF=bc401a2` on the transfer test for the baseline; `SOL_SELECTION_OUT` chooses the output directory. Private logs, screenshots, fixture helpers, hashes and backups are ignored under `verification/sol-validation/legacy-underline-2026-10-14/`. This fix does not change the separate converter or Android Range-response findings.
+Set `SOL_READER_REF=d1aeb3b` on the transfer test for the baseline; `SOL_SELECTION_OUT` chooses the output directory. Private logs, screenshots, fixture helpers, hashes and backups are ignored under `verification/sol-validation/legacy-underline-2026-10-14/`. This fix does not change the separate converter or Android Range-response findings.

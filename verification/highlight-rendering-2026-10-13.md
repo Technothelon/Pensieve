@@ -17,7 +17,7 @@ Both reader shells and packaged engine assets match. The Android build now inclu
 
 ## Reproduction and timings
 
-Desktop harness: Chromium, one million characters in 4,000 paragraphs, 200 annotations. The baseline uses the old `df26aed` painting functions. Measurements vary by machine/load; these are local isolated DOM-render measurements, not universal book-opening timings.
+Desktop harness: Chromium, one million characters in 4,000 paragraphs, 200 annotations. The baseline uses the old `b0be24b` painting functions. Measurements vary by machine/load; these are local isolated DOM-render measurements, not universal book-opening timings.
 
 | Case | Before: elapsed / complete text walks | After: elapsed / complete text walks |
 | --- | --- | --- |

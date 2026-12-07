@@ -14,7 +14,7 @@ The toolbar chooses above/below placement when the selection opens or changes. S
 
 New `verify-selection-toolbar.cjs` loads complete fixture chapters through both reader shells in scroll and paged modes. It uses real DOM selections, rendered highlight spans, actual visible toolbar button clicks, outside mouse taps and real chapter scroll events. Clipboard and external Explain destinations are local stubs; no content is sent externally.
 
-The final checks against the previous reader at `50e0d71` produced **12 passed / 48 failed**. The updated reader passes **60 / 60**. These are repeated assertions across four shell/flow combinations, not independent end-to-end scenarios. Checks cover immediate persistence without duplicates, repeated color choices, range recovery after focus collapse, swatch state, recoloring existing highlights, Copy/Delete/Note/Explain dismissal, outside saving, clipping, offscreen return and reader errors.
+The final checks against the previous reader at `69c4dc3` produced **12 passed / 48 failed**. The updated reader passes **60 / 60**. These are repeated assertions across four shell/flow combinations, not independent end-to-end scenarios. Checks cover immediate persistence without duplicates, repeated color choices, range recovery after focus collapse, swatch state, recoloring existing highlights, Copy/Delete/Note/Explain dismissal, outside saving, clipping, offscreen return and reader errors.
 
 Measured geometry in each shell:
 

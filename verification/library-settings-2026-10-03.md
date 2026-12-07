@@ -16,7 +16,7 @@ The user confirmed that “book's own margin” means the margin saved in its Ap
 | Check | Result |
 |---|---|
 | Actual-reader browser assertions | 102/102 passed |
-| Same suite against `b306a62` reader HTML/JS | 36 passed, 66 failed |
+| Same suite against `3c0f656` reader HTML/JS | 36 passed, 66 failed |
 | Existing JVM tests | 41/41 passed |
 | Offline Android build | Passed |
 | Device assertions | 30/30 passed across native controls and reader workflows |
@@ -30,7 +30,7 @@ The first landscape inspection exposed Android's full-screen keyboard replacemen
 
 Restored all 365 original storage values using WebView APIs and verified the exact original chapter, viewport, text anchor, progress, flow/theme/font settings and jump history after reopening. Only two current-chapter checkpoint timestamps changed normally. All 16 native metadata/progress files match the backup. The temporary shelf/choice was removed, global settings were returned to current blue/mint and 5%, and rotation preferences were restored. The updated app is left on Home. No reboot, force-stop or WebView database replacement was used.
 
-Raw/private evidence is ignored under `verification/sol-validation/library-settings-2026-10-02/`. Reproducible browser driver: `verification/verify-app-settings.cjs`. The before run serves archived reader HTML/JS from `b306a62`, with current unchanged supporting assets, using `SETTINGS_PHASE=before`.
+Raw/private evidence is ignored under `verification/sol-validation/library-settings-2026-10-02/`. Reproducible browser driver: `verification/verify-app-settings.cjs`. The before run serves archived reader HTML/JS from `3c0f656`, with current unchanged supporting assets, using `SETTINGS_PHASE=before`.
 
 ```sh
 node verification/verify-app-settings.cjs

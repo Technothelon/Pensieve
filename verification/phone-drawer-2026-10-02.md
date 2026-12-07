@@ -1,6 +1,6 @@
 # Physical Android verification — 2 October 2026
 
-Tested the reader at `6f8ed6f`, including the pending edition-detection (`240d2d9`), shared drawer visibility (`a6b69f5`) and initial drawer layout (`6f8ed6f`) changes.
+Tested the reader at `a1294f7`, including the pending edition-detection (`8f65e15`), shared drawer visibility (`26a4135`) and initial drawer layout (`a1294f7`) changes.
 
 **Result: the targeted drawer and edition checks passed. Supplementary repeated chapter navigation exposed one reproducible playback defect, recorded below and left outstanding. This is not an overall clean test result.** No reader source was changed during this verification.
 

@@ -1,6 +1,6 @@
 # Settings can export your reading data to a file
 
-Date: 27 November 2026. Baseline: `ed0b39b` on local Sol `main`. Step 2 of the backups and Export/Import Data plan.
+Date: 27 November 2026. Baseline: `5de28d8` on local Sol `main`. Step 2 of the backups and Export/Import Data plan.
 
 ## Status
 

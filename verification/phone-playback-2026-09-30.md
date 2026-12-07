@@ -1,6 +1,6 @@
 # Android drawer playback verification — 30 September 2026
 
-Build under test: `140de0a` (`Pensieve-Reader-Test.apk`, package `com.bookshelf.reader.parity`).
+Build under test: `1799f9c` (`Pensieve-Reader-Test.apk`, package `com.bookshelf.reader.parity`).
 
 Device: LXX522, Android 15 / API 35, Android System WebView 153.0.8010.36. Updated the existing debug installation with `adb install -r`; retained the imported books. The installed APK is byte-for-byte identical to the local APK, and all five packaged engine files match Sol's source.
 

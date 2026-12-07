@@ -1,6 +1,6 @@
 # Default text size for all books, set in Settings
 
-Date: 27 November 2026. Baseline: `a000144` on local Sol `main`.
+Date: 27 November 2026. Baseline: `6224dc8` on local Sol `main`.
 
 ## Status
 

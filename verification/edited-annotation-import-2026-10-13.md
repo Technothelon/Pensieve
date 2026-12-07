@@ -21,7 +21,7 @@ The parsers recognize the exported heading/quote/colour structure in Markdown an
 | Check | Result | What it checks |
 | --- | --- | --- |
 | `verify-edited-annotation-import.cjs` | 126 assertions passed | Both themes, all three visible formats; delete either entry/all entries; real browser uploads; saved-range disambiguation; repeat imports; existing destination records; recovery decision/cancellation; fully stripped metadata; unplaced notes; JSON backup |
-| Same checks using parser from `bce2ef1` | 56 expected failures, 34 passes | Reproduces deleted-entry resurrection and silent fallback to the full hidden backup; recovery-only follow-up checks are skipped in this baseline |
+| Same checks using parser from `5a7ad9f` | 56 expected failures, 34 passes | Reproduces deleted-entry resurrection and silent fallback to the full hidden backup; recovery-only follow-up checks are skipped in this baseline |
 | `verify-annotation-data.cjs` | 26 checks passed | Prior validation/normalization plus edited Markdown/Obsidian selection, recovery and ambiguous hidden quotations |
 | `verify-annotation-transfer.cjs` | 165 assertions passed | Existing reader/library transfers, both themes and reading modes, notes/underline/colour, placement/conflicts, cancellation and simulated failed native/storage writes |
 | Offline Android build / JVM suite | Successful; 50 tests, zero failures/errors | Packages the changed JavaScript; unchanged JVM checks remain passing |
@@ -39,7 +39,7 @@ node verification/verify-annotation-transfer.cjs
 bash tools/build-reader.sh --offline testDebugUnitTest
 ```
 
-Set `SOL_ANNOTATIONS_REF=bce2ef1` on the edited-import test to reproduce the old parser failures. `SOL_EDITED_OUT` chooses its private output directory.
+Set `SOL_ANNOTATIONS_REF=5a7ad9f` on the edited-import test to reproduce the old parser failures. `SOL_EDITED_OUT` chooses its private output directory.
 
 ## Android validation
 

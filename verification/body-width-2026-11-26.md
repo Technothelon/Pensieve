@@ -1,6 +1,6 @@
 # A book's own body width no longer pushes pages past the screen edge
 
-Date: 26 November 2026. Baseline: `4665295` on local Sol `main`.
+Date: 26 November 2026. Baseline: `3c8b6b2` on local Sol `main`.
 
 ## Status
 

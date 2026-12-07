@@ -1,6 +1,6 @@
 # Change #2 — External links on genuine taps
 
-Date: 15 October 2026. Baseline: `e2b87c0` on local Sol `main`.
+Date: 15 October 2026. Baseline: `35defe1` on local Sol `main`.
 
 ## Status
 

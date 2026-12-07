@@ -8,7 +8,7 @@ The toolbar now opens beside the selected passage and retains its screen coordin
 
 Viewport changes can clamp the controls to accessible screen bounds. The cache retains the actual clamped coordinates, so hiding reader chrome cannot make it rebound toward an earlier unclamped position. All three reader scripts are synchronized.
 
-The updated browser suite runs the actual reader in both shells and scroll/paged modes. Action checks cover recoloring, persistence, duplicate prevention, Copy/Delete/Note/Explain and outside dismissal. Scroll-mode checks additionally use real wheel input with animation-frame sampling and observe position writes, small reversals, clipped/offscreen passages, new-selection placement and chrome hiding. The previous `a77fe15` reader produces **58 passed / 8 failed** under this suite; the final reader passes **66 / 66**. Those eight failures reflect the deliberately changed stationary-toolbar behavior, not eight independent bugs.
+The updated browser suite runs the actual reader in both shells and scroll/paged modes. Action checks cover recoloring, persistence, duplicate prevention, Copy/Delete/Note/Explain and outside dismissal. Scroll-mode checks additionally use real wheel input with animation-frame sampling and observe position writes, small reversals, clipped/offscreen passages, new-selection placement and chrome hiding. The previous `63752e7` reader produces **58 passed / 8 failed** under this suite; the final reader passes **66 / 66**. Those eight failures reflect the deliberately changed stationary-toolbar behavior, not eight independent bugs.
 
 | Same browser wheel sequence, each shell | Previous reader | Updated reader |
 | --- | --- | --- |

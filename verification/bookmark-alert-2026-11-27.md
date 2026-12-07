@@ -1,6 +1,6 @@
 # Adding or removing a bookmark no longer shows an alert
 
-Date: 27 November 2026. Baseline: `455eb54` on local Sol `main`.
+Date: 27 November 2026. Baseline: `334efee` on local Sol `main`.
 
 ## Status
 

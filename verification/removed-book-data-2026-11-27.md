@@ -1,6 +1,6 @@
 # Removing a book deletes its reading data
 
-Date: 27 November 2026. Baseline: `8397efa` on local Sol `main`. Open item #7 from the October review.
+Date: 27 November 2026. Baseline: `8dd3227` on local Sol `main`. Open item #7 from the October review.
 
 ## Status
 

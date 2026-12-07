@@ -1,6 +1,6 @@
 # Change #3 — Bookmark state on demand, not per scroll frame
 
-Date: 17 October 2026. Baseline: `31f4a9f` on local Sol `main`.
+Date: 17 October 2026. Baseline: `913c666` on local Sol `main`.
 
 ## Status
 

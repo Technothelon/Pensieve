@@ -147,7 +147,7 @@ window.pauseAllMedia = pauseAllMedia;
 
 /* Media plays from its book URL on every platform, with shared playback gating.
  * The whole-file blob download that worked around Android byte-range failures
- * was removed after the native fix (8154ae8). */
+ * was removed after the native fix (3765cd4). */
 function installNativeMedia(doc, startAutoplay = true) {
   if (!doc?.defaultView || doc.__nativeMediaInstalled) return;
   const nativeApp = !!NATIVE || !!window.__testNativeMedia;

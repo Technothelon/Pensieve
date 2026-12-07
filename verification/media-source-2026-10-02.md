@@ -1,6 +1,6 @@
 # Media-source resolution fix — 2 October 2026
 
-Fixed the inherited resolver failure where changing a video source during a pending fetch left playback awaiting the obsolete promise. This is separate from the hidden-document pause fix in `e08d160`.
+Fixed the inherited resolver failure where changing a video source during a pending fetch left playback awaiting the obsolete promise. This is separate from the hidden-document pause fix in `ccc127c`.
 
 ## Change and behavior
 

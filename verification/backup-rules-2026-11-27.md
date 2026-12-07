@@ -1,6 +1,6 @@
 # Backups leave out the imported books, so highlights and notes fit
 
-Date: 27 November 2026. Baseline: `b1e30ab` on local Sol `main`. Step 1 of the backups and Export/Import Data plan.
+Date: 27 November 2026. Baseline: `3f1a407` on local Sol `main`. Step 1 of the backups and Export/Import Data plan.
 
 ## Status
 

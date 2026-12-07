@@ -1,6 +1,6 @@
 # Change #4 — Widget controls are not book text; old highlights heal in place
 
-Date: 17 October 2026. Baseline: `7e73255` on local Sol `main`.
+Date: 17 October 2026. Baseline: `aa07029` on local Sol `main`.
 
 ## Status
 
