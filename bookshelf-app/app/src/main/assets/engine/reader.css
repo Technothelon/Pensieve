@@ -1157,6 +1157,28 @@ body.tb-hidden #overflow-menu {
   color: var(--ink);
   line-height: 1.5;
 }
+/* Dictation: the microphone beside the note's title. Listening, it fills with the accent and pulses. */
+#note-dictate {
+  position: absolute;
+  top: 31px;   /* centred on the title */
+  right: 10px;
+  color: var(--accent);
+}
+#note-dictate[data-state="listening"] {
+  background: var(--accent);
+  color: var(--surface);
+  animation: note-dictate-pulse 1.6s ease-in-out infinite;
+}
+#note-dictate[data-state="loading"],
+#note-dictate[data-state="stopping"] {
+  opacity: 0.55;
+}
+@keyframes note-dictate-pulse {
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 25%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #note-dictate[data-state="listening"] { animation: none; }
+}
 #note-actions {
   /* Cancel and Save stay in view at the card's foot while the rest scrolls. */
   position: sticky;
@@ -2106,6 +2128,12 @@ fieldset.setting-fieldset {
   background: var(--chrome-accent, #2ee59d);
   border-radius: 0 2px 2px 0;
   animation: nav-loading-slide 1.2s infinite ease-in-out;
+  /* Paused while the bar is hidden: the bar stays in the page at opacity 0,
+     and a running endless animation keeps the WebView drawing frames. */
+  animation-play-state: paused;
+}
+#nav-loading-indicator.visible .nav-loading-progress {
+  animation-play-state: running;
 }
 @keyframes nav-loading-slide {
   0% { transform: translateX(-100%); }

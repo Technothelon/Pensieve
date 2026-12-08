@@ -1,11 +1,14 @@
 package com.bookshelf.reader
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -26,6 +29,8 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebChromeClient
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.Toast
 import org.json.JSONTokener
 import android.webkit.WebViewClient
@@ -58,6 +63,12 @@ class ReaderActivity : AppCompatActivity() {
         }
     }
     private val dictionary by dictionaryOpen
+    /** Dictation for the note editor (Dictation.kt), made on the first use; null where it can't run. */
+    private var dictation: Dictation? = null
+    private fun dictation(): Dictation? = dictation
+        ?: if (Dictation.isSupported) Dictation(this) { type, text -> onDictation(type, text) }.also { dictation = it } else null
+    /** What to do once the microphone is allowed, while Android asks. */
+    private var afterMicrophone: (() -> Unit)? = null
 
     /** A network that has been checked to reach the internet (not just a Wi-Fi with no connection). */
     private fun isOnline(): Boolean = try {
@@ -478,6 +489,17 @@ class ReaderActivity : AppCompatActivity() {
         @JavascriptInterface
         fun define(text: String): String = try { dictionary?.lookup(text) ?: "" } catch (_: Exception) { "" }
 
+        /** Whether this phone can dictate; the note editor shows its microphone only then. */
+        @JavascriptInterface
+        fun canDictate(): Boolean = Dictation.isSupported
+
+        /** Dictates into the note editor; [context] is text from the book for the model to favour. */
+        @JavascriptInterface
+        fun startDictation(context: String) { runOnUiThread { beginDictation(context) } }
+
+        @JavascriptInterface
+        fun stopDictation() { runOnUiThread { dictation?.stop() } }
+
         @JavascriptInterface
         fun getStatusBarHeight(): Float = getStatusBarHeightDp()
 
@@ -512,6 +534,92 @@ class ReaderActivity : AppCompatActivity() {
                     android.util.Log.e("ReaderActivity", "Failed to hide keyboard", e)
                 }
             }
+        }
+    }
+
+    /* ---------- dictation ----------
+     * The note editor's microphone. The first time, the voice model is offered for
+     * download (once); then Android asks for the microphone; then Dictation.kt listens
+     * and the reader writes what it hears into the note (window.onNativeDictation). */
+
+    private fun beginDictation(context: String) {
+        val d = dictation() ?: return sendDictation("idle")
+        val listen = { withMicrophone { d.start(context) } }
+        if (d.isModelPresent()) listen() else offerVoiceModel(d, listen)
+    }
+
+    private fun onDictation(type: String, text: String) {
+        if (type == "error") {
+            Toast.makeText(this, "Dictation stopped: $text", Toast.LENGTH_LONG).show()
+            sendDictation("idle")
+        } else sendDictation(type, text)
+    }
+
+    private fun sendDictation(type: String, text: String = "") {
+        val event = JSONObject().put("type", type).put("text", text)
+        try { web.evaluateJavascript("window.onNativeDictation && window.onNativeDictation($event)", null) } catch (_: Exception) {}
+    }
+
+    private fun megabytes(bytes: Long) = "${(bytes + 500_000) / 1_000_000} MB"
+
+    private fun offerVoiceModel(d: Dictation, then: () -> Unit) {
+        val bytes = d.bytesToDownload()
+        val size = if (bytes > 0) "about ${megabytes(bytes)}" else "a few hundred MB"
+        var accepted = false
+        val ask = LibraryDialog(this, "Download the voice model?")
+        ask.body.addView(ask.label("Dictation runs on this phone, with Moonshine's speech model. It needs a one-time download of $size. " +
+            "After that it works offline, and nothing you say leaves the phone.", 16f).apply { setLineSpacing(ask.dp(4).toFloat(), 1f) })
+        ask.buttons("Download") { accepted = true; ask.dismiss(); downloadVoiceModel(d, then) }
+        ask.setOnDismissListener { if (!accepted) sendDictation("idle") }
+        ask.show()
+    }
+
+    private fun downloadVoiceModel(d: Dictation, then: () -> Unit) {
+        if (!isOnline()) {
+            Toast.makeText(this, "No internet. The voice model needs a connection, just this once.", Toast.LENGTH_LONG).show()
+            return sendDictation("idle")
+        }
+        val box = LibraryDialog(this, "Downloading the voice model")
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1000; isIndeterminate = true; progressTintList = ColorStateList.valueOf(box.t.link)
+        }
+        val note = box.label("Starting…", 14f, box.t.sub)
+        box.body.addView(bar, LinearLayout.LayoutParams(-1, -2))
+        box.body.addView(note, LinearLayout.LayoutParams(-1, -2).apply { topMargin = box.dp(8) })
+        var over = false
+        val job = d.download(progress = { done, total ->
+            if (total > 0) { bar.isIndeterminate = false; bar.progress = (done * 1000 / total).toInt() }
+            note.text = if (total > 0) "${megabytes(done)} of ${megabytes(total)}" else megabytes(done)
+        }) { error ->
+            if (over) return@download
+            over = true
+            box.dismiss()
+            if (isFinishing || isDestroyed) return@download
+            if (error == null) then() else {
+                android.util.Log.e("ReaderActivity", "Voice model download failed", error)
+                Toast.makeText(this, "The voice model didn't download. Try again later.", Toast.LENGTH_LONG).show()
+                sendDictation("idle")
+            }
+        }
+        box.buttons("Stop download", cancel = false) { box.dismiss() }
+        box.setOnDismissListener { if (!over) { over = true; job.cancel(true); sendDictation("idle") } }
+        box.show()
+    }
+
+    private fun withMicrophone(then: () -> Unit) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return then()
+        afterMicrophone = then
+        requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MICROPHONE)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_MICROPHONE) return
+        val then = afterMicrophone
+        afterMicrophone = null
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) then?.invoke() else {
+            Toast.makeText(this, "Dictation needs the microphone.", Toast.LENGTH_SHORT).show()
+            sendDictation("idle")
         }
     }
 
@@ -607,6 +715,7 @@ class ReaderActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        dictation?.stop()
         try { web.evaluateJavascript("window.__onPause && window.__onPause()", null) } catch (_: Exception) {}
         try { web.onPause() } catch (_: Exception) {}
         flushReadingProgress()
@@ -650,11 +759,13 @@ class ReaderActivity : AppCompatActivity() {
         closeMediaFullscreen()
         web.destroy()
         if (dictionaryOpen.isInitialized()) try { dictionaryOpen.value?.close() } catch (_: Exception) {}
+        dictation?.close()
         super.onDestroy()
     }
 
     private companion object {
         /** Keys that press a focused button, for keyboard users. */
         val ACTIVATE_KEYS = setOf(KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_SPACE)
+        const val REQUEST_MICROPHONE = 41
     }
 }

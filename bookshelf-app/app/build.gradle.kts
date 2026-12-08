@@ -14,6 +14,8 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
+        // Native code comes only with dictation (Moonshine Voice); the app carries its 64-bit ARM build.
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     signingConfigs {
@@ -58,6 +60,10 @@ dependencies {
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("com.google.android.material:material:1.12.0")
+    // On-device dictation (MIT): Moonshine Voice's streaming speech models, run on the phone.
+    // WorkManager serves only its background download, which the app doesn't use; leaving it
+    // out keeps its permissions (wake lock, start at boot, foreground service) out of the app.
+    implementation("ai.moonshine:moonshine-voice:0.1.6") { exclude(group = "androidx.work") }
     testImplementation("junit:junit:4.13.2")
     // Real org.json for JVM unit tests: android.jar only ships a stub that
     // throws on every call. Production code keeps using the framework copy.
