@@ -2128,6 +2128,12 @@ fieldset.setting-fieldset {
   background: var(--chrome-accent, #2ee59d);
   border-radius: 0 2px 2px 0;
   animation: nav-loading-slide 1.2s infinite ease-in-out;
+  /* Paused while the bar is hidden: the bar stays in the page at opacity 0,
+     and a running endless animation keeps the WebView drawing frames. */
+  animation-play-state: paused;
+}
+#nav-loading-indicator.visible .nav-loading-progress {
+  animation-play-state: running;
 }
 @keyframes nav-loading-slide {
   0% { transform: translateX(-100%); }
