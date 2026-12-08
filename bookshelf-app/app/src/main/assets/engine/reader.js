@@ -4441,6 +4441,7 @@ function restoreToolbarSelection(doc) {
 
 let editingNote = null;
 function closeNoteEditor(saved = false) {
+  stopNoteDictation(true);
   if (saved && editingNote) {
     addNoteTag(noteTagInput.value);      // a tag typed but not yet added
     editingNote.note = noteText.value.trim() || undefined;
@@ -4723,6 +4724,72 @@ noteText.addEventListener("input", () => {
   if (noteCardAuto) noteCardTimer = setTimeout(renderNoteCard, 400);
 });
 noteHashtag.addEventListener("input", renderNoteParts);
+
+/* ---------- Dictation, in the note editor ----------
+ * In the app, on a phone that can run it, the microphone beside the title
+ * dictates into the note with the app's on-device speech model (Dictation.kt).
+ * The line being spoken shows at the cursor and changes as the model hears
+ * more; each finished line stays. Tap again to stop; typing stops it too.
+ * The passage being noted and the chapter around it go to the model as
+ * context, so names from the book come out spelled the book's way. */
+const noteDictate = document.getElementById("note-dictate");
+const DICTATION_CONTEXT_MAX = 200000;
+let dictation = null;   // while dictating: {before, after, said, live}
+try { noteDictate.hidden = !NATIVE?.canDictate?.(); } catch (_) { noteDictate.hidden = true; }
+function dictationContext() {
+  let chapter = "";
+  try { chapter = curFrame()?.contentDocument?.body?.innerText || ""; } catch (_) {}
+  return ((editingNote?.text || "") + "\n\n" + chapter).slice(0, DICTATION_CONTEXT_MAX);
+}
+function joinSpoken(a, b) {
+  if (!a || !b) return a || b;
+  return /\s$/.test(a) || /^[\s,.;:!?)]/.test(b) ? a + b : a + " " + b;
+}
+function showDictation() {
+  const d = dictation, head = joinSpoken(d.before, joinSpoken(d.said, d.live));
+  noteText.value = head.length > d.before.length && d.after && !/^\s/.test(d.after) ? head + " " + d.after : head + d.after;
+  noteText.setSelectionRange(head.length, head.length);
+  noteText.dispatchEvent(new Event("input"));   // the X parts and the card follow, as for typing
+}
+function setDictationState(state) {
+  noteDictate.dataset.state = state;
+  noteDictate.setAttribute("aria-pressed", String(state === "listening" || state === "loading"));
+  noteDictate.setAttribute("aria-label", state === "listening" ? "Stop dictating" : state === "loading" ? "Getting ready to listen" : "Dictate");
+}
+function startNoteDictation() {
+  const start = noteText.selectionStart ?? noteText.value.length, end = noteText.selectionEnd ?? start;
+  dictation = {before: noteText.value.slice(0, start), after: noteText.value.slice(end), said: "", live: ""};
+  setDictationState("loading");
+  // While the note has focus, Android brings the keyboard back after any tap, the mic's included.
+  noteText.blur();
+  try { NATIVE.startDictation(dictationContext()); } catch (_) { endNoteDictation(); }
+}
+/* Stops listening. The line still being spoken is finished first, unless `now`
+ * (Save, Cancel, typing): then the note keeps what it shows. */
+function stopNoteDictation(now = false) {
+  if (!dictation) return;
+  try { NATIVE?.stopDictation?.(); } catch (_) {}
+  if (now) endNoteDictation(); else setDictationState("stopping");
+}
+function endNoteDictation() {
+  dictation = null;
+  setDictationState("idle");
+}
+// The app reports here: "loading", "listening", "text" (the line being spoken), "line" (a finished line), "idle".
+window.onNativeDictation = ev => {
+  if (ev?.type === "idle") { endNoteDictation(); return; }
+  if (!dictation || !ev) return;
+  if (ev.type === "loading" || ev.type === "listening") { if (noteDictate.dataset.state !== "stopping") setDictationState(ev.type); }
+  else if (ev.type === "text") { dictation.live = ev.text; showDictation(); }
+  else if (ev.type === "line") { dictation.said = joinSpoken(dictation.said, ev.text); dictation.live = ""; showDictation(); }
+};
+// Like the tag buttons, the microphone leaves focus where it is.
+noteDictate.addEventListener("mousedown", e => e.preventDefault());
+noteDictate.addEventListener("click", () => {
+  if (!dictation) startNoteDictation();
+  else if (noteDictate.dataset.state !== "stopping") stopNoteDictation();
+});
+noteText.addEventListener("beforeinput", () => stopNoteDictation(true));
 
 function saveHighlights() {
   annotationRevision++;
