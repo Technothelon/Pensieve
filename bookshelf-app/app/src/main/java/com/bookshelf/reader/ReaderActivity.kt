@@ -493,12 +493,20 @@ class ReaderActivity : AppCompatActivity() {
         @JavascriptInterface
         fun canDictate(): Boolean = Dictation.isSupported
 
-        /** Dictates into the note editor; [context] is text from the book for the model to favour. */
+        /** Dictates into the note editor. [names] are the book's names, one a line, for Parakeet to favour. */
         @JavascriptInterface
-        fun startDictation(context: String) { runOnUiThread { beginDictation(context) } }
+        fun startDictation(names: String) {
+            val list = names.lines().map { it.trim() }.filter { it.isNotEmpty() }
+            runOnUiThread { beginDictation(list) }
+        }
 
+        /** Stops listening; Parakeet hears the rest and the note is punctuated. */
         @JavascriptInterface
         fun stopDictation() { runOnUiThread { dictation?.stop() } }
+
+        /** Stops at once (Save, Cancel, typing): the note keeps what it shows. */
+        @JavascriptInterface
+        fun cancelDictation() { runOnUiThread { dictation?.cancel() } }
 
         @JavascriptInterface
         fun getStatusBarHeight(): Float = getStatusBarHeightDp()
@@ -542,9 +550,9 @@ class ReaderActivity : AppCompatActivity() {
      * download (once); then Android asks for the microphone; then Dictation.kt listens
      * and the reader writes what it hears into the note (window.onNativeDictation). */
 
-    private fun beginDictation(context: String) {
+    private fun beginDictation(names: List<String>) {
         val d = dictation() ?: return sendDictation("idle")
-        val listen = { withMicrophone { d.start(context) } }
+        val listen = { withMicrophone { d.start(names) } }
         if (d.isModelPresent()) listen() else offerVoiceModel(d, listen)
     }
 
@@ -564,11 +572,12 @@ class ReaderActivity : AppCompatActivity() {
 
     private fun offerVoiceModel(d: Dictation, then: () -> Unit) {
         val bytes = d.bytesToDownload()
-        val size = if (bytes > 0) "about ${megabytes(bytes)}" else "a few hundred MB"
+        val size = "about ${megabytes(bytes)}"
         var accepted = false
         val ask = LibraryDialog(this, "Download the voice model?")
-        ask.body.addView(ask.label("Dictation runs on this phone, with Moonshine's speech model. It needs a one-time download of $size. " +
-            "After that it works offline, and nothing you say leaves the phone.", 16f).apply { setLineSpacing(ask.dp(4).toFloat(), 1f) })
+        ask.body.addView(ask.label("Dictation runs on this phone, with a speech model called Parakeet. Your words appear " +
+            "about a minute at a time as you speak, and the note is punctuated when you stop. It needs a one-time " +
+            "download of $size. After that it works offline, and nothing you say leaves the phone.", 16f).apply { setLineSpacing(ask.dp(4).toFloat(), 1f) })
         ask.buttons("Download") { accepted = true; ask.dismiss(); downloadVoiceModel(d, then) }
         ask.setOnDismissListener { if (!accepted) sendDictation("idle") }
         ask.show()

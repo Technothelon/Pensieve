@@ -4728,13 +4728,16 @@ noteHashtag.addEventListener("input", renderNoteParts);
 /* ---------- Dictation, in the note editor ----------
  * In the app, on a phone that can run it, the microphone beside the title
  * dictates into the note with the app's on-device speech model (Dictation.kt).
- * The line being spoken shows at the cursor and changes as the model hears
- * more; each finished line stays. Tap again to stop; typing stops it too.
- * The passage being noted and the chapter around it go to the model as
- * context, so names from the book come out spelled the book's way. */
+ * The title says "Listening…", and the words come at the cursor about a
+ * minute at a time, as the model hears each piece. Tap again to stop: the
+ * model hears the rest, the whole is punctuated as one text, and that
+ * replaces what was shown. Typing, Save and Cancel stop at once and keep
+ * what the note shows. Names from the passage being noted and the chapter
+ * around it go to the model, so they come out spelled the book's way. */
 const noteDictate = document.getElementById("note-dictate");
+const noteTitle = document.getElementById("note-title");
 const DICTATION_CONTEXT_MAX = 200000;
-let dictation = null;   // while dictating: {before, after, said, live}
+let dictation = null;   // while dictating: {before, after, said, live, names}
 try { noteDictate.hidden = !NATIVE?.canDictate?.(); } catch (_) { noteDictate.hidden = true; }
 function dictationContext() {
   let chapter = "";
@@ -4745,43 +4748,97 @@ function joinSpoken(a, b) {
   if (!a || !b) return a || b;
   return /\s$/.test(a) || /^[\s,.;:!?)]/.test(b) ? a + b : a + " " + b;
 }
+/* Names in the book: words written with a capital in the middle of a sentence, and never in
+ * lower case ("You" in "You-Know-Who" is not a name). The speech model favours them. */
+function bookNames(text) {
+  const names = new Set(), lower = new Set(text.match(/[a-z]+/g)), re = /[a-z,;] ([A-Z][a-z]+)/g;
+  for (let m; (m = re.exec(text));) if (!lower.has(m[1].toLowerCase())) names.add(m[1]);
+  return names;
+}
+/* The punctuated text replaces the pieces shown while dictating. After words left open (no
+ * full stop, or a comma) it goes on in lower case, unless it starts with "I", a name from the
+ * book or an abbreviation; when the note goes on in lower case, it gives up its last stop. */
+function finishDictation(text) {
+  const d = dictation, word = /^[A-Z][A-Za-z]*/.exec(text)?.[0];
+  if (word && word !== "I" && !/[A-Z]/.test(word.slice(1)) && !d.names.has(word) && /[A-Za-z0-9,;:][ \t]*$/.test(d.before))
+    text = text[0].toLowerCase() + text.slice(1);
+  if (/^\s*[a-z,.;:!?)]/.test(d.after)) text = text.replace(/[.!?]$/, "");
+  d.said = text;
+  d.live = "";
+  showDictation();
+}
 function showDictation() {
-  const d = dictation, head = joinSpoken(d.before, joinSpoken(d.said, d.live));
-  noteText.value = head.length > d.before.length && d.after && !/^\s/.test(d.after) ? head + " " + d.after : head + d.after;
+  const d = dictation, head = joinSpoken(d.before, joinSpoken(d.said, d.live)), top = noteText.scrollTop;
+  const text = head.length > d.before.length && d.after && !/^\s/.test(d.after) ? head + " " + d.after : head + d.after;
+  // Without focus the note doesn't follow the cursor, so it is scrolled here. Alone in the
+  // box, the text up to the cursor is as tall as the cursor is low.
+  let below = 0;
+  if (text.length > head.length) { noteText.value = head; below = noteText.scrollHeight; }
+  noteText.value = text;
+  if (!below) below = noteText.scrollHeight;
   noteText.setSelectionRange(head.length, head.length);
+  noteText.scrollTop = top;   // measuring may have moved it
+  followCursor(Math.max(noteFollow ? noteFollowTo : top, below - noteText.clientHeight));
   noteText.dispatchEvent(new Event("input"));   // the X parts and the card follow, as for typing
 }
-function setDictationState(state) {
+/* The note glides to where the cursor is, a little each frame, rather than jumping a line
+ * at a time. A touch on the note stops it, until the next words come. */
+let noteFollow = 0, noteFollowTo = 0;
+function followCursor(to) {
+  noteFollowTo = to;
+  if (noteFollow) return;
+  const step = () => {
+    const from = noteText.scrollTop, gap = noteFollowTo - from;
+    if (Math.abs(gap) > 1) noteText.scrollTop = from + Math.sign(gap) * Math.max(1, Math.abs(gap) * 0.2);
+    // Close enough, or as far as the note goes.
+    if (Math.abs(gap) <= 1 || noteText.scrollTop === from) { noteText.scrollTop = noteFollowTo; noteFollow = 0; return; }
+    noteFollow = requestAnimationFrame(step);
+  };
+  noteFollow = requestAnimationFrame(step);
+}
+noteText.addEventListener("touchstart", () => { cancelAnimationFrame(noteFollow); noteFollow = 0; }, {passive: true});
+function setDictationState(state, label) {
   noteDictate.dataset.state = state;
   noteDictate.setAttribute("aria-pressed", String(state === "listening" || state === "loading"));
-  noteDictate.setAttribute("aria-label", state === "listening" ? "Stop dictating" : state === "loading" ? "Getting ready to listen" : "Dictate");
+  noteDictate.setAttribute("aria-label", label ||
+    (state === "listening" ? "Stop dictating" : state === "loading" ? "Getting ready to listen" : "Dictate"));
+}
+/* While dictating, the title says what's happening: "Listening…", then, while the model hears
+ * the last of the note after the stop, "Checking the note…". Null puts the title back. */
+function showNoteStatus(text) {
+  if (text) { if (!noteTitle.dataset.title) noteTitle.dataset.title = noteTitle.textContent; noteTitle.textContent = text; }
+  else if (noteTitle.dataset.title) { noteTitle.textContent = noteTitle.dataset.title; delete noteTitle.dataset.title; }
 }
 function startNoteDictation() {
   const start = noteText.selectionStart ?? noteText.value.length, end = noteText.selectionEnd ?? start;
-  dictation = {before: noteText.value.slice(0, start), after: noteText.value.slice(end), said: "", live: ""};
+  dictation = {before: noteText.value.slice(0, start), after: noteText.value.slice(end), said: "", live: "",
+    names: bookNames(dictationContext())};
   setDictationState("loading");
   // While the note has focus, Android brings the keyboard back after any tap, the mic's included.
   noteText.blur();
-  try { NATIVE.startDictation(dictationContext()); } catch (_) { endNoteDictation(); }
+  try { NATIVE.startDictation([...dictation.names].join("\n")); } catch (_) { endNoteDictation(); }
 }
-/* Stops listening. The line still being spoken is finished first, unless `now`
- * (Save, Cancel, typing): then the note keeps what it shows. */
+/* Stops listening. The model hears the rest and the note is punctuated, unless `now` (Save,
+ * Cancel, typing): then the note keeps what it shows. */
 function stopNoteDictation(now = false) {
   if (!dictation) return;
-  try { NATIVE?.stopDictation?.(); } catch (_) {}
+  try { if (now && NATIVE?.cancelDictation) NATIVE.cancelDictation(); else NATIVE?.stopDictation?.(); } catch (_) {}
   if (now) endNoteDictation(); else setDictationState("stopping");
 }
 function endNoteDictation() {
   dictation = null;
   setDictationState("idle");
+  showNoteStatus(null);
 }
-// The app reports here: "loading", "listening", "text" (the line being spoken), "line" (a finished line), "idle".
+// The app reports here: "listening", "line" (a piece's text), "finishing" (the model is hearing the last
+// of it), "final" (the whole dictation again, punctuated), "idle".
 window.onNativeDictation = ev => {
   if (ev?.type === "idle") { endNoteDictation(); return; }
   if (!dictation || !ev) return;
-  if (ev.type === "loading" || ev.type === "listening") { if (noteDictate.dataset.state !== "stopping") setDictationState(ev.type); }
-  else if (ev.type === "text") { dictation.live = ev.text; showDictation(); }
+  if (ev.type === "listening") { if (noteDictate.dataset.state !== "stopping") { setDictationState("listening"); showNoteStatus("Listening…"); } }
   else if (ev.type === "line") { dictation.said = joinSpoken(dictation.said, ev.text); dictation.live = ""; showDictation(); }
+  else if (ev.type === "finishing") { setDictationState("stopping", "Checking the note"); showNoteStatus("Checking the note…"); }
+  else if (ev.type === "final") finishDictation(ev.text);
 };
 // Like the tag buttons, the microphone leaves focus where it is.
 noteDictate.addEventListener("mousedown", e => e.preventDefault());

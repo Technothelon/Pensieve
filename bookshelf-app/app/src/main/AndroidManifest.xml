@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- The selection bar's Search shows the offline dictionary when there is no internet. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Dictating a note (Dictation.kt). Android asks the first time the note editor's microphone is used. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- The dictation library asks for Android 8. The app still installs on Android 7, where its microphone stays hidden. -->
-    <uses-sdk tools:overrideLibrary="ai.moonshine.voice" />
 
     <application
         android:label="@string/app_name"
