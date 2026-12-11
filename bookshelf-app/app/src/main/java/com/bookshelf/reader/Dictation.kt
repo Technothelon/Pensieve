@@ -36,7 +36,9 @@ import java.util.concurrent.Semaphore
  * quietest, so its memory stays the same however long the note. Each piece's text is shown
  * as it's heard, so the words come about a minute at a time. When you stop, it hears the
  * rest, and a small punctuation model (Apache 2.0, in the APK) punctuates the pieces as one
- * text, so pauses play no part. That text replaces the pieces shown.
+ * text, so pauses play no part. That text replaces the pieces shown. Names Parakeet heard
+ * nearly right ("Gripook") are put right first (NameFixer), with [isWord] saying which words
+ * are English.
  *
  * Parakeet is downloaded once, when the reader asks for it, into storage that isn't backed
  * up; after that no audio or text leaves the phone. The audio is kept in memory only, until
@@ -46,7 +48,11 @@ import java.util.concurrent.Semaphore
  * piece's text), "finishing" (Parakeet is hearing the last of it), "final" (the whole
  * dictation again, punctuated), "idle", and "error".
  */
-class Dictation(context: Context, private val emit: (type: String, text: String) -> Unit) {
+class Dictation(
+    context: Context,
+    private val isWord: (String) -> Boolean,
+    private val emit: (type: String, text: String) -> Unit,
+) {
     companion object {
         /** The app carries sherpa-onnx's 64-bit ARM build only. */
         val isSupported: Boolean
@@ -160,7 +166,11 @@ class Dictation(context: Context, private val emit: (type: String, text: String)
     }
 
     /** One dictation, from start until its final text is in, or it's dropped. */
-    private inner class Session(val names: List<String>) {
+    private inner class Session(allNames: List<String>) {
+        /** The book's names, for Parakeet to favour and to give the book's capitals. */
+        val names = allNames.filter { ' ' !in it }
+        /** Puts right names heard nearly right, the two-word ones ("Diagon Alley") included. */
+        val fixer = NameFixer(allNames, isWord)
         /** False once stop or cancel is asked: the microphone closes at its next read. */
         @Volatile var wanted = true
         /** Cancelled, or failed: nothing more goes to the note. */
@@ -288,7 +298,10 @@ class Dictation(context: Context, private val emit: (type: String, text: String)
 
     /* ---------- listening ---------- */
 
-    /** Listens until [stop]. [names] are the book's names, for Parakeet to favour. */
+    /**
+     * Listens until [stop]. [names] are the book's names, for Parakeet to favour, and the names
+     * it writes side by side ("Diagon Alley"), for putting right a word heard for the two.
+     */
     fun start(names: List<String>) {
         val last = session
         if (last != null) {
@@ -456,13 +469,13 @@ class Dictation(context: Context, private val emit: (type: String, text: String)
         hotwordsScore = NAME_BOOST,
     ))
 
-    /** Parakeet's text for the audio from [from] to [to]. */
+    /** Parakeet's text for the audio from [from] to [to], with names it heard nearly right put right. */
     private fun hear(recognizer: OfflineRecognizer, s: Session, from: Int, to: Int): String {
         val stream = if (s.names.isEmpty()) recognizer.createStream() else recognizer.createStream(s.names.joinToString("/"))
         try {
             stream.acceptWaveform(s.pcm.floats(from, to), RATE)
             recognizer.decode(stream)
-            return recognizer.getResult(stream).text.trim()
+            return s.fixer.fix(recognizer.getResult(stream).text.trim())
         } finally { stream.release() }
     }
 

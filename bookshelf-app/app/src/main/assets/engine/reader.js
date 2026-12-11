@@ -4755,6 +4755,13 @@ function bookNames(text) {
   for (let m; (m = re.exec(text));) if (!lower.has(m[1].toLowerCase())) names.add(m[1]);
   return names;
 }
+/* Names the book writes side by side ("Diagon Alley"), so the app can put one right when it
+ * hears a single word for the two ("Diagonali"). */
+function bookPhrases(text, names) {
+  const phrases = new Set(), re = /\b([A-Z][a-z]+)(?= ([A-Z][a-z]+)\b)/g;
+  for (let m; (m = re.exec(text));) if (names.has(m[1]) && names.has(m[2])) phrases.add(m[1] + " " + m[2]);
+  return phrases;
+}
 /* The punctuated text replaces the pieces shown while dictating. After words left open (no
  * full stop, or a comma) it goes on in lower case, unless it starts with "I", a name from the
  * book or an abbreviation; when the note goes on in lower case, it gives up its last stop. */
@@ -4811,12 +4818,13 @@ function showNoteStatus(text) {
 }
 function startNoteDictation() {
   const start = noteText.selectionStart ?? noteText.value.length, end = noteText.selectionEnd ?? start;
+  const context = dictationContext();
   dictation = {before: noteText.value.slice(0, start), after: noteText.value.slice(end), said: "", live: "",
-    names: bookNames(dictationContext())};
+    names: bookNames(context)};
   setDictationState("loading");
   // While the note has focus, Android brings the keyboard back after any tap, the mic's included.
   noteText.blur();
-  try { NATIVE.startDictation([...dictation.names].join("\n")); } catch (_) { endNoteDictation(); }
+  try { NATIVE.startDictation([...dictation.names, ...bookPhrases(context, dictation.names)].join("\n")); } catch (_) { endNoteDictation(); }
 }
 /* Stops listening. The model hears the rest and the note is punctuated, unless `now` (Save,
  * Cancel, typing): then the note keeps what it shows. */
