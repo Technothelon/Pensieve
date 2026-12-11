@@ -66,7 +66,15 @@ class ReaderActivity : AppCompatActivity() {
     /** Dictation for the note editor (Dictation.kt), made on the first use; null where it can't run. */
     private var dictation: Dictation? = null
     private fun dictation(): Dictation? = dictation
-        ?: if (Dictation.isSupported) Dictation(this) { type, text -> onDictation(type, text) }.also { dictation = it } else null
+        ?: if (Dictation.isSupported) Dictation(this, ::inDictionary) { type, text -> onDictation(type, text) }.also { dictation = it } else null
+    /**
+     * Whether the offline dictionary has [word], for dictation's name fixes. Without the dictionary
+     * every word counts as English, so no name is put in.
+     */
+    private fun inDictionary(word: String): Boolean {
+        val d = dictionary ?: return true
+        return try { d.entries(word) != null } catch (_: Exception) { true }
+    }
     /** What to do once the microphone is allowed, while Android asks. */
     private var afterMicrophone: (() -> Unit)? = null
 
@@ -493,7 +501,10 @@ class ReaderActivity : AppCompatActivity() {
         @JavascriptInterface
         fun canDictate(): Boolean = Dictation.isSupported
 
-        /** Dictates into the note editor. [names] are the book's names, one a line, for Parakeet to favour. */
+        /**
+         * Dictates into the note editor. [names] are the book's names, one a line, for Parakeet to
+         * favour, and the names the book writes side by side ("Diagon Alley").
+         */
         @JavascriptInterface
         fun startDictation(names: String) {
             val list = names.lines().map { it.trim() }.filter { it.isNotEmpty() }
