@@ -4746,11 +4746,35 @@ function joinSpoken(a, b) {
   return /\s$/.test(a) || /^[\s,.;:!?)]/.test(b) ? a + b : a + " " + b;
 }
 function showDictation() {
-  const d = dictation, head = joinSpoken(d.before, joinSpoken(d.said, d.live));
-  noteText.value = head.length > d.before.length && d.after && !/^\s/.test(d.after) ? head + " " + d.after : head + d.after;
+  const d = dictation, head = joinSpoken(d.before, joinSpoken(d.said, d.live)), top = noteText.scrollTop;
+  const text = head.length > d.before.length && d.after && !/^\s/.test(d.after) ? head + " " + d.after : head + d.after;
+  // Without focus the note doesn't follow the cursor, so it is scrolled here. Alone in the
+  // box, the text up to the cursor is as tall as the cursor is low.
+  let below = 0;
+  if (text.length > head.length) { noteText.value = head; below = noteText.scrollHeight; }
+  noteText.value = text;
+  if (!below) below = noteText.scrollHeight;
   noteText.setSelectionRange(head.length, head.length);
+  noteText.scrollTop = top;   // measuring may have moved it
+  followCursor(Math.max(noteFollow ? noteFollowTo : top, below - noteText.clientHeight));
   noteText.dispatchEvent(new Event("input"));   // the X parts and the card follow, as for typing
 }
+/* The note glides to where the cursor is, a little each frame, rather than jumping a line
+ * at a time. A touch on the note stops it, until the next words come. */
+let noteFollow = 0, noteFollowTo = 0;
+function followCursor(to) {
+  noteFollowTo = to;
+  if (noteFollow) return;
+  const step = () => {
+    const from = noteText.scrollTop, gap = noteFollowTo - from;
+    if (Math.abs(gap) > 1) noteText.scrollTop = from + Math.sign(gap) * Math.max(1, Math.abs(gap) * 0.2);
+    // Close enough, or as far as the note goes.
+    if (Math.abs(gap) <= 1 || noteText.scrollTop === from) { noteText.scrollTop = noteFollowTo; noteFollow = 0; return; }
+    noteFollow = requestAnimationFrame(step);
+  };
+  noteFollow = requestAnimationFrame(step);
+}
+noteText.addEventListener("touchstart", () => { cancelAnimationFrame(noteFollow); noteFollow = 0; }, {passive: true});
 function setDictationState(state) {
   noteDictate.dataset.state = state;
   noteDictate.setAttribute("aria-pressed", String(state === "listening" || state === "loading"));
