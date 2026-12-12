@@ -143,6 +143,37 @@ class MainActivity : AppCompatActivity() {
             }
         })
         if (savedInstanceState == null) intent?.data?.let { intent.data = null; doImport(it) }
+        offerDownloads()
+    }
+
+    /**
+     * Once, on the first launch: the downloads some features need (Downloads.kt). Whatever the
+     * answer, they stay in Settings, under Downloads. Turning the phone asks again.
+     */
+    private fun offerDownloads() {
+        val settings = AppSettings(this)
+        if (settings.downloadsOffered) return
+        val downloads = Downloads.of(this)
+        val missing = Downloads.all.filter { !downloads.isReady(it) && !downloads.isActive(it) }
+        if (missing.isEmpty()) { settings.downloadsOffered = true; return }
+        val ask = LibraryDialog(this, "Download for offline use?")
+        fun line(value: String, size: Float = 15f, color: Int = ask.t.text, gap: Int = 12) =
+            ask.body.addView(ask.label(value, size, color).apply { setLineSpacing(ask.dp(3).toFloat(), 1f) },
+                LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ask.dp(gap) })
+        line("Some features need a one-time download. After that they work without internet.", 16f)
+        for (item in missing) {
+            line("${item.title} · ${Downloads.megabytes(downloads.bytesLeft(item))}", 15f, ask.t.text, 2)
+            line(item.about, 14f, ask.t.sub)
+        }
+        if (downloads.isMetered()) line("You’re on mobile data, so Wi-Fi may be better.", 14f, ask.t.sub)
+        line("You can also download ${if (missing.size > 1) "them" else "it"} later in Settings, under Downloads.", 14f, ask.t.sub, 0)
+        ask.buttons(if (missing.size > 1) "Download all" else "Download", cancelLabel = "Later") {
+            for (item in missing) downloads.start(item)
+            ask.dismiss()
+            Toast.makeText(this, "Downloading. Settings, under Downloads, shows how far it’s got.", Toast.LENGTH_LONG).show()
+        }
+        ask.setOnDismissListener { if (!isChangingConfigurations) settings.downloadsOffered = true }
+        ask.show()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -167,6 +198,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         if (AppTheme.of(this) !== t) { recreate(); return }
         refresh()
+        Downloads.of(this).resumeWanted()
     }
     override fun onPause() { captureGridAnchor(); super.onPause() }
     override fun onDestroy() { cancelTransition(); scope.cancel(); super.onDestroy() }

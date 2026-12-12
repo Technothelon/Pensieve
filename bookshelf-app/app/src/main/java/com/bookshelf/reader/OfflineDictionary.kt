@@ -1,12 +1,10 @@
 package com.bookshelf.reader
 
-import android.content.res.AssetManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.File
-import java.io.FileInputStream
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
@@ -16,8 +14,8 @@ import java.util.zip.Inflater
 
 /**
  * The offline dictionary: English Wiktionary's definitions, built by tools/build-dictionary.py
- * (which documents the file layout). Opening reads only the block index; each lookup inflates
- * one block of about 32 KB.
+ * (which documents the file layout) and downloaded by the app (Downloads.DICTIONARY). Opening
+ * reads only the block index; each lookup inflates one block of about 32 KB.
  */
 class OfflineDictionary(private val source: Source) : Closeable {
     /** Random access to the dictionary file. */
@@ -142,7 +140,6 @@ class OfflineDictionary(private val source: Source) : Closeable {
     }
 
     companion object {
-        const val ASSET = "dictionary/en-wiktionary.dict"
         private const val MAX_FORMS = 3
         private val EDGES = Regex("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}]+$")
 
@@ -164,12 +161,6 @@ class OfflineDictionary(private val source: Source) : Closeable {
         fun open(file: File): OfflineDictionary {
             val raf = RandomAccessFile(file, "r")
             return opened(raf) { OfflineDictionary(channelSource(raf, raf.channel, 0, raf.length())) }
-        }
-
-        /** Needs the file stored uncompressed in the APK (noCompress "dict" in build.gradle.kts). */
-        fun open(assets: AssetManager): OfflineDictionary {
-            val fd = assets.openFd(ASSET)
-            return opened(fd) { OfflineDictionary(channelSource(fd, FileInputStream(fd.fileDescriptor).channel, fd.startOffset, fd.length)) }
         }
 
         /** Closes [owner] if the dictionary can't be made from it. */

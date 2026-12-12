@@ -56,13 +56,21 @@ class ReaderActivity : AppCompatActivity() {
     /** Real taps on the reader; Search and Ask Claude leave the app only right after one. */
     private val userTap = UserTap()
     private val appSettings by lazy { AppSettings(this) }
-    /** Opened on the first offline lookup; null if the bundled file cannot be read. Closed with the reader. */
-    private val dictionaryOpen = lazy {
-        try { OfflineDictionary.open(assets) } catch (e: Exception) {
-            android.util.Log.e("ReaderActivity", "Offline dictionary unavailable", e); null
+    /**
+     * The offline dictionary, opened on the first lookup once it's downloaded (Downloads.DICTIONARY),
+     * so one downloaded while the reader is open is found. Closed with the reader.
+     */
+    private var dictionaryOpened: OfflineDictionary? = null
+    private var dictionaryClosed = false
+    private val dictionaryLock = Any()
+    private val dictionary: OfflineDictionary?
+        get() = synchronized(dictionaryLock) {
+            dictionaryOpened ?: if (dictionaryClosed) null else Downloads.of(this).readyFile(Downloads.DICTIONARY)?.let { file ->
+                try { OfflineDictionary.open(file).also { dictionaryOpened = it } } catch (e: Exception) {
+                    android.util.Log.e("ReaderActivity", "Offline dictionary unavailable", e); null
+                }
+            }
         }
-    }
-    private val dictionary by dictionaryOpen
     /** Dictation for the note editor (Dictation.kt), made on the first use; null where it can't run. */
     private var dictation: Dictation? = null
     private fun dictation(): Dictation? = dictation
@@ -497,6 +505,10 @@ class ReaderActivity : AppCompatActivity() {
         @JavascriptInterface
         fun define(text: String): String = try { dictionary?.lookup(text) ?: "" } catch (_: Exception) { "" }
 
+        /** Whether the offline dictionary is downloaded; the card says where to get it when it isn't. */
+        @JavascriptInterface
+        fun hasDictionary(): Boolean = Downloads.of(this@ReaderActivity).isReady(Downloads.DICTIONARY)
+
         /** Whether this phone can dictate; the note editor shows its microphone only then. */
         @JavascriptInterface
         fun canDictate(): Boolean = Dictation.isSupported
@@ -564,7 +576,12 @@ class ReaderActivity : AppCompatActivity() {
     private fun beginDictation(names: List<String>) {
         val d = dictation() ?: return sendDictation("idle")
         val listen = { withMicrophone { d.start(names) } }
-        if (d.isModelPresent()) listen() else offerVoiceModel(d, listen)
+        when {
+            d.isModelPresent() -> listen()
+            // Already downloading (from Settings, or the offer on first launch): show how far it's got.
+            Downloads.of(this).isActive(Downloads.VOICE) -> downloadVoiceModel(listen)
+            else -> offerVoiceModel(listen)
+        }
     }
 
     private fun onDictation(type: String, text: String) {
@@ -579,23 +596,28 @@ class ReaderActivity : AppCompatActivity() {
         try { web.evaluateJavascript("window.onNativeDictation && window.onNativeDictation($event)", null) } catch (_: Exception) {}
     }
 
-    private fun megabytes(bytes: Long) = "${(bytes + 500_000) / 1_000_000} MB"
-
-    private fun offerVoiceModel(d: Dictation, then: () -> Unit) {
-        val bytes = d.bytesToDownload()
-        val size = "about ${megabytes(bytes)}"
+    private fun offerVoiceModel(then: () -> Unit) {
+        val downloads = Downloads.of(this)
+        val size = "about ${Downloads.megabytes(downloads.bytesLeft(Downloads.VOICE))}"
         var accepted = false
         val ask = LibraryDialog(this, "Download the voice model?")
         ask.body.addView(ask.label("Dictation runs on this phone, with a speech model called Parakeet. Your words appear " +
             "about a minute at a time as you speak, and the note is punctuated when you stop. It needs a one-time " +
-            "download of $size. After that it works offline, and nothing you say leaves the phone.", 16f).apply { setLineSpacing(ask.dp(4).toFloat(), 1f) })
-        ask.buttons("Download") { accepted = true; ask.dismiss(); downloadVoiceModel(d, then) }
+            "download of $size. After that it works offline, and nothing you say leaves the phone." +
+            (if (downloads.isMetered()) " You’re on mobile data, so Wi-Fi may be better." else ""), 16f).apply { setLineSpacing(ask.dp(4).toFloat(), 1f) })
+        ask.buttons("Download") { accepted = true; ask.dismiss(); downloadVoiceModel(then) }
         ask.setOnDismissListener { if (!accepted) sendDictation("idle") }
         ask.show()
     }
 
-    private fun downloadVoiceModel(d: Dictation, then: () -> Unit) {
-        if (!isOnline()) {
+    /**
+     * Downloads the voice model, then listens. Closing the box leaves the download going (Settings
+     * shows it); Stop download stops it.
+     */
+    private fun downloadVoiceModel(then: () -> Unit) {
+        val downloads = Downloads.of(this)
+        val voice = Downloads.VOICE
+        if (!downloads.isActive(voice) && !isOnline()) {
             Toast.makeText(this, "No internet. The voice model needs a connection, just this once.", Toast.LENGTH_LONG).show()
             return sendDictation("idle")
         }
@@ -606,23 +628,37 @@ class ReaderActivity : AppCompatActivity() {
         val note = box.label("Starting…", 14f, box.t.sub)
         box.body.addView(bar, LinearLayout.LayoutParams(-1, -2))
         box.body.addView(note, LinearLayout.LayoutParams(-1, -2).apply { topMargin = box.dp(8) })
+        box.body.addView(box.label("Closing this leaves it downloading. Settings, under Downloads, shows how far it’s got.", 13f, box.t.sub),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = box.dp(12) })
         var over = false
-        val job = d.download(progress = { done, total ->
-            if (total > 0) { bar.isIndeterminate = false; bar.progress = (done * 1000 / total).toInt() }
-            note.text = if (total > 0) "${megabytes(done)} of ${megabytes(total)}" else megabytes(done)
-        }) { error ->
-            if (over) return@download
-            over = true
-            box.dismiss()
-            if (isFinishing || isDestroyed) return@download
-            if (error == null) then() else {
-                android.util.Log.e("ReaderActivity", "Voice model download failed", error)
-                Toast.makeText(this, "The voice model didn't download. Try again later.", Toast.LENGTH_LONG).show()
-                sendDictation("idle")
+        val watcher = {
+            when (val s = downloads.state(voice)) {
+                is Downloads.State.Running -> {
+                    bar.isIndeterminate = false
+                    bar.progress = (s.done * 1000 / s.total).toInt()
+                    note.text = "${Downloads.megabytes(s.done)} of ${Downloads.megabytes(s.total)}"
+                }
+                Downloads.State.Waiting -> note.text = "Waiting for another download to finish…"
+                Downloads.State.Ready -> if (!over) {
+                    over = true; box.dismiss()
+                    if (!isFinishing && !isDestroyed) then()
+                }
+                is Downloads.State.Failed -> if (!over) {
+                    over = true; box.dismiss()
+                    Toast.makeText(this, "The voice model didn’t download: ${s.reason}. Try again later.", Toast.LENGTH_LONG).show()
+                    sendDictation("idle")
+                }
+                Downloads.State.Missing -> if (!over) { over = true; box.dismiss(); sendDictation("idle") }   // stopped in Settings
             }
         }
-        box.buttons("Stop download", cancel = false) { box.dismiss() }
-        box.setOnDismissListener { if (!over) { over = true; job.cancel(true); sendDictation("idle") } }
+        downloads.watch(watcher)
+        downloads.start(voice)
+        watcher()
+        box.buttons("Stop download", cancel = false) { downloads.cancel(voice); box.dismiss() }
+        box.setOnDismissListener {
+            downloads.unwatch(watcher)
+            if (!over) { over = true; sendDictation("idle") }
+        }
         box.show()
     }
 
@@ -778,7 +814,11 @@ class ReaderActivity : AppCompatActivity() {
         flushReadingProgress()
         closeMediaFullscreen()
         web.destroy()
-        if (dictionaryOpen.isInitialized()) try { dictionaryOpen.value?.close() } catch (_: Exception) {}
+        synchronized(dictionaryLock) {
+            dictionaryClosed = true
+            try { dictionaryOpened?.close() } catch (_: Exception) {}
+            dictionaryOpened = null
+        }
         dictation?.close()
         super.onDestroy()
     }

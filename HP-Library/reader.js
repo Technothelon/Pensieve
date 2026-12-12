@@ -3123,9 +3123,10 @@ function showFootnote(fnEl, sourceUrl) {
 function hideFootnote() { fnOverlay.hidden = true; fnBody.innerHTML = ""; }
 
 /* ---------- offline dictionary ----------
- * Search with no internet: the app looks the selection up in its bundled
+ * Search with no internet: the app looks the selection up in its downloaded
  * Wiktionary (BookshelfNative.define, OfflineDictionary.kt) and this card
- * shows the entries, then those of the word an inflection points to. */
+ * shows the entries, then those of the word an inflection points to. Until
+ * the dictionary is downloaded, the card says where to get it. */
 const dictOverlay = document.getElementById("dict-overlay");
 const dictWord = document.getElementById("dict-word");
 const dictBody = document.getElementById("dict-body");
@@ -3157,7 +3158,11 @@ function showDefinition(query) {
     for (const f of found.forms || []) dictBody.append(el("h3", "dict-lemma", head(f)), ...entries(f.entries, head(f)));
   } else {
     dictWord.textContent = query.length > 60 ? query.slice(0, 59).trimEnd() + "…" : query;
-    dictBody.append(el("p", "dict-empty", /\s/.test(query)
+    let downloaded = true;
+    try { downloaded = NATIVE?.hasDictionary?.() !== false; } catch (_) {}
+    if (!downloaded) dictBody.append(el("p", "dict-empty",
+      "The offline dictionary isn’t on this phone yet. When you’re back online, download it in Settings, under Downloads."));
+    else dictBody.append(el("p", "dict-empty", /\s/.test(query)
       ? "This passage isn’t in the offline dictionary. Select a single word, or search Google when you’re back online."
       : "This word isn’t in the offline dictionary. Search Google when you’re back online."));
   }

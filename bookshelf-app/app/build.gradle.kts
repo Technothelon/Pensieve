@@ -12,7 +12,8 @@ plugins {
  * Dictation's two binaries aren't in git. The build downloads them from sherpa-onnx's GitHub
  * releases the first time, checks them against these SHA-256 sums, and keeps them in the
  * Gradle home (tools/build-reader.sh shares one between checkouts), where later builds find
- * them, offline too. A file is only put in place once it has passed its check.
+ * them, offline too. A file is only put in place once it has passed its check. The unit
+ * tests' copy of the offline dictionary (below) is kept there too.
  */
 val dictationFiles: File = gradle.gradleUserHomeDir.resolve("pensieve-dictation")
 
@@ -91,6 +92,22 @@ val punctuationAssets: File = dictationFiles.resolve("punct-en-2024-08-06").also
     }
 }
 
+/**
+ * The offline dictionary isn't in the APK: the app downloads it (Downloads.kt) from this
+ * repository's release. The unit tests read the same file, fetched here when they first run.
+ */
+val offlineDictionary: File = dictationFiles.resolve("en-wiktionary-2026-10-01.dict")
+
+fun fetchOfflineDictionary() {
+    if (offlineDictionary.isFile) return
+    val part = download("https://github.com/Technothelon/Pensieve/releases/download/dictionary-2026-10-01/en-wiktionary.dict",
+        "The offline dictionary (for the unit tests)")
+    try {
+        checkSha256(part, "327832bd1aa059b90d5abaa193db3e2c1d6247971e71f6090df4affdbb5bb8d9")
+        Files.move(part.toPath(), offlineDictionary.toPath(), StandardCopyOption.ATOMIC_MOVE)
+    } finally { part.delete() }
+}
+
 android {
     namespace = "com.bookshelf.reader"
     compileSdk = 34
@@ -131,11 +148,6 @@ android {
     }
     // The punctuation model, downloaded above.
     sourceSets.getByName("main").assets.srcDir(punctuationAssets)
-    androidResources {
-        // The offline dictionary is read in place, a block at a time, so the APK must not compress it
-        // (its blocks are already zlib-compressed).
-        noCompress += "dict"
-    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -162,4 +174,6 @@ dependencies {
  tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     systemProperty("reader.fixture.root", rootProject.file("../verification/books").absolutePath)
     systemProperty("java.io.tmpdir", rootProject.file("../verification/tmp").absolutePath)
+    systemProperty("reader.dictionary", offlineDictionary.absolutePath)
+    doFirst { fetchOfflineDictionary() }
 }
