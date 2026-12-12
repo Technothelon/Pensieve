@@ -24,6 +24,10 @@ class AppSettings(context: Context) {
     var defaultTextSize: Int
         get() = textSize(prefs.getInt("default_text_size", 100))
         set(value) { prefs.edit().putInt("default_text_size", textSize(value)).apply() }
+    /** Whether the downloads have been offered, once, on the first launch (MainActivity). */
+    var downloadsOffered: Boolean
+        get() = prefs.getBoolean("downloads_offered", false)
+        set(value) { prefs.edit().putBoolean("downloads_offered", value).apply() }
     var annotationPalette: String
         get() = prefs.getString("annotation_palette", null)?.let {
             try { AnnotationPalette.validated(it).toString() } catch (_: Exception) { null }

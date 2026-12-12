@@ -19,13 +19,7 @@ import com.k2fsa.sherpa.onnx.OnlinePunctuation
 import com.k2fsa.sherpa.onnx.OnlinePunctuationConfig
 import com.k2fsa.sherpa.onnx.OnlinePunctuationModelConfig
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import java.security.MessageDigest
-import java.util.concurrent.Executors
-import java.util.concurrent.Future
 import java.util.concurrent.Semaphore
 
 /**
@@ -40,8 +34,8 @@ import java.util.concurrent.Semaphore
  * nearly right ("Gripook") are put right first (NameFixer), with [isWord] saying which words
  * are English.
  *
- * Parakeet is downloaded once, when the reader asks for it, into storage that isn't backed
- * up; after that no audio or text leaves the phone. The audio is kept in memory only, until
+ * Parakeet is downloaded once (Downloads.VOICE), into storage that isn't backed up; after
+ * that no audio or text leaves the phone. The audio is kept in memory only, until
  * Parakeet has heard it.
  *
  * Everything it reports arrives on the main thread through [emit]: "listening", "line" (a
@@ -75,15 +69,6 @@ class Dictation(
         /** Too short to be worth hearing (a tap on and off). */
         private const val MIN_SAMPLES = RATE
 
-        /** sherpa-onnx's int8 export of Parakeet, at one revision of its Hugging Face copy. */
-        private const val PARAKEET_URL = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/84b478d541cdbf0c296a7ab5f1e20a6f8f998114/"
-        private class Part(val name: String, val bytes: Long, val sha256: String)
-        private val PARAKEET = listOf(
-            Part("encoder.int8.onnx", 652_282_309, "92a10bd9c23936ea0566c29f963bc57c2a5df4261b6a8921c39abea66557ca8b"),
-            Part("decoder.int8.onnx", 7_257_753, "4d097bae3bac5c96018d5293ba39f1b657296102b142affda40378f38b020f41"),
-            Part("joiner.int8.onnx", 1_739_080, "77a29f3e5ac7d37074e0af465391b80f314015d5b97f0f90c6c7767f1d56f428"),
-            Part("tokens.txt", 9_384, "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d"),
-        )
         /**
          * Parakeet's threads. This phone (MediaTek, 2 fast cores and 6 slow) heard 50 s in about
          * 19 s with 2 threads, 22 s with 1, 18–25 s with 3, 28–31 s with 4 and 58–88 s with 6 or 8:
@@ -106,11 +91,10 @@ class Dictation(
 
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
-    /** Downloads Parakeet. */
-    private val worker = Executors.newSingleThreadExecutor()
     /** One Parakeet in memory at a time: a dictation started while the last one's is still busy waits. */
     private val parakeetTurn = Semaphore(1)
-    private val parakeetDir: File by lazy { File(app.noBackupFilesDir, "parakeet-tdt-0.6b-v2-int8") }
+    private val downloads = Downloads.of(app)
+    private val parakeetDir: File by lazy { downloads.dir(Downloads.VOICE) }
 
     /**
      * The audio of one dictation, 16-bit, grown as it comes and let go once Parakeet has heard
@@ -193,84 +177,8 @@ class Dictation(
 
     /* ---------- Parakeet's files ---------- */
 
-    private fun isParakeetPresent() = PARAKEET.all { File(parakeetDir, it.name).length() == it.bytes }
-
-    fun isModelPresent(): Boolean = isParakeetPresent()
-
-    /** Bytes still to download. */
-    fun bytesToDownload(): Long = PARAKEET.filter { File(parakeetDir, it.name).length() != it.bytes }.sumOf { it.bytes }
-
-    /**
-     * Downloads Parakeet's files still missing. [progress] gets bytes done and bytes in all;
-     * [done] gets null, or what went wrong. Cancel the returned Future to stop: files and
-     * parts already fetched are kept, and the next download goes on from there.
-     */
-    fun download(progress: (Long, Long) -> Unit, done: (Throwable?) -> Unit): Future<*> {
-        val total = bytesToDownload()
-        return worker.submit {
-            var finished = 0L
-            var shown = -1L
-            val report = { now: Long ->
-                if (now - shown >= 1_000_000 || now == total) { shown = now; main.post { progress(now, total) } }
-            }
-            val error = try {
-                for (part in PARAKEET) {
-                    if (File(parakeetDir, part.name).length() == part.bytes) continue
-                    val before = finished
-                    fetch(part) { bytes -> report(before + bytes) }
-                    finished = before + part.bytes
-                }
-                null
-            } catch (e: Throwable) { e }
-            main.post { done(error) }
-        }
-    }
-
-    /** Fetches one of Parakeet's files, going on from a part already fetched, and checks it whole. */
-    private fun fetch(part: Part, progress: (Long) -> Unit) {
-        parakeetDir.mkdirs()
-        val partial = File(parakeetDir, part.name + ".part")
-        var have = partial.length()
-        if (have > part.bytes) { partial.delete(); have = 0 }
-        if (have < part.bytes) {
-            val c = URL(PARAKEET_URL + part.name).openConnection() as HttpURLConnection
-            c.connectTimeout = 30_000
-            c.readTimeout = 30_000
-            if (have > 0) c.setRequestProperty("Range", "bytes=$have-")
-            try {
-                val code = c.responseCode
-                if (code == 200) have = 0   // the whole file, from the start
-                else if (code != 206) throw IOException("HTTP $code for ${part.name}")
-                c.inputStream.use { input ->
-                    FileOutputStream(partial, have > 0).use { out ->
-                        val buf = ByteArray(1 shl 16)
-                        while (true) {
-                            if (Thread.interrupted()) throw InterruptedException()
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            out.write(buf, 0, n)
-                            have += n
-                            progress(have)
-                        }
-                    }
-                }
-            } finally { c.disconnect() }
-        }
-        if (partial.length() != part.bytes || sha256(partial) != part.sha256) {
-            partial.delete()
-            throw IOException("${part.name} didn't arrive whole")
-        }
-        if (!partial.renameTo(File(parakeetDir, part.name))) throw IOException("Couldn't keep ${part.name}")
-    }
-
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buf = ByteArray(1 shl 16)
-            while (true) { val n = input.read(buf); if (n < 0) break; digest.update(buf, 0, n) }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
+    /** Whether Parakeet is downloaded (Downloads.VOICE). */
+    fun isModelPresent(): Boolean = downloads.isReady(Downloads.VOICE)
 
     /**
      * sherpa-onnx spells each name in the model's word pieces with this list, which Parakeet's
@@ -593,6 +501,5 @@ class Dictation(
         session?.let { it.wanted = false; it.dropped = true }
         session = null
         pending = null
-        worker.shutdownNow()
     }
 }

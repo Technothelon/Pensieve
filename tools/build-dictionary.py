@@ -7,6 +7,11 @@ SOURCE is kaikki.org-dictionary-English.jsonl.gz (https://kaikki.org/dictionary/
 one Wiktionary entry per line. Only the definitions are kept: no examples, etymology,
 pronunciation or translations.
 
+The app doesn't carry OUT.dict: it downloads it from a release of this repository
+(dictionary-2026-10-01 holds the current one). A new build goes in a new release, with
+licenses/Offline-dictionary.txt beside it, and its URL, size and SHA-256 go in Downloads.kt
+(Downloads.DICTIONARY) and app/build.gradle.kts (the unit tests' copy).
+
 OUT.dict layout (all integers big-endian), read by OfflineDictionary.kt:
   "PNSVDCT1"                       8-byte magic
   blocks                           zlib streams; each holds UTF-8 lines "key\\tpayload\\n",

@@ -15,18 +15,21 @@ import java.io.RandomAccessFile
 import java.lang.ref.WeakReference
 import java.nio.channels.ClosedChannelException
 
-/** Runs against the bundled file (assets/dictionary), built from English Wiktionary. */
+/**
+ * Runs against the file the app downloads (Downloads.DICTIONARY), built from English Wiktionary;
+ * app/build.gradle.kts fetches it for the tests.
+ */
 class OfflineDictionaryTest {
-    private val assets = File("src/main/assets/dictionary")
-    private val dict by lazy { OfflineDictionary.open(File(assets, "en-wiktionary.dict")) }
+    private val file = File(System.getProperty("reader.dictionary") ?: error("run through Gradle, which fetches the dictionary"))
+    private val dict by lazy { OfflineDictionary.open(file) }
 
     private fun card(selection: String) = dict.lookup(selection)?.let(::JSONObject)
     private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
     private fun senses(e: JSONObject) = e.getJSONArray("s").let { s -> (0 until s.length()).map { s.getString(it) } }
 
-    /** A dictionary whose file is owned by a Closeable nothing else holds, as an AssetFileDescriptor is on the phone. */
+    /** A dictionary whose file is owned by a Closeable nothing else holds. */
     private fun ownedDictionary(onClose: () -> Unit): Pair<OfflineDictionary, WeakReference<Closeable>> {
-        val raf = RandomAccessFile(File(assets, "en-wiktionary.dict"), "r")
+        val raf = RandomAccessFile(file, "r")
         val owner = Closeable { onClose(); raf.close() }
         return OfflineDictionary(OfflineDictionary.channelSource(owner, raf.channel, 0, raf.length())) to WeakReference(owner)
     }
@@ -44,7 +47,7 @@ class OfflineDictionaryTest {
     }
 
     @Test fun aDictionaryOpenedFromAFileCloses() {
-        val d = OfflineDictionary.open(File(assets, "en-wiktionary.dict"))
+        val d = OfflineDictionary.open(file)
         assertTrue(d.entries("swing") != null)
         d.close()
         try { d.entries("swing"); fail("looked up after closing") } catch (_: ClosedChannelException) {}
@@ -121,15 +124,18 @@ class OfflineDictionaryTest {
     }
 
     @Test fun theDictionaryCarriesItsLicence() {
-        val licence = File(assets, "LICENSE.txt").readText()
+        val licence = File("../../licenses/Offline-dictionary.txt").readText()
         assertTrue(licence.contains("CC BY-SA 4.0") && licence.contains("Wiktionary"))
         assertTrue(File("src/main/assets/engine/reader.html").readText().contains("Definitions from Wiktionary, CC BY-SA 4.0"))
     }
 
-    @Test fun theApkKeepsTheFileUncompressedAndTheAppCanSeeTheNetwork() {
-        // OfflineDictionary.open(assets) uses openFd, which needs a stored (uncompressed) asset.
-        assertTrue(File("build.gradle.kts").readText().contains("noCompress += \"dict\""))
+    @Test fun theAppDownloadsTheFileTheTestsRead() {
+        val part = Downloads.DICTIONARY.parts.single()
+        val build = File("build.gradle.kts").readText()
+        assertTrue("the build fetches the app's file", build.contains(part.url) && build.contains(part.sha256))
+        assertEquals(part.bytes, file.length())
+        assertFalse("the APK doesn't carry it", File("src/main/assets/dictionary/en-wiktionary.dict").exists())
         assertTrue(File("src/main/AndroidManifest.xml").readText().contains("android.permission.ACCESS_NETWORK_STATE"))
-        assertFalse(File(assets, "en-wiktionary.dict").length() > 60_000_000)
+        assertFalse(file.length() > 60_000_000)
     }
 }

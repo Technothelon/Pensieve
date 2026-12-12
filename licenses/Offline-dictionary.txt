@@ -1,5 +1,10 @@
 Offline dictionary (en-wiktionary.dict)
 
+The app doesn't carry this file: it downloads it (Settings, under Downloads) from this
+repository's release dictionary-2026-10-01:
+https://github.com/Technothelon/Pensieve/releases/tag/dictionary-2026-10-01
+tools/build-dictionary.py builds it.
+
 The definitions come from English Wiktionary (https://en.wiktionary.org/), written by its
 contributors and licensed under the Creative Commons Attribution-ShareAlike 4.0 International
 licence (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/).

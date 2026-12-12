@@ -34,7 +34,7 @@ Publisher-specific display fonts are not included. The converter's `--fonts` opt
 
 ## Offline dictionary
 
-`bookshelf-app/app/src/main/assets/dictionary/en-wiktionary.dict` contains definitions from English Wiktionary, written by its contributors and licensed under CC BY-SA 4.0. It was extracted by kaikki.org with Wiktextract and shortened for this app. The file is shared under the same licence. Details are in `LICENSE.txt` beside it.
+The app downloads its offline dictionary, `en-wiktionary.dict`, from this repository's release `dictionary-2026-10-01` (Settings, under Downloads). It contains definitions from English Wiktionary, written by its contributors and licensed under CC BY-SA 4.0. It was extracted by kaikki.org with Wiktextract and shortened for this app by `tools/build-dictionary.py`. The file is shared under the same licence. Details are in `licenses/Offline-dictionary.txt`, which the release carries too.
 
 ## Android dependencies
 

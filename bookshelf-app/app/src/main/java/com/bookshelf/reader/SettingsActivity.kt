@@ -105,6 +105,12 @@ class SettingsActivity : AppCompatActivity() {
         background = if (primary) ripple(t.accent, radius) else if (paper) ripple(t.ground, radius, t.choiceEdge) else ripple(t.control, radius)
         setOnClickListener { action() }
     }
+    /** A full-width button: the boards' own, or Classic's text button. */
+    private fun dataButton(label: String, viewId: Int, primary: Boolean = false, action: () -> Unit) = if (boards) boardButton(label, primary, viewId, action) else text(label, 16f, t.link).apply {
+        id = viewId; gravity = Gravity.CENTER; minHeight = dp(48); isFocusable = true
+        background = ripple(t.control)
+        setOnClickListener { action() }
+    }
     /** An accent text link, such as Reset or Add colour. */
     private fun boardLink(label: String, action: () -> Unit) = text(label, 14f, t.accent).apply {
         typeface = t.medium(this@SettingsActivity); gravity = Gravity.CENTER_VERTICAL; minHeight = dp(44); isFocusable = true
@@ -260,11 +266,6 @@ class SettingsActivity : AppCompatActivity() {
         rebuildColours()
         importFlow = DataImportFlow(this, settings, scope, { script -> awaitStore(); evaluate(script) }) { refreshUndo(); rebuildColours() }
         val data = group("Your data", "Save your highlights, notes, bookmarks, reading places, book settings, shelves and annotation colours to a file, or add them from one. Importing only adds; it never removes anything. The books themselves aren’t included, so keep your EPUB files.", 16)
-        fun dataButton(label: String, viewId: Int, primary: Boolean = false, action: () -> Unit) = if (boards) boardButton(label, primary, viewId, action) else text(label, 16f, t.link).apply {
-            id = viewId; gravity = Gravity.CENTER; minHeight = dp(48); isFocusable = true
-            background = ripple(t.control)
-            setOnClickListener { action() }
-        }
         data.addView(dataButton("Export data", R.id.export_data, primary = true) { startExport() }, lp(gap = if (boards) 10 else 12))
         data.addView(dataButton("Import data", R.id.import_data) { startImport() })
         undoImport = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -273,7 +274,8 @@ class SettingsActivity : AppCompatActivity() {
         undoImport.addView(undoImportLabel, lp().apply { topMargin = dp(8) })
         data.addView(undoImport)
         refreshUndo()
-        body.addView(data)
+        body.addView(data, lp(gap = groupGap))
+        body.addView(downloadsGroup())
         // Same private WebView origin as the reader; no external storage is
         // touched. This applies removals to every book immediately. Book files
         // are served read-only (/book/<id>/...) so Import data can find
@@ -308,6 +310,99 @@ class SettingsActivity : AppCompatActivity() {
         }
         root.addView(colourStore, LinearLayout.LayoutParams(1, 1))
     }
+    /* ---------- Downloads ---------- */
+
+    private lateinit var downloads: Downloads
+    /** Each puts one part of Downloads in step with Downloads' state. */
+    private val downloadViews = mutableListOf<() -> Unit>()
+    private val downloadsChanged: () -> Unit = { downloadViews.forEach { it() } }
+
+    /** What some features download (Downloads.kt): each with how far it's got and one action. */
+    private fun downloadsGroup(): LinearLayout {
+        downloads = Downloads.of(this)
+        val group = group("Downloads", "Some features need a one-time download. After that they work without internet. " +
+            "A download goes on while the app is open; if it stops, it carries on from where it got to.", 16)
+        Downloads.all.forEachIndexed { i, item ->
+            if (i > 0) group.addView(rule(), lp(dp(1)).apply { topMargin = dp(14); bottomMargin = dp(14) })
+            group.addView(downloadRow(item))
+        }
+        val all = dataButton("Download all", View.generateViewId(), primary = true) {
+            startDownloads(Downloads.all.filter { !downloads.isReady(it) && !downloads.isActive(it) })
+        }
+        group.addView(all, lp().apply { topMargin = dp(18) })
+        downloadViews += {
+            val waiting = Downloads.all.count { downloads.state(it).let { s -> s is Downloads.State.Missing || s is Downloads.State.Failed } }
+            all.visibility = if (waiting > 1) View.VISIBLE else View.GONE
+        }
+        downloads.watch(downloadsChanged)
+        downloadsChanged()
+        return group
+    }
+
+    private fun downloadRow(item: Downloads.Item): LinearLayout {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        top.addView(text(item.title, 16f).apply { typeface = t.medium(this@SettingsActivity) }, LinearLayout.LayoutParams(0, -2, 1f))
+        val action = text("", 14f, if (boards) t.accent else t.link).apply {
+            typeface = t.medium(this@SettingsActivity); gravity = Gravity.CENTER; minHeight = dp(44); minWidth = dp(64)
+            setPadding(dp(10), 0, dp(10), 0); isFocusable = true; background = ripple(Color.TRANSPARENT, 8)
+        }
+        top.addView(action)
+        row.addView(top)
+        row.addView(text(item.about, 13f, t.sub).apply { setLineSpacing(dp(2).toFloat(), 1f) })
+        val status = text("", 13f)
+        row.addView(status, lp().apply { topMargin = dp(8) })
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1000
+            val fill = ColorStateList.valueOf(if (boards) t.accent else t.link)
+            progressTintList = fill; indeterminateTintList = fill
+            progressBackgroundTintList = ColorStateList.valueOf(if (boards) t.track else t.field)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        row.addView(bar, lp().apply { topMargin = dp(6) })
+        downloadViews += {
+            val size = Downloads.megabytes(item.bytes)
+            fun show(line: String, button: String, progress: Int?, act: () -> Unit) {
+                status.text = line
+                bar.visibility = if (progress == null) View.GONE else View.VISIBLE
+                if (progress != null) { bar.isIndeterminate = progress < 0; if (progress >= 0) bar.progress = progress }
+                action.text = button
+                action.contentDescription = "$button ${item.title}"
+                action.setOnClickListener { act() }
+            }
+            when (val s = downloads.state(item)) {
+                Downloads.State.Ready -> show("Downloaded · $size", "Remove", null) { confirmRemoval(item) }
+                Downloads.State.Missing -> {
+                    val arrived = downloads.bytesArrived(item)
+                    show(if (arrived >= 1_000_000) "Stopped at ${Downloads.megabytes(arrived)} of $size" else "Not downloaded · $size",
+                        "Download", null) { startDownloads(listOf(item)) }
+                }
+                is Downloads.State.Failed -> show("Stopped: ${s.reason}. $size", "Try again", null) { startDownloads(listOf(item)) }
+                Downloads.State.Waiting -> show("Waiting for the other download · $size", "Stop", -1) { downloads.cancel(item) }
+                is Downloads.State.Running -> show("${Downloads.megabytes(s.done)} of ${Downloads.megabytes(s.total)}", "Stop",
+                    (s.done * 1000 / s.total).toInt()) { downloads.cancel(item) }
+            }
+        }
+        return row
+    }
+
+    /** Starts [items], asking first if that's a lot over mobile data. */
+    private fun startDownloads(items: List<Downloads.Item>) {
+        if (items.isEmpty()) return
+        if (!downloads.isOnline()) return toast("No internet. Downloads need a connection.")
+        val bytes = items.sumOf { downloads.bytesLeft(it) }
+        val go = { items.forEach { downloads.start(it) } }
+        if (downloads.isMetered() && bytes > 100_000_000)
+            LibraryDialog.confirm(this, "Download on mobile data?", "That’s ${Downloads.megabytes(bytes)}, so Wi-Fi may be better.", "Download") { go() }
+        else go()
+    }
+
+    private fun confirmRemoval(item: Downloads.Item) {
+        LibraryDialog.confirm(this, "Remove the ${item.title.lowercase(Locale.getDefault())}?",
+            "This frees ${Downloads.megabytes(item.bytes)}. You can download it again here, but until then the features that need it won’t work.",
+            "Remove", destructive = true) { downloads.remove(item) }
+    }
+
     /** One theme, previewed in its own colours. Choosing it rebuilds this screen. */
     private fun themeChoice(theme: AppTheme): LinearLayout {
         val selected = theme.id == t.id
@@ -581,5 +676,8 @@ class SettingsActivity : AppCompatActivity() {
             ?: contentResolver.openOutputStream(uri, "w")
         override fun delete() { android.provider.DocumentsContract.deleteDocument(contentResolver, uri) }
     }
-    override fun onDestroy() { scope.cancel(); if(::colourStore.isInitialized) colourStore.destroy(); super.onDestroy() }
+    override fun onDestroy() {
+        if (::downloads.isInitialized) downloads.unwatch(downloadsChanged)
+        scope.cancel(); if(::colourStore.isInitialized) colourStore.destroy(); super.onDestroy()
+    }
 }
